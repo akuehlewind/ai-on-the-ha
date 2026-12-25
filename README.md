@@ -14,6 +14,8 @@
 
 **Alpha 1 (0.1.0-alpha.1)** is intended for testing. Both add-on images and camera firmware builds have passed automated checks. Installation and upgrades on real Home Assistant OS hardware and long-term reading accuracy are still being verified.
 
+**Standalone installation:** [Start with Docker Compose](docs/guides/standalone.md#docker-compose). The same app runs on a Docker host or in a Linux VM on Proxmox and can publish readings to your MQTT broker.
+
 ## Setup in a nutshell
 
 1. **Get the camera.** Choose an AI Thinker–style **ESP32-CAM with an OV2640 camera and an ESP32-CAM-MB USB base**. A blank board is fine.

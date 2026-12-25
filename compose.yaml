@@ -1,0 +1,13 @@
+services:
+  meter:
+    image: ghcr.io/akuehlewind/ai-on-the-ha-${METER_ARCH:-amd64}:0.1.0-alpha.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8099:8099"
+    volumes:
+      - meter-data:/data/workbench
+    environment:
+      METER_CAMERA_NETWORKS: "${METER_CAMERA_NETWORKS:-}"
+
+volumes:
+  meter-data:
