@@ -1,14 +1,18 @@
 <div align="center">
   <img src="addon/icon.png" width="88" height="88" alt="">
   <h1>AI on the HA</h1>
-  <p>Read a physical meter with a camera and bring its readings into Home Assistant.</p>
+  <p>Camera-based readings for water, gas, electricity and other numeric displays in Home Assistant.</p>
 </div>
 
 [![Checks](https://github.com/akuehlewind/ai-on-the-ha/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/akuehlewind/ai-on-the-ha/actions/workflows/check.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Release status: experimental alpha](https://img.shields.io/badge/status-experimental%20alpha-orange)](docs/guides/releasing.md)
 
-Mount a camera in front of a water meter and take a reference photo. Mark the digit windows and pointer dials once. AI on the HA uses those regions to read later photos, keeps a history of accepted values, and can publish the latest value to Home Assistant through MQTT Discovery. Image processing runs on your server. You can try the reading editor with a JPEG before connecting a camera.
+Water and gas meters are the primary use cases. A water meter might show whole cubic metres on digit wheels and fractions on pointer dials. A gas meter might show the entire reading in one row of wheels. In both cases, you mark each digit or pointer on a reference photo and assign its place in the reading.
+
+The same editor works with electricity meters showing a kWh total and with other numeric displays that use digit wheels, seven-segment digits or pointer dials. For example, choose **Generic meter** for a machine's cycle counter and select **No unit**. You can also enter a custom unit.
+
+AI on the HA processes later photos on your server, keeps a history of accepted readings and can publish the latest value through MQTT Discovery. The screenshots below illustrate the water-meter workflow, the focus of the first field trial.
 
 ![Water meter detail showing consumption, accepted readings and a photographed meter face with its reading regions](docs/screenshots/meter-history.png)
 
@@ -24,7 +28,7 @@ Mount a camera in front of a water meter and take a reference photo. Mark the di
 
 ## From a photo to the first reading
 
-1. **Add a meter.** Give it a name and unit. Upload a JPEG to try calibration, or select a camera. The firmware wizard guides you through preparing and flashing a supported board over USB.
+1. **Add a meter.** Choose **Water**, **Gas**, **Energy** or **Generic meter**, then set the name and unit. Upload a JPEG to try calibration, or select a camera. The firmware wizard guides you through preparing and flashing a supported board over USB.
 2. **Get a clear reference photo.** Adjust the mount and lighting until every digit is visible. Rotate or mirror the image in the editor and take another photo if needed.
 3. **Check the reading areas.** Review the suggested frames, assign each digit or pointer to its place value, and compare the complete preview with the physical register. Save your setup.
 4. **Choose a capture interval.** Use the meter history to review accepted readings and consumption over time. An unreadable photo and a period of zero consumption have different meanings.
