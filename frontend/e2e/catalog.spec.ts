@@ -62,6 +62,9 @@ for (const file of catalogFiles) {
       return (
         typeof value !== "string" ||
         !value.trim() ||
+        // Several messages are fragments joined to dynamic text in the UI.
+        value.match(/^\s*/)?.[0] !== source.match(/^\s*/)?.[0] ||
+        value.match(/\s*$/)?.[0] !== source.match(/\s*$/)?.[0] ||
         (value.match(/\{\w+\}/g) ?? []).sort().join() !==
           (source.match(/\{\w+\}/g) ?? []).sort().join()
       );
@@ -69,6 +72,23 @@ for (const file of catalogFiles) {
     expect(invalid).toEqual([]);
   });
 }
+
+test("Russian and Ukrainian translations separate Latin terms from Cyrillic words", () => {
+  // Technical names such as ESPHome and HTTP are allowed. A shared word
+  // boundary catches typos like substituting a Latin letter inside a word.
+  const mixedWord = /[a-z]\p{Script=Cyrillic}|\p{Script=Cyrillic}[a-z]/iu;
+  for (const file of catalogFiles.filter((file) =>
+    ["ru.json", "uk.json"].includes(file),
+  )) {
+    const messages: Record<string, string> = JSON.parse(
+      readFileSync(localeDirectory + "/" + file, "utf8"),
+    );
+    const mixed = Object.entries(messages).filter(([, value]) =>
+      mixedWord.test(value),
+    );
+    expect(mixed, file).toEqual([]);
+  }
+});
 
 test("all shipped languages are selectable, persistent and loaded on demand", async ({
   page,
@@ -88,24 +108,26 @@ test("all shipped languages are selectable, persistent and loaded on demand", as
       ...catalogFiles.map((name) => name.slice(0, -5)),
     ].sort(),
   );
-  // Exercise an LTR and, when available, an RTL catalog. Existing tests cover
-  // switching back to Automatic and retaining unsaved form input.
-  for (const code of ["sv", "ar"].filter((code) => options.includes(code))) {
+  test.setTimeout(60_000);
+  for (const file of catalogFiles) {
+    const code = file.slice(0, -5);
     const messages = JSON.parse(
-      readFileSync(`${localeDirectory}/${code}.json`, "utf8"),
+      readFileSync(`${localeDirectory}/${file}`, "utf8"),
     );
     await selector.selectOption(code);
+    await expect(page.locator("html")).toHaveAttribute("lang", code);
     await expect(selector).toHaveAccessibleName(messages["Language"]);
     await expect(page.locator("html")).toHaveAttribute(
       "dir",
-      code === "ar" ? "rtl" : "ltr",
+      ["ar", "fa", "he", "ur"].includes(code) ? "rtl" : "ltr",
     );
-    await page.reload();
-    await expect(selector).toHaveValue(code);
     await expect(
       page.getByRole("button", { name: messages["Choose key file"] }),
     ).toBeVisible();
   }
+  await selector.selectOption("sv");
+  await page.reload();
+  await expect(selector).toHaveValue("sv");
 });
 
 test("automatic selection uses the browser language list and preserves Chinese script", async ({
