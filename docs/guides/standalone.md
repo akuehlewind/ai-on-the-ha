@@ -19,6 +19,17 @@ Install Docker Engine with Compose or Docker Desktop on a 64-bit x86 or ARM mach
 
 The named volume holds the readings, camera credentials and sign-in key. Keep the Compose directory name stable. To back up, stop the service and copy the volume contents before restarting. To update, back up first, select the new release tag in the Compose file, then run `docker compose pull` and `docker compose up -d`. To stop and retain the data, run `docker compose down`.
 
+## Remote access
+
+The default port is bound to the Docker host's loopback interface. With SSH access to the VM, container or server, run these commands on your own computer, replacing `user@server` with its SSH login:
+
+```sh
+(umask 077 && scp user@server:ai-on-the-ha/meter.key ./meter.key)
+ssh -N -L 8099:127.0.0.1:8099 user@server
+```
+
+Keep the tunnel open, visit [the local address](http://127.0.0.1:8099), and select the copied key. The startup script creates the key file in the home directory of the account that ran it, under `ai-on-the-ha`.
+
 ## Local setup
 
 Use Python 3.13 and Node.js 24 or newer. From the repository root:

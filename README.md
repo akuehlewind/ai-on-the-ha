@@ -53,38 +53,15 @@ Home Assistant offers subsequent add-on versions through this repository. For a 
 
 ## Start with Docker Compose
 
-On a Linux machine or a Mac with Docker and the Compose plugin, paste this block into a terminal. On **Proxmox VE**, run it inside a Linux VM with Docker installed. It selects the image for the Docker host and keeps readings in a persistent volume.
+With Docker and Compose running on Linux or macOS, start the app with one command:
 
 ```sh
-mkdir -p "$HOME/ai-on-the-ha" && cd "$HOME/ai-on-the-ha" &&
-curl -fsSLo compose.yaml https://raw.githubusercontent.com/akuehlewind/ai-on-the-ha/main/compose.yaml &&
-(
-  case "$(docker info --format '{{.Architecture}}')" in
-    x86_64|amd64) export METER_ARCH=amd64 ;;
-    aarch64|arm64) export METER_ARCH=aarch64 ;;
-    *) echo "Start Docker on a supported 64-bit x86 or ARM host first."; exit 1 ;;
-  esac
-  if ! grep -qs '^METER_ARCH=' .env; then
-    printf '\nMETER_ARCH=%s\n' "$METER_ARCH" >> .env || exit 1
-  fi
-  docker compose up -d --wait
-)
+curl -fsSL https://raw.githubusercontent.com/akuehlewind/ai-on-the-ha/main/scripts/start-standalone.sh | sh
 ```
 
-Open [AI on the HA](http://127.0.0.1:8099). For the first sign-in, save the key locally with the command below, then select **Choose key file** and open `meter.key`.
+Open [AI on the HA](http://127.0.0.1:8099), select **Choose key file**, and open `~/ai-on-the-ha/meter.key`. The [startup script](scripts/start-standalone.sh) selects the image for your Docker host and keeps readings in a persistent volume.
 
-```sh
-(umask 077 && docker compose exec -T meter cat /data/workbench/api-token > meter.key)
-```
-
-**Remote server or Proxmox VM:** Run the following on your own computer, replacing `user@server` with the VM’s SSH login. Keep the SSH session open while using the app, then open the same local link and choose the copied key.
-
-```sh
-(umask 077 && ssh user@server 'cat ai-on-the-ha/meter.key' > meter.key) &&
-ssh -N -L 8099:127.0.0.1:8099 user@server
-```
-
-See the [standalone guide](docs/guides/standalone.md#docker-compose) for camera network access, MQTT, backups and updates.
+**Proxmox VE:** Use the [Community Scripts Docker helper](https://community-scripts.org/scripts/docker) to create a Docker container. Run the command above inside that guest. To open the app from another computer, follow [remote access](docs/guides/standalone.md#remote-access).
 
 ## From a photo to the first reading
 
