@@ -120,7 +120,7 @@ async function expectDigitHeaderLayout(inspector: Locator, wraps: boolean) {
       rightAligned: Math.abs(action.right - header.right) < 1,
       inside: action.left >= header.left && action.right <= header.right + 1,
       separate:
-        action.left - heading.right >= 11 &&
+        action.left - heading.right >= 10 &&
         Math.abs(center(action) - center(heading)) < 1,
       wrapped: action.top - heading.bottom >= 7,
       beforeHeader: header.top - tabs.bottom,
@@ -131,9 +131,9 @@ async function expectDigitHeaderLayout(inspector: Locator, wraps: boolean) {
   expect(geometry.rightAligned).toBe(true);
   expect(geometry.inside).toBe(true);
   expect(wraps ? geometry.wrapped : geometry.separate).toBe(true);
-  expect(geometry.beforeHeader).toBeGreaterThanOrEqual(20);
+  expect(geometry.beforeHeader).toBeGreaterThanOrEqual(18);
   expect(geometry.beforeHeader).toBeLessThanOrEqual(32);
-  expect(geometry.afterHeader).toBeGreaterThanOrEqual(12);
+  expect(geometry.afterHeader).toBeGreaterThanOrEqual(10.78);
   expect(geometry.afterHeader).toBeLessThanOrEqual(20);
 }
 
@@ -236,7 +236,7 @@ for (const viewport of [
       await expect(section.locator(".digit-cell button").first()).toHaveText(
         "2",
       );
-      await expectDigitHeaderLayout(inspector, viewport.width === 320);
+      await expectDigitHeaderLayout(inspector, false);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(viewport.width);
@@ -312,3 +312,39 @@ for (const viewport of [
     });
   });
 }
+
+test("RTL layout keeps the register and its keyboard reordering in physical digit order", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const inspector = await openReadingAreaFixture(page);
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
+  const sidebar = (await page.locator(".sidebar").boundingBox())!;
+  const main = (await page.locator(".main").boundingBox())!;
+  expect(sidebar.x).toBeGreaterThanOrEqual(main.x + main.width - 1);
+
+  await inspector
+    .getByRole("button", { name: "Ablesebereiche", exact: true })
+    .click();
+  await inspector
+    .getByRole("button", { name: "Bereiche neu erkennen" })
+    .click();
+  await expect(inspector.locator(".area-suggestion-review")).toBeVisible();
+  const strip = inspector.locator(".digit-strip");
+  await expect(strip).toHaveCSS("direction", "ltr");
+  const places = strip.locator(".digit-cell button");
+  const positions = await places.evaluateAll((elements) =>
+    elements.map((el) => el.getBoundingClientRect().x),
+  );
+  expect(positions.length).toBeGreaterThan(1);
+  expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  const first = places.first();
+  const next = places.nth(1);
+  const title = await first.getAttribute("title");
+  await first.press("Alt+ArrowRight");
+  await expect(next).toBeFocused();
+  await expect(next).toHaveAttribute("title", title!);
+});

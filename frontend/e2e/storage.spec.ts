@@ -47,4 +47,15 @@ test("photo storage loads, saves and reports failures", async ({ page }) => {
   await page.getByRole("button", { name: "Reload storage settings" }).click();
   await expect(select).toContainText("10");
   await expect(select).toBeEnabled();
+  fail = false;
+  await select.click();
+  await page.getByRole("option", { name: "1", exact: true }).click();
+  await expect(select).toContainText("1");
+  await page.getByRole("button", { name: "Cameras", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(select).toContainText("1");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Could not save photo storage" }),
+  ).toHaveCount(0);
 });

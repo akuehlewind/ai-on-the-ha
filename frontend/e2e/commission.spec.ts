@@ -102,7 +102,7 @@ test("connection modes show the active target and can stop waiting for a test ph
   discoveryPending.resolve();
   await expect(dialog.getByText("IP address · 192.168.10.2")).toBeVisible();
   await expect(progress).toContainText("Elapsed 0:00");
-  await expect(dialog.getByRole("progressbar")).toHaveCSS("height", "10px");
+  await expect(dialog.getByRole("progressbar")).toHaveCSS("height", "9px");
   await expect(dialog.getByRole("radiogroup")).toHaveCount(0);
   await expect(
     dialog.getByRole("button", { name: "Keep setup for later" }),

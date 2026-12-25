@@ -171,7 +171,7 @@ function MqttSettings({ api }: { api: Api }) {
     <section className="panel mqtt-settings">
       <div className="mqtt-heading">
         <IconHeading
-          icon={<Radio size={20} />}
+          icon={<Radio size="1.25rem" />}
           title={<h2>MQTT</h2>}
           subtitle={t("Send meter readings to an MQTT broker.")}
         />
@@ -238,7 +238,11 @@ function MqttSettings({ api }: { api: Api }) {
                   disabled={busy || !broker.editable}
                   onClick={() => setTls(!tls)}
                 >
-                  {tls ? <Lock size={18} /> : <LockOpen size={18} />}
+                  {tls ? (
+                    <Lock size="1.125rem" />
+                  ) : (
+                    <LockOpen size="1.125rem" />
+                  )}
                 </button>
               </div>
               <InputField
@@ -289,7 +293,7 @@ function MqttSettings({ api }: { api: Api }) {
                         setClearPassword(hasStoredPassword);
                       }}
                     >
-                      <X size={16} />
+                      <X size="1rem" />
                     </button>
                   )}
                 </div>

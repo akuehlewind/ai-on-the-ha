@@ -9,7 +9,6 @@ export const deApi: Record<string, string> = {
   "Device was not found.": "Das Gerät wurde nicht gefunden.",
   "Meter was not found.": "Der Zähler wurde nicht gefunden.",
   "Job was not found.": "Der Auftrag wurde nicht gefunden.",
-  "Reference was not found.": "Die Referenz wurde nicht gefunden.",
   "Capture image is missing or invalid.":
     "Das Bild der Aufnahme fehlt oder ist ungültig.",
   "The saved image is damaged.": "Das gespeicherte Bild ist beschädigt.",
@@ -66,8 +65,6 @@ export const deApi: Record<string, string> = {
   "Unit does not match quantity.": "Die Einheit passt nicht zur Messgröße.",
   "Connect a camera before enabling scheduled capture.":
     "Verbinde eine Kamera, bevor du die geplante Aufnahme aktivierst.",
-  "JPEG uploads are limited to 8 MiB.":
-    "JPEG-Uploads dürfen höchstens 8 MiB groß sein.",
   "Photo dimensions changed. Check the camera resolution.":
     "Die Fotogröße hat sich geändert. Prüfe die Kameraauflösung.",
   "Idempotency-Key must be 1 to 128 characters.":
@@ -98,21 +95,15 @@ export const deApi: Record<string, string> = {
     "Richte den roten Zeiger mittig aus und nimm das ganze Zifferblatt auf.",
   "Frame one full seven-segment cell.":
     "Nimm eine vollständige Siebensegmentziffer auf.",
-  "Label a complete digit to teach this meter.":
-    "Markiere eine vollständige Ziffer, um diesem Zähler ein Beispiel beizubringen.",
   "Check contrast and frame a single digit.":
     "Prüfe den Kontrast und nimm genau eine Ziffer auf.",
   "Check the areas marked with a question mark.":
     "Prüfe die mit einem Fragezeichen markierten Bereiche.",
-  "Compare this estimate with the photo. The confirmed value is unchanged.":
-    "Vergleiche diesen Schätzwert mit dem Foto. Der bestätigte Wert bleibt unverändert.",
   "Use each decimal place once, without gaps.":
     "Verwende jede Nachkommastelle genau einmal und ohne Lücken.",
   "The profile changed. Refresh and check this photo again.":
     "Das Profil wurde geändert. Aktualisiere die Ansicht und prüfe dieses Foto erneut.",
   "Region was not found.": "Der Bereich wurde nicht gefunden.",
-  "Capture belongs to another meter.":
-    "Die Aufnahme gehört zu einem anderen Zähler.",
   "This estimate changed or was already confirmed. Refresh first.":
     "Dieser Schätzwert hat sich geändert oder wurde bereits bestätigt. Aktualisiere zuerst die Ansicht.",
   "limit must be 1..500 and offset nonnegative.":

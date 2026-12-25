@@ -64,10 +64,9 @@ def prepare(
             if previous_entries:
                 changelog = f"{changelog.rstrip()}\n\n{previous_entries}\n"
     changelog_path.write_text(changelog, encoding="utf-8")
-    (addon_dir / "DOCS.md").write_text(
-        (ROOT / "addon" / "DOCS.md").read_text(encoding="utf-8"), encoding="utf-8"
-    )
-    shutil.copyfile(ROOT / "addon" / "icon.png", addon_dir / "icon.png")
+    for filename in ("README.md", "DOCS.md", "icon.png"):
+        shutil.copyfile(ROOT / "addon" / filename, addon_dir / filename)
+    shutil.copyfile(ROOT / "addon" / "icon.png", addon_dir / "logo.png")
     readme = f"""# AI on the HA add-on repository
 
 Candidate version: `{version}`. This metadata was generated for review and has

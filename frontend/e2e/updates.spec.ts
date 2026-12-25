@@ -149,7 +149,7 @@ test("manage a global update schedule and opt cameras in without exposing stored
   const thumb = row.locator(".switch-thumb");
   await expect(thumb).toBeVisible();
   await expect(thumb).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(thumb).toHaveCSS("inset-inline-start", "2px");
+  await expect(thumb).toHaveCSS("inset-inline-start", "1.8px");
   await expect(row.locator('input[type="time"]')).toHaveCount(0);
   const footerBox = (await footer.boundingBox())!;
   const rowBox = (await row.boundingBox())!;
@@ -266,7 +266,7 @@ test("manage a global update schedule and opt cameras in without exposing stored
   await expect.poll(() => enabled).toBe(true);
   expect(toggles).toEqual([true]);
   await expect(spareToggle).not.toBeChecked();
-  await expect(thumb).toHaveCSS("inset-inline-start", "20px");
+  await expect(thumb).toHaveCSS("inset-inline-start", "18px");
   await expect(row.locator(".switch-track")).toHaveCSS(
     "background-color",
     "rgb(0, 113, 227)",
@@ -288,7 +288,7 @@ test("manage a global update schedule and opt cameras in without exposing stored
   await expect.poll(() => enabled).toBe(false);
   expect(time).toBe("01:45");
   expect(toggles).toEqual([true, false, false]);
-  await expect(thumb).toHaveCSS("inset-inline-start", "2px");
+  await expect(thumb).toHaveCSS("inset-inline-start", "1.8px");
   await page.setViewportSize({ width: 390, height: 844 });
   offer = true;
   await page.reload();

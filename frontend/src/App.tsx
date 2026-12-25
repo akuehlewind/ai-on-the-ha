@@ -1,4 +1,5 @@
 import { ToggleButton } from "react-aria-components";
+import { normalizeReading, readingPattern } from "./localizedNumbers";
 import { IconHeading } from "./IconHeading";
 import {
   readWorkspaceRoute,
@@ -31,7 +32,7 @@ import { OverflowMenu } from "./OverflowMenu";
 import { PhotoTimestamp } from "./PhotoTimestamp";
 import { CameraRegistration, type CameraChoice } from "./CameraRegistration";
 import { browserSerial, type CameraPort } from "./usb";
-import { locale, t, reading, preference } from "./i18n";
+import { languages, locale, t, reading, preference } from "./i18n";
 import { UsageOverview } from "./UsageOverview";
 import { Firmware } from "./Firmware";
 import { Frame, Photo } from "./Frame";
@@ -1209,7 +1210,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                 board: data.board,
               },
               name: data.meterName || undefined,
-              language: locale === "de-DE" ? "de" : "en",
               draft: data.usb,
               quantity: data.quantity,
               unit: data.unit,
@@ -1951,7 +1951,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       await api(`/meters/${meter.id}/baseline-events`, {
         method: "POST",
         body: JSON.stringify({
-          value: String(f.get("value")).replace(",", "."),
+          value: normalizeReading(String(f.get("value")), locale),
           reason: String(f.get("reason") ?? "").trim(),
           reset_series: true,
           expected_baseline_id: correction.id,
@@ -1992,19 +1992,18 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   };
   const language = (
     <label className="language">
-      <Languages size={17} aria-hidden="true" />
+      <Languages size="1.0625rem" aria-hidden="true" />
       <select
         aria-label={t("Language")}
         value={preference}
         onChange={(event) => changeLanguage(event.target.value)}
       >
         <option value="auto">{t("Automatic")}</option>
-        <option value="de" lang="de">
-          Deutsch
-        </option>
-        <option value="en" lang="en">
-          English
-        </option>
+        {languages.map(({ code, label }) => (
+          <option value={code} lang={code} key={code}>
+            {label}
+          </option>
+        ))}
       </select>
     </label>
   );
@@ -2065,7 +2064,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           if (meter) void loadMeter(meter.id, !!editingMeterId);
         }}
       >
-        <RefreshCw size={17} />
+        <RefreshCw size="1.0625rem" />
       </button>
       {language}
     </div>
@@ -2087,7 +2086,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         isDisabled={!image || alignedView || !!regionDraft}
         onChange={() => flipPhoto(true)}
       >
-        <FlipHorizontal2 size={21} aria-hidden="true" />
+        <FlipHorizontal2 size="1.3125rem" aria-hidden="true" />
       </ToggleButton>
       <ToggleButton
         className="mirror-toggle"
@@ -2097,7 +2096,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         isDisabled={!image || alignedView || !!regionDraft}
         onChange={() => flipPhoto(false)}
       >
-        <FlipVertical2 size={21} aria-hidden="true" />
+        <FlipVertical2 size="1.3125rem" aria-hidden="true" />
       </ToggleButton>
     </div>
   );
@@ -2221,7 +2220,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   );
   const captureProgress = showCaptureProgress && (
     <span className="capture-progress" role="status">
-      <LoaderCircle size={16} aria-hidden="true" />
+      <LoaderCircle size="1rem" aria-hidden="true" />
       {t(expectedPhoto ? "Loading new photo…" : "Taking photo…")}
     </span>
   );
@@ -2240,7 +2239,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         }
       }}
     >
-      <Camera size={16} aria-hidden="true" />
+      <Camera size="1rem" aria-hidden="true" />
       {t(photoSettingsDirty ? "Save and take photo" : "Take new photo")}
     </button>
   );
@@ -2266,7 +2265,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
             className={`nav-item ${tab === "overview" || tab === "meter" ? "active" : ""}`}
             onClick={() => setTab("overview")}
           >
-            <LayoutDashboard size={17} />
+            <LayoutDashboard size="1.0625rem" />
             {t("Overview")}{" "}
           </button>
           <button
@@ -2274,7 +2273,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
             className={`nav-item ${tab === "device" ? "active" : ""}`}
             onClick={() => setTab("device")}
           >
-            <Radio size={17} />
+            <Radio size="1.0625rem" />
             {t("Cameras")}{" "}
             {devices.some((d) => d.update_available) && (
               <span
@@ -2291,7 +2290,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
             className={`nav-item ${tab === "settings" ? "active" : ""}`}
             onClick={() => setTab("settings")}
           >
-            <Settings size={17} />
+            <Settings size="1.0625rem" />
             {t("Settings")}
           </button>
           <div className="sidebar-bottom">
@@ -2368,7 +2367,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                           className="button secondary"
                           onClick={openSettings}
                         >
-                          <Settings size={17} /> {t("Meter settings")}
+                          <Settings size="1.0625rem" /> {t("Meter settings")}
                         </button>
                       </>
                     )}
@@ -2381,7 +2380,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                             : setShowWizard(true)
                         }
                       >
-                        <Plus size={17} />
+                        <Plus size="1.0625rem" />
                         {t(tab === "device" ? "Add camera" : "Add meter")}
                       </button>
                     )}
@@ -2458,7 +2457,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                 <div className="art-ring r1" />
                 <div className="art-ring r2" />
                 <div className="meter-illustration">
-                  <Gauge size={44} />
+                  <Gauge size="2.75rem" />
                   <span />
                 </div>
               </div>
@@ -2474,7 +2473,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                   className="button primary"
                   onClick={() => setShowWizard(true)}
                 >
-                  <Plus size={16} />
+                  <Plus size="1rem" />
                   {t("Add meter")}{" "}
                 </button>
               </div>
@@ -2555,7 +2554,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                               role="img"
                               aria-label={t("No camera photo yet")}
                             >
-                              <Camera size={24} aria-hidden="true" />
+                              <Camera size="1.5rem" aria-hidden="true" />
                             </div>
                           )}
                         </div>
@@ -2726,7 +2725,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
               <aside className="panel camera-resources">
                 <div className="resource-row">
                   <IconHeading
-                    icon={<FileText size={20} />}
+                    icon={<FileText size="1.25rem" />}
                     title={<h2>{t("Diagnostics")}</h2>}
                     subtitle={t(
                       "Versions, storage and activity counts only. No photos, addresses or meter readings.",
@@ -2983,7 +2982,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                       ) : (
                         <div className="image-placeholder">
                           <div className="placeholder-icon">
-                            <ImagePlus size={24} />
+                            <ImagePlus size="1.5rem" />
                           </div>
                           <b>
                             {t(
@@ -3506,7 +3505,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           onClose={() => setShowBaseline(false)}
         >
           <div className="warning-box">
-            <CircleAlert size={18} />
+            <CircleAlert size="1.125rem" />
             <p>
               {t("You are saving the new meter reading for")}{" "}
               <b>{meter.name}</b>
@@ -3528,7 +3527,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                 name="value"
                 defaultValue={reading(correction.value ?? "")}
                 inputMode="decimal"
-                pattern="[0-9]+([.,][0-9]+)?"
+                pattern={readingPattern(locale, "[0-9]+([.][0-9]+)?")}
+                dir="ltr"
                 placeholder={reading("0.000")}
                 required
               />

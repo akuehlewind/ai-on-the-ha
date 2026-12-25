@@ -54,7 +54,7 @@ export function PhotoStorageControl({ api }: { api: Api }) {
   return (
     <section className="photo-storage">
       <IconHeading
-        icon={<HardDrive size={20} />}
+        icon={<HardDrive size="1.25rem" />}
         title={<h2>{t("Photo storage")}</h2>}
         subtitle={
           storage && (

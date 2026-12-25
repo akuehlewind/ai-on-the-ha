@@ -201,7 +201,7 @@ export function Photo({
     </p>
   ) : (
     <div className="device-icon">
-      <Camera size={18} />
+      <Camera size="1.125rem" />
     </div>
   );
 }

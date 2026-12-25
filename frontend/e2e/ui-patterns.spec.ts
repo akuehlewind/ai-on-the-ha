@@ -8,7 +8,7 @@ async function expectCheck(group: Locator) {
     const box = icon.getBoundingClientRect();
     return {
       centered: Math.abs(box.y + box.height / 2 - card.y - card.height / 2) < 1,
-      trailing: card.right - box.right >= 14 && card.right - box.right <= 17,
+      trailing: card.right - box.right >= 12.59 && card.right - box.right <= 17,
       size: [box.width, box.height],
     };
   });
@@ -31,7 +31,7 @@ async function expectTrailingVisuals(group: Locator, count: number) {
             const middle = (box: DOMRect) => box.y + box.height / 2;
             return {
               leftAligned: getComputedStyle(copy).textAlign === "start",
-              rightOfText: image.left >= text.right + 8,
+              rightOfText: image.left >= text.right + 7.18,
               alignedVertically: Math.abs(middle(text) - middle(image)) < 2,
             };
           },

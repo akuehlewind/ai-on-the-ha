@@ -8,7 +8,7 @@ test("set up a meter and check a photo across reloads", async ({ page }) => {
   await page.getByRole("button", { name: /^Connect/ }).click();
   await expect(page.getByRole("combobox", { name: "Language" })).toHaveCSS(
     "padding-right",
-    "36px",
+    "32.4px",
   );
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true }).first();
@@ -16,9 +16,9 @@ test("set up a meter and check a photo across reloads", async ({ page }) => {
   const name = page.getByRole("textbox", { name: "Meter name" });
   await expect(name).toHaveValue("Water meter");
   const cardLabel = page.locator(".meter-choices .choice-card-label").first();
-  await expect(cardLabel).toHaveCSS("font-size", "16px");
+  await expect(cardLabel).toHaveCSS("font-size", "14.4px");
   await expect(cardLabel).toHaveCSS("font-weight", "500");
-  await expect(name).toHaveCSS("font-size", "16px");
+  await expect(name).toHaveCSS("font-size", "14.4px");
   await expect(name).toHaveCSS("font-weight", "400");
   const unit = page.getByRole("button", { name: /Unit/ });
   await expect(unit).toContainText("m³");
@@ -57,7 +57,7 @@ test("set up a meter and check a photo across reloads", async ({ page }) => {
   );
   await expect(source.locator(".choice-card-description").first()).toHaveCSS(
     "font-size",
-    "13px",
+    "11.7px",
   );
   await expect(
     source.getByRole("radio", { name: /Install over USB/ }),
@@ -270,7 +270,7 @@ test("USB onboarding opens a device-specific build and supports download without
           const bounds = button.getBoundingClientRect();
           const arrow = button.querySelector("svg")!.getBoundingClientRect();
           return (
-            bounds.right - arrow.right >= 14 &&
+            bounds.right - arrow.right >= 12.5 &&
             Math.abs(
               bounds.y + bounds.height / 2 - arrow.y - arrow.height / 2,
             ) < 2
@@ -318,8 +318,8 @@ test("USB onboarding opens a device-specific build and supports download without
   await button("Build firmware").click();
   await expect(page.getByRole("progressbar")).toHaveAttribute("value", "46");
   await expect(page.getByText("About 0:50 left")).toBeVisible();
-  await expect(page.getByRole("progressbar")).toHaveCSS("height", "10px");
-  await expect(page.locator(".task-progress")).toHaveCSS("font-size", "16px");
+  await expect(page.getByRole("progressbar")).toHaveCSS("height", "9px");
+  await expect(page.locator(".task-progress")).toHaveCSS("font-size", "14.4px");
   await expect(button("Back")).toHaveCount(0);
   await page.route("**/firmware/sample/cancel", (route) => {
     expect(route.request().method()).toBe("POST");
@@ -368,7 +368,7 @@ test("USB onboarding opens a device-specific build and supports download without
   await button("Install via Home Assistant").click();
   await button("Erase and install").click();
   await expect.poll(() => posts).toBe(1);
-  await expect(page.getByRole("progressbar")).toHaveCSS("height", "10px");
+  await expect(page.getByRole("progressbar")).toHaveCSS("height", "9px");
   await expect(button("Back")).toHaveCount(0);
   await expect(button("Download firmware")).toHaveCount(0);
   await expect(button("Install via Home Assistant")).toHaveCount(0);

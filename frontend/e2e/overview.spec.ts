@@ -237,8 +237,8 @@ test("overview shows a shared period, empty charts and independent meter navigat
         fullWidth: Math.abs(row.width - bounds.width) <= 2,
         padding: styles.padding,
         divider: styles.borderTopWidth,
-        labelAtStart: Math.abs(label.left - row.left - 20) < 1,
-        arrowAtEnd: Math.abs(row.right - arrow.right - 20) < 1,
+        labelAtStart: Math.abs(label.left - row.left - 18) < 1,
+        arrowAtEnd: Math.abs(row.right - arrow.right - 18) < 1,
       };
     });
   await expect(
@@ -246,7 +246,7 @@ test("overview shows a shared period, empty charts and independent meter navigat
   ).toBeVisible();
   const expectedAction = {
     fullWidth: true,
-    padding: "18px 20px",
+    padding: "16.2px 18px",
     divider: "1px",
     labelAtStart: true,
     arrowAtEnd: true,
@@ -260,7 +260,7 @@ test("overview shows a shared period, empty charts and independent meter navigat
     .locator(".icon-heading-copy")
     .boundingBox())!;
   expect(iconBounds.y).toBe(textBounds.y);
-  expect(iconBounds.height).toBe(textBounds.height);
+  expect(iconBounds.height).toBeCloseTo(textBounds.height, 1);
   const titleTrigger = waterCard.getByRole("button", {
     name: "Zählernamen bearbeiten",
   });
@@ -360,10 +360,10 @@ test("overview shows a shared period, empty charts and independent meter navigat
   const stampBounds = (await timestamp.boundingBox())!;
   expect(
     cardBounds.x + cardBounds.width - stampBounds.x - stampBounds.width,
-  ).toBeCloseTo(12, 0);
+  ).toBeCloseTo(10.8, 1);
   expect(
     cardBounds.y + cardBounds.height - stampBounds.y - stampBounds.height,
-  ).toBeCloseTo(12, 0);
+  ).toBeCloseTo(10.8, 1);
 
   await page.setViewportSize({ width: 390, height: 900 });
   expect(await image.boundingBox()).toEqual(await photoCard.boundingBox());
@@ -386,13 +386,15 @@ test("overview shows a shared period, empty charts and independent meter navigat
   const options = page.getByRole("listbox");
   await expect(interval).toHaveText("Aus");
   await expect(interval).toHaveCSS("border-top-width", "1px");
-  await expect(interval).toHaveCSS("height", "36px");
+  expect((await interval.boundingBox())!.height).toBeCloseTo(32.4, 1);
   const closedWidth = (await interval.boundingBox())!.width;
   await interval.hover();
   await expect(pencilInterval).toHaveCSS("opacity", "1");
   await pencilInterval.click();
   await expect(options.getByRole("option").first()).toHaveText("Aus");
-  await expect(interval).toHaveCSS("height", "52px");
+  await expect
+    .poll(async () => (await interval.boundingBox())?.height)
+    .toBeCloseTo(46.8, 1);
   expect((await interval.boundingBox())!.width).toBeGreaterThan(closedWidth);
 
   const saveInterval = async (label: string, keyboard = false) => {
@@ -440,7 +442,7 @@ test("overview shows a shared period, empty charts and independent meter navigat
     .getByRole("button", { name: "Zählernamen bearbeiten", exact: true })
     .click();
   const name = page.getByRole("textbox", { name: "Zählername", exact: true });
-  await expect(name).toHaveCSS("border-top-left-radius", "12px");
+  await expect(name).toHaveCSS("border-top-left-radius", "10.8px");
   await name.fill("Wasserzähler Keller");
   await page.getByText("Verbrauch und Zählerstände", { exact: true }).click();
   await expect(name).toHaveCount(0);
@@ -533,7 +535,7 @@ test("valid readings page on the server and can be edited or deleted", async ({
   await amount.click();
   const editor = rows.first().getByRole("textbox", { name: "Reading value" });
   const cancel = row.getByRole("button", { name: "Cancel" });
-  await expect(editor).toHaveCSS("border-top-left-radius", "12px");
+  await expect(editor).toHaveCSS("border-top-left-radius", "10.8px");
   await expect(row.getByRole("button", { name: "Save reading" })).toHaveCount(
     0,
   );
@@ -790,7 +792,7 @@ test("overview cards reserve equal chart space in every data state", async ({
         expect(card[key]).toBeCloseTo(first[key], 0);
       }
     }
-    expect(first.barsHeight).toBe(145);
+    expect(first.barsHeight).toBeCloseTo(130.5, 1);
     for (const card of [cards.nth(0), cards.nth(1)]) {
       const gap = await card.evaluate((element) => {
         const axis = element.querySelector(".axis")!.getBoundingClientRect();

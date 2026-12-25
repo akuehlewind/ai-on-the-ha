@@ -85,6 +85,14 @@ def test_stationary_counter_is_valid_with_new_capture():
     assert validate(replace(CANDIDATE, value=BASELINE.value), BASELINE, POLICY).status == "accepted"
 
 
+def test_maximum_gap_includes_its_exact_boundary():
+    last_allowed = T0 + timedelta(seconds=POLICY.max_gap_seconds)
+    at_limit = replace(CANDIDATE, captured_at=last_allowed)
+    assert validate(at_limit, BASELINE, POLICY).status == "accepted"
+    beyond_limit = replace(at_limit, captured_at=last_allowed + timedelta(microseconds=1))
+    assert validate(beyond_limit, BASELINE, POLICY).reason == "gap_requires_confirmation"
+
+
 @pytest.mark.parametrize("value", ["NaN", "Infinity", "-1", "10000000000", "0.0000001"])
 def test_invalid_numeric_inputs_are_not_accepted(value):
     with pytest.raises(ValueError):

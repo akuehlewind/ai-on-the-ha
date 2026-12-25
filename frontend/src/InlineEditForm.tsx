@@ -89,7 +89,7 @@ export function InlineEditForm({
         disabled={pending}
         press={cancel}
       >
-        <X size={17} aria-hidden="true" />
+        <X size="1.0625rem" aria-hidden="true" />
       </InlineEditAction>
       {trailingAction}
     </form>

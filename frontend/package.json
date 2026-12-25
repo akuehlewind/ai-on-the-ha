@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "test:unit": "node --experimental-test-coverage --test-coverage-include=src/workspaceRoute.ts --test-coverage-include=src/localizedNumbers.ts --test-coverage-lines=95 --test-coverage-branches=95 --test unit/*.test.mjs",
     "test": "playwright test",
     "format": "prettier --write src --ignore-path .prettierignore",
     "format:check": "prettier --check src --ignore-path .prettierignore",
@@ -17,6 +18,7 @@
     "esptool-js": "0.5.4",
     "lucide-react": "0.468.0",
     "react": "18.3.1",
+    "react-aria": "3.54.0",
     "react-aria-components": "1.23.0",
     "react-dom": "18.3.1"
   },

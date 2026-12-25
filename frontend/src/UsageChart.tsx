@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { OverviewDatePicker } from "./OverviewDatePicker";
+import { OverviewDatePicker, usageCalendarLocale } from "./OverviewDatePicker";
 import { locale, reading, t } from "./i18n";
 import type { components } from "./generated-api";
 
@@ -33,13 +33,12 @@ function periodLabel(anchor: Date, period: Period) {
       start.getMonth(),
       start.getDate() + 6,
     );
-    return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).formatRange(
-      start,
-      end,
-    );
+    return new Intl.DateTimeFormat(usageCalendarLocale(), {
+      dateStyle: "medium",
+    }).formatRange(start, end);
   }
   return start.toLocaleDateString(
-    locale,
+    usageCalendarLocale(),
     period === "year"
       ? { year: "numeric" }
       : period === "month"
@@ -104,7 +103,7 @@ export function UsagePeriodControls({
           aria-label={t("Previous period")}
           onClick={() => setAnchor(shift(anchor, period, -1))}
         >
-          <ChevronLeft size={17} aria-hidden="true" />
+          <ChevronLeft size="1.0625rem" aria-hidden="true" />
         </button>
         <OverviewDatePicker
           date={anchor}
@@ -119,7 +118,7 @@ export function UsagePeriodControls({
           disabled={shift(anchor, period, 1) > new Date()}
           onClick={() => setAnchor(shift(anchor, period, 1))}
         >
-          <ChevronRight size={17} aria-hidden="true" />
+          <ChevronRight size="1.0625rem" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -147,19 +146,20 @@ function Bars({
     hour: "2-digit",
     minute: "2-digit",
   });
-  const calendarDay = new Intl.DateTimeFormat(locale, {
+  const calendarLocale = usageCalendarLocale();
+  const calendarDay = new Intl.DateTimeFormat(calendarLocale, {
     day: "2-digit",
     month: "short",
   });
-  const axisDay = new Intl.DateTimeFormat(locale, {
+  const axisDay = new Intl.DateTimeFormat(calendarLocale, {
     day: "2-digit",
     month: "2-digit",
   });
-  const calendarMonth = new Intl.DateTimeFormat(locale, {
+  const calendarMonth = new Intl.DateTimeFormat(calendarLocale, {
     month: "long",
     year: "numeric",
   });
-  const axisMonth = new Intl.DateTimeFormat(locale, { month: "short" });
+  const axisMonth = new Intl.DateTimeFormat(calendarLocale, { month: "short" });
   const bucketStart = (bucket: Usage["buckets"][number]) =>
     (bucket.start ?? bucket.end - (period === "day" ? 3600 : 86400)) * 1000;
 

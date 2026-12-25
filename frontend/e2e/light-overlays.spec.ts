@@ -132,7 +132,7 @@ test("opens the selected area from the light photo without changing it", async (
     await light.click();
     const bar = (await toolbar.boundingBox())!;
     const stage = (await page.locator(".image-stage").boundingBox())!;
-    expect(stage.y - (bar.y + bar.height)).toBeGreaterThanOrEqual(16);
+    expect(stage.y - (bar.y + bar.height)).toBeCloseTo(14.4, 1);
     expect(Math.abs(stage.x - bar.x)).toBeLessThan(1);
     expect(bar.x + bar.width).toBeLessThanOrEqual(width);
   }

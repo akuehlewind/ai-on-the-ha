@@ -2,31 +2,5 @@
 
 ## {{ version }}
 
-- Add a local workbench to register meters and cameras, upload meter images,
-  maintain calibration profiles, and review capture history.
-- Provide an optional snapshot capture adapter for a configured local camera
-  endpoint, plus a Home Assistant ingress interface with persistent app data.
-- Preview readings from locally labeled digits, seven-segment cells and red
-  pointer dials. Estimates require manual review.
-- View consumption separately from camera setup and adjust frames beside the photo.
-- Configure lighting, brightness, contrast and sharpness for new photos.
-- Camera firmware 0.1.0-alpha.2 adds adjustable light intensity. Install over USB
-  initially. Paired cameras can update over Wi-Fi manually or on an optional
-  daily schedule. Wireless updates are experimental and may require USB recovery.
-- Home Assistant sensor publication requires a configured MQTT broker and an
-  explicit action on a manually confirmed reading.
-- Evaluate new photos with the saved profile and keep estimates separate from
-  reviewed values. Preserve the original estimate and photo when correcting it.
-- Retry requested MQTT delivery after broker outages. New confirmations cancel
-  queued older readings.
-- Limit photo history with optional per-meter cleanup. Protected photos remain.
-- Automatic confirmation remains disabled. Camera firmware is unchanged by app
-  installation. Scheduled firmware updates require explicit opt-in per camera.
-- Choose English, German or automatic language selection. The new meter cards
-  show the latest photo, confirmed reading and next action.
-- Export aggregate diagnostics from Cameras. The local test package can opt
-  into one dedicated host USB port. The standard package requests none.
-- Choose the USB cable location in the firmware dialog. After installation,
-  check the first photo, adjust lighting and open that image for calibration.
-- Optionally mark two fixed landmarks for small camera shifts. Review warnings
-  about older photos, long gaps and readings below the confirmed value.
+- Fix startup on AMD64 virtual CPUs that do not expose x86-64-v2 instructions.
+- Show the project logo, mounted camera, reading-area editor and setup steps on the Home Assistant Info tab.

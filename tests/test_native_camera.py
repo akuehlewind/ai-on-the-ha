@@ -355,7 +355,8 @@ def test_slow_transfer_can_complete_while_packets_keep_arriving(monkeypatch):
     assert native_camera.snapshot("192.0.2.10", KEY, "camera-node").jpeg == b"complete jpeg"
 
 
-def test_latest_capture_downloads_bounded_chunks_and_skips_known_frame(monkeypatch):
+@pytest.mark.parametrize("transfer", ["complete", "retry", "replaced"])
+def test_latest_capture_downloads_bounded_chunks_and_skips_known_frame(monkeypatch, transfer):
     import asyncio
     import json
 
@@ -379,7 +380,11 @@ def test_latest_capture_downloads_bounded_chunks_and_skips_known_frame(monkeypat
         if service.name == "read_capture_chunk":
             assert parameters["frame_id"] == frame_id
             offset = parameters["offset"]
+            if offset and transfer == "retry" and calls.count((service.name, parameters)) == 1:
+                raise TimeoutError("test transfer interrupted")
             chunk = jpeg[offset : offset + native_camera.CACHE_CHUNK_SIZE]
+            if offset and transfer == "replaced":
+                chunk = b""
             data = {"data": base64.b64encode(chunk).decode()}
         return types.SimpleNamespace(success=True, response_data=json.dumps(data).encode())
 
@@ -387,11 +392,14 @@ def test_latest_capture_downloads_bounded_chunks_and_skips_known_frame(monkeypat
     monkeypatch.setattr(FakeClient, "execute_service", action, raising=False)
     args = ("192.0.2.10", KEY, "camera-node", "test-mac", {"period": 300})
     cached = asyncio.run(native_camera.latest_capture(*args, None))
-    assert cached is not None and cached.jpeg == jpeg and cached.id == frame_id
+    if transfer == "replaced":
+        assert cached is None
+    else:
+        assert cached is not None and cached.jpeg == jpeg and cached.id == frame_id
     assert [params["offset"] for name, params in calls if name == "read_capture_chunk"] == [
         0,
         native_camera.CACHE_CHUNK_SIZE,
-    ]
+    ] + ([native_camera.CACHE_CHUNK_SIZE] if transfer == "retry" else [])
     calls.clear()
     assert asyncio.run(native_camera.latest_capture(*args, frame_id)) is None
     assert [name for name, _ in calls] == ["configure_capture", "latest_capture"]

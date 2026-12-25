@@ -65,7 +65,7 @@ export function RegionEditor({
             aria-label={t("Decrease {field}", { field: label })}
             onClick={() => update(value - 1)}
           >
-            <Minus size={14} />
+            <Minus size="0.875rem" />
           </button>
           <input
             id={"edit-" + key}
@@ -83,7 +83,7 @@ export function RegionEditor({
             aria-label={t("Increase {field}", { field: label })}
             onClick={() => update(value + 1)}
           >
-            <Plus size={14} />
+            <Plus size="0.875rem" />
           </button>
         </div>
       </div>
@@ -132,7 +132,7 @@ export function RegionEditor({
           <p>
             {t("Choose its position in this example. The bold digit is yours.")}
           </p>
-          <div className={"place-strip" + (wide ? " wide" : "")}>
+          <div dir="ltr" className={"place-strip" + (wide ? " wide" : "")}>
             {positions.map((p) => (
               <span key={p}>
                 {p === -1 && <b>{reading(".")}</b>}
@@ -144,7 +144,7 @@ export function RegionEditor({
                   aria-pressed={draft.decimal_place === p}
                   onClick={() => change({ ...draft, decimal_place: p })}
                 >
-                  {p === draft.decimal_place ? "1" : "0"}
+                  {reading(p === draft.decimal_place ? "1" : "0")}
                 </button>
               </span>
             ))}

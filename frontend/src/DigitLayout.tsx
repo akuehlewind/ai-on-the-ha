@@ -146,6 +146,7 @@ export function DigitLayout({
       </div>
       <div
         className="digit-strip"
+        dir="ltr"
         style={{ "--slots": positions.length } as React.CSSProperties}
         role="group"
         aria-label={t("Digit positions")}
@@ -274,7 +275,7 @@ export function DigitLayout({
                     }
                   }}
                 >
-                  {digitAt(position)}
+                  {reading(digitAt(position))}
                 </button>
               </div>
             );
@@ -323,8 +324,8 @@ export function DigitLayout({
               >
                 <svg
                   viewBox="0 0 36 36"
-                  width="36"
-                  height="36"
+                  width="2.25rem"
+                  height="2.25rem"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="1.8"
@@ -383,7 +384,7 @@ export function DigitLayout({
                   remove(place);
                 }}
               >
-                <Trash2 size={16} aria-hidden="true" /> {t("Remove digit")}
+                <Trash2 size="1rem" aria-hidden="true" /> {t("Remove digit")}
               </button>
             )}
           </div>
@@ -429,7 +430,7 @@ export function RotatePhoto({
       title={t("Rotate photo 90° clockwise")}
       onClick={() => change(((angle + 90 + 540) % 360) - 180)}
     >
-      <RotateCw size={21} aria-hidden="true" />
+      <RotateCw size="1.3125rem" aria-hidden="true" />
     </button>
   );
 }

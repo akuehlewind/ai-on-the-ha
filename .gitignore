@@ -27,8 +27,11 @@ local-build/
 .esphome/
 .pioenvs/
 
-# Only maintained guides and approved screenshots are distributed.
+# Publish maintained guides, screenshots and selected hardware photos.
 docs/*
 !docs/guides/
 !docs/screenshots/
+!docs/hardware/
+docs/hardware/*
+!docs/hardware/water-meter-housing.webp
 frontend/AGENTS.md

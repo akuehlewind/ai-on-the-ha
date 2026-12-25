@@ -1,11 +1,12 @@
 [project]
 name = "ai-on-the-ha"
-version = "0.1.0a1"
+version = "0.1.0a2"
 requires-python = ">=3.13"
 dependencies = [
   "fastapi==0.168.0",
   "opencv-python-headless==5.1.0.95",
-  "numpy==2.5.5",
+  "numpy==2.3.5; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "numpy==2.5.5; sys_platform != 'linux' or platform_machine != 'x86_64'",
   "httpx==0.29.0",
   "pillow==13.0.0",
   "pydantic==2.14.4",

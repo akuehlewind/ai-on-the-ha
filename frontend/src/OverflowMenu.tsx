@@ -28,7 +28,7 @@ export function OverflowMenu({
         }
         aria-label={label}
       >
-        <Ellipsis size={18} aria-hidden="true" />
+        <Ellipsis size="1.125rem" aria-hidden="true" />
       </Button>
       <Popover className="overflow-popover" placement="bottom end" offset={6}>
         <Menu aria-label={label}>

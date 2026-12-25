@@ -19,9 +19,9 @@ def decode_jpeg(data: bytes) -> Image.Image:
     if not data or len(data) > MAX_IMAGE_BYTES:
         raise ImageError("JPEG must be between 1 byte and 8 MiB")
     try:
-        image = Image.open(io.BytesIO(data))
-        if image.format != "JPEG":
+        if not data.startswith(b"\xff\xd8"):
             raise ImageError("Only JPEG images are accepted")
+        image = Image.open(io.BytesIO(data), formats=("JPEG",))
         if (
             image.width > MAX_DIMENSION
             or image.height > MAX_DIMENSION

@@ -22,14 +22,14 @@ export function AlertBanner({
       className={`alert ${kind}`}
       role={kind === "danger" ? "alert" : "status"}
     >
-      <Icon aria-hidden="true" size={18} />
+      <Icon aria-hidden="true" size="1.125rem" />
       <span>
         {t(message)} {children}
         {detail && <small className="alert-detail">{detail}</small>}
       </span>
       {dismiss && (
         <button type="button" onClick={dismiss} aria-label={t("Dismiss")}>
-          <X aria-hidden="true" size={16} />
+          <X aria-hidden="true" size="1rem" />
         </button>
       )}
     </div>

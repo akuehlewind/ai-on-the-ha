@@ -121,7 +121,7 @@
   min-width: 0;
 }
 .camera-setup .calibration-grid > .camera-inspector {
-  border-left: 1px solid #e8e9ed;
+  border-inline-start: 1px solid #e8e9ed;
 }
 .camera-setup .image-placeholder {
   position: relative;
@@ -353,6 +353,11 @@
 }
 .camera-inspector .camera-options input[type="checkbox"]:checked::before {
   transform: translateX(18px);
+}
+.camera-inspector
+  .camera-options
+  input[type="checkbox"]:dir(rtl):checked::before {
+  transform: translateX(-18px);
 }
 .camera-inspector .camera-options input[type="range"] {
   margin: 9px 0 0;
@@ -586,7 +591,7 @@
   font-weight: 500;
   font-size: 14px;
   color: #005dbf;
-  margin-right: auto;
+  margin-inline-end: auto;
   padding: 10px 0;
 }
 .remove-digit {
@@ -811,7 +816,7 @@
   justify-content: flex-start;
 }
 .camera-toolbar > :last-child {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .camera-toolbar > select,
 .camera-toolbar .head-tools select {
@@ -883,7 +888,7 @@
     padding: 15px;
   }
   .camera-setup .calibration-grid > .camera-inspector {
-    border-left: 0;
+    border-inline-start: 0;
     border-top: 1px solid var(--line);
   }
   .camera-steps {
