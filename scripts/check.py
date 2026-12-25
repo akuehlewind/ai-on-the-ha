@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 checks = [
     [sys.executable, "-m", "ruff", "check", "backend", "firmware", "scripts", "tests"],
     [sys.executable, "-m", "ruff", "format", "--check", "backend", "firmware", "scripts", "tests"],
+    [sys.executable, "scripts/check_catalog_usage.py"],
     [sys.executable, "-m", "mypy", "--strict", "backend/recognition"],
     [
         sys.executable,

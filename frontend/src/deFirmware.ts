@@ -39,7 +39,6 @@ export const deFirmware: Record<string, string> = {
     "USB-Anschluss nicht lesbar. Schließe andere Programme mit USB-Zugriff und versuche es erneut.",
   "Restarting camera and reading Wi-Fi address…":
     "Kamera startet neu. WLAN-Adresse wird ausgelesen …",
-  "Restart and find via USB": "Neu starten und über USB finden",
 
   "Preparing camera software": "Kamerasoftware wird vorbereitet",
   "Generating camera code": "Kameracode wird erzeugt",
@@ -56,9 +55,6 @@ export const deFirmware: Record<string, string> = {
   "About {time} left": "Noch etwa {time}",
   "Estimating time…": "Restzeit wird geschätzt …",
   "{count} compilation steps started": "{count} Kompilierschritte gestartet",
-  "Looking for your camera on Wi-Fi…": "Kamera wird im WLAN gesucht …",
-  "Checking the camera and requesting a photo…":
-    "Kamera wird geprüft und ein Foto angefordert …",
   "Find camera automatically": "Kamera automatisch finden",
   "Camera not found. Check Wi-Fi or enter the address manually.":
     "Kamera nicht gefunden. Prüfe das WLAN oder gib die Adresse manuell ein.",
@@ -66,8 +62,6 @@ export const deFirmware: Record<string, string> = {
     "Kamera erkannt, aber das Foto wurde nicht vollständig übertragen. Prüfe die WLAN-Verbindung und versuche es erneut.",
   "The camera connection closed before a complete photo arrived. Check Wi-Fi and retry.":
     "Die Kameraverbindung wurde unterbrochen, bevor das Foto vollständig übertragen war. Prüfe die WLAN-Verbindung und versuche es erneut.",
-  "We can find the camera and take a photo automatically. Use the address only if discovery fails.":
-    "Die App kann deine Kamera suchen und ein Foto aufnehmen. Die IP-Adresse brauchst du nur, wenn die Suche fehlschlägt.",
   "Use photo and mark reading areas":
     "Foto verwenden und Ablesebereiche markieren",
   "Take a photo with your camera, then mark the digits or dials.":
@@ -94,7 +88,6 @@ export const deFirmware: Record<string, string> = {
   "Update firmware": "Firmware aktualisieren",
   "Firmware update available": "Firmware-Update verfügbar",
   "Firmware up to date": "Firmware aktuell",
-  "Update settings": "Update-Einstellungen",
   "Firmware for {name}": "Firmware für {name}",
   "Close dialog": "Dialog schließen",
   "Discard setup?": "Einrichtung verwerfen?",
@@ -106,11 +99,6 @@ export const deFirmware: Record<string, string> = {
     "Der Entwurf konnte nicht verworfen werden. Versuche es erneut.",
   "Could not keep setup. Try again.":
     "Der Entwurf konnte nicht gespeichert werden. Versuche es erneut.",
-  "Wireless update to {version}. Enter the camera’s current Wi-Fi details and keep it powered until verification finishes.":
-    "WLAN-Update auf {version}. Gib die aktuellen WLAN-Daten der Kamera ein und lass sie eingeschaltet, bis die Überprüfung abgeschlossen ist.",
-  "the available version": "die verfügbare Version",
-  "Build firmware for USB installation or download it for manual installation. USB flashing erases the device.":
-    "Erstelle Firmware zur Installation per USB oder lade sie für eine manuelle Installation herunter. Beim Flashen per USB wird das Gerät gelöscht.",
   "Ready to prepare firmware.": "Bereit, die Firmware vorzubereiten.",
   "Install ESPHome on the server to build firmware.":
     "Installiere ESPHome auf dem Server, um Firmware zu erstellen.",
@@ -138,8 +126,6 @@ export const deFirmware: Record<string, string> = {
     "Build fehlgeschlagen. Prüfe ESPHome, Speicherplatz und Internetverbindung.",
   "Build failed. The installed ESPHome version is too old. Update ESPHome on the server and try again.":
     "Build fehlgeschlagen. Die installierte ESPHome-Version ist zu alt. Aktualisiere ESPHome auf dem Server und versuche es erneut.",
-  "Update stopped during {state}. Check the camera before retrying.":
-    "Update während {state} abgebrochen. Prüfe die Kamera, bevor du es erneut versuchst.",
   "Check Wi-Fi credential length and characters.":
     "Prüfe Länge und Zeichen der WLAN-Zugangsdaten.",
   "Could not check firmware status.":
@@ -156,13 +142,8 @@ export const deFirmware: Record<string, string> = {
   "Choose the device's USB serial port…":
     "Wähle den USB-Seriellanschluss des Geräts …",
   "Checking connected chip…": "Verbundener Chip wird überprüft …",
-  "Expected an ESP32, detected {chip}. No firmware was written.":
-    "ESP32 erwartet, aber {chip} erkannt. Es wurde keine Firmware geschrieben.",
   "Erasing and flashing factory firmware…":
     "Factory-Firmware wird gelöscht und geflasht …",
-  "Flashing… {percent}%": "Flashen … {percent} %",
-  "Firmware installed. You can disconnect the USB cable.":
-    "Firmware installiert. Du kannst das USB-Kabel abziehen.",
   "USB flashing failed. You can download the firmware instead.":
     "Flashen per USB fehlgeschlagen. Du kannst stattdessen die Firmware herunterladen.",
   "Installing firmware through Home Assistant on {port}…":
@@ -189,8 +170,6 @@ export const deFirmware: Record<string, string> = {
   "Keep the USB cable connected.": "Lass das USB-Kabel angeschlossen.",
   "Build firmware": "Firmware erstellen",
   "Build and update": "Erstellen und aktualisieren",
-  "These Wi-Fi credentials are included in the firmware image. Store and share the image carefully.":
-    "Diese WLAN-Zugangsdaten sind in der Firmware enthalten. Bewahre das Image sicher auf und teile es mit Bedacht.",
   "Wi-Fi network name": "WLAN-Name",
   "Wi-Fi password": "WLAN-Passwort",
   "Firmware {version} is ready{host}.": "Firmware {version} ist bereit{host}.",
@@ -199,8 +178,6 @@ export const deFirmware: Record<string, string> = {
   "The USB installer could not load. Reload the page and reopen USB firmware preparation to use the existing build.":
     "Die USB-Installation konnte nicht geladen werden. Lade die Seite neu und öffne „USB-Firmware vorbereiten“, um den vorhandenen Build zu verwenden.",
   "Flash via USB": "Per USB installieren",
-  "USB flashing requires a browser with WebSerial. Download the firmware for manual installation.":
-    "Zum Flashen per USB ist ein Browser mit WebSerial erforderlich. Lade die Firmware zur manuellen Installation herunter.",
   "Install via Home Assistant": "Über Home Assistant installieren",
   "Confirm Home Assistant installation":
     "Installation über Home Assistant bestätigen",
@@ -208,18 +185,11 @@ export const deFirmware: Record<string, string> = {
     "Dadurch werden alle Daten auf {name} an Host-Port {port} gelöscht und Firmware installiert. Fortfahren?",
   Cancel: "Abbrechen",
   "Erase and install": "Löschen und installieren",
-  Close: "Schließen",
 
   "Where is the USB cable connected?": "Wo ist das USB-Kabel angeschlossen?",
   "USB connection": "USB-Verbindung",
   "This computer": "Dieser Computer",
   "Dedicated port · {port}": "Vorgesehener Anschluss · {port}",
-  "This browser cannot access USB. Open the app in Chrome or Edge over HTTPS, or download the firmware for manual installation.":
-    "Dieser Browser hat keinen USB-Zugriff. Öffne die App in Chrome oder Edge über HTTPS oder lade die Firmware für die manuelle Installation herunter.",
-  "Use a USB data cable. Select the camera port when prompted.":
-    "Verwende ein USB-Datenkabel. Wähle auf Nachfrage den Anschluss deiner Kamera.",
-  "No dedicated USB port is configured on the Home Assistant host.":
-    "Auf dem Home-Assistant-Host ist kein eigener USB-Anschluss für die Kamera eingerichtet.",
   "Could not return to board selection.":
     "Zurück zur Platinenauswahl fehlgeschlagen.",
   "Connect to Wi-Fi": "Mit WLAN verbinden",
