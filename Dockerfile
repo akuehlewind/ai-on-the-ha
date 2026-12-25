@@ -22,5 +22,16 @@ COPY backend/ ./backend/
 COPY scripts/server.py ./scripts/server.py
 COPY VERSION LICENSE THIRD_PARTY_NOTICES.md ./
 COPY --from=frontend /build/frontend/dist ./frontend/dist
+# Corresponding multimedia source and wheel recipes, available alongside the installed libraries.
+ADD --checksum=sha256:84960df915059e8754fef2cd7c9afeb614062b1b5458ec471eecee619ee04e98 https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.gz /usr/share/ai-on-the-ha/sources/ffmpeg-9.0.2.tar.gz
+ADD --checksum=sha256:2130e8c2fb3b79d1086186f78e59e8bc8d1a6aedf17ab3907f4cb9ae20918c41 https://codeload.github.com/openssl/openssl/tar.gz/refs/tags/OpenSSL_1_1_1w /usr/share/ai-on-the-ha/sources/openssl-1.1.1w.tar.gz
+ADD --checksum=sha256:1471ea20c7d1eea47207f4322a66cd47167309eb9921ed1957b70fd638212e73 https://codeload.github.com/opencv/opencv-python/tar.gz/329633e9cd653b68e412c800966bd2d79cd1991e /usr/share/ai-on-the-ha/sources/opencv-python-build-95.tar.gz
+ADD --checksum=sha256:e1bb1f919fe04ced4da497c1f9f4e2e3174c74c0080d889cc368d8fddb495870 https://snapshot.debian.org/file/3a944cb6b77e1491b65dd0885ab3082eb4246f59 /usr/share/ai-on-the-ha/sources/unzip_6.0-28+deb12u1.dsc
+ADD --checksum=sha256:036d96991646d0449ed0aa952e4fbe21b476ce994abc276e49d30e686708bd37 https://snapshot.debian.org/file/abf7de8a4018a983590ed6f5cbd990d4740f8a22 /usr/share/ai-on-the-ha/sources/unzip_6.0.orig.tar.gz
+ADD --checksum=sha256:defefe4900f2065b9f067652645fe7e5d99421566565d8b743cc7c5636deb4fe https://snapshot.debian.org/file/ed99a409bcc7310b9e30f3fa684acdde10243550 /usr/share/ai-on-the-ha/sources/unzip_6.0-28+deb12u1.debian.tar.xz
+ADD --checksum=sha256:910ae411c9462f07667e46540af3dbb30f46413ddd90f1f176781666042dbb38 https://snapshot.debian.org/file/332e06d4154686123a5002c8f37079f376ce3144 /usr/share/ai-on-the-ha/sources/libxcrypt_4.4.33-2.dsc
+ADD --checksum=sha256:23194c9b0642533fb27fe8c33391d3fa838a55e17e5a88a419ed31548b0721c9 https://snapshot.debian.org/file/515d4096188f5aca43d79a6ddc17e029d9c3129a /usr/share/ai-on-the-ha/sources/libxcrypt_4.4.33-2.debian.tar.xz
+ADD --checksum=sha256:5e2da5cb5f263e9ac4c4b3f49c75e3b8523889210f45c60bb7e97b229c75a10b https://snapshot.debian.org/file/7c9fdb44d0fc0bb8c316bfbc3328394ac41ba79e /usr/share/ai-on-the-ha/sources/libxcrypt_4.4.33.orig.tar.xz
+RUN chmod 644 /usr/share/ai-on-the-ha/sources/*
 EXPOSE 8099
 CMD ["python", "scripts/server.py", "--host", "0.0.0.0"]

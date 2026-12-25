@@ -25,6 +25,8 @@ def test_local_archive_has_expected_runtime_and_rendered_metadata(tmp_path: Path
         assert catalogs
         for catalog in catalogs:
             assert f"{prefix}frontend/src/locales/{catalog.name}" in names
+        assert f"{prefix}frontend/public/licenses/espressif-stubs-v1.3.0.tar.gz" in names
+        assert f"{prefix}frontend/public/licenses/flasher-sha256.json" in names
         assert f"{prefix}frontend/package-lock.json" in names
         assert f"{prefix}scripts/server.py" in names
         assert f"{prefix}config.yaml" in names

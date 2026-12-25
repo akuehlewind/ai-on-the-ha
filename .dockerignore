@@ -16,6 +16,10 @@
 !frontend/index.html
 !frontend/tsconfig*.json
 !frontend/vite.config.ts
+!frontend/public/
+!frontend/public/licenses/
+!frontend/public/licenses/espressif-stubs-v1.3.0.tar.gz
+!frontend/public/licenses/flasher-sha256.json
 !frontend/src/
 !frontend/src/**
 **/.DS_Store

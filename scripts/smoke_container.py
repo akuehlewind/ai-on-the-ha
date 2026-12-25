@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
@@ -31,6 +32,19 @@ def main() -> None:
             html = response.read()
         if b'<div id="root"></div>' not in html:
             raise RuntimeError("The compiled frontend is missing.")
+        with urlopen(base + "/licenses/espressif-stubs-v1.3.0.tar.gz", timeout=5) as response:
+            if response.read(2) != b"\x1f\x8b":
+                raise RuntimeError("The browser installer source archive is missing.")
+        sources = Path("/usr/share/ai-on-the-ha/sources")
+        for filename in (
+            "ffmpeg-9.0.2.tar.gz",
+            "openssl-1.1.1w.tar.gz",
+            "opencv-python-build-95.tar.gz",
+            "libxcrypt_4.4.33-2.dsc",
+            "unzip_6.0-28+deb12u1.dsc",
+        ):
+            if not (sources / filename).is_file():
+                raise RuntimeError(f"Missing corresponding source: {filename}")
         request = Request(
             base + "/api/v1/system", headers={"Authorization": "Bearer container-smoke-test"}
         )

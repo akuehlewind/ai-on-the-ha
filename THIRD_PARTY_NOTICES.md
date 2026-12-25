@@ -6,7 +6,55 @@ The ESPHome compiler distribution includes its upstream license text. Version 20
 
 ## Browser USB installer
 
-The installer uses esptool-js 0.5.4 (Apache-2.0). Its bundled flasher stub binaries have separate terms. The upstream notice credits Cesanta Software Limited (2016) and Espressif Systems (Shanghai) Co. Ltd. (2016–2022) and identifies GPL-2.0-or-later. See the [versioned stub notice](https://github.com/espressif/esptool-js/blob/v0.5.4/src/targets/stub_flasher/README.md) and [upstream stub source](https://github.com/espressif/esptool/tree/v4.6.1/flasher_stub). The browser build includes the license files of the JavaScript packages used in its output in `THIRD-PARTY-NOTICES.txt`.
+The installer uses esptool-js 0.5.4 (Apache-2.0). All eleven embedded flash stubs match the program and data segments and load addresses in [Espressif's legacy flasher stub v1.3.0 release](https://github.com/espressif/esptool-legacy-flasher-stub/releases/tag/v1.3.0). The stubs are GPL-2.0-or-later, copyright 2016 Cesanta Software Limited and 2016–2022 Espressif Systems (Shanghai) Co. Ltd. The browser build includes the [complete stub source and build scripts](frontend/public/licenses/espressif-stubs-v1.3.0.tar.gz) at `licenses/espressif-stubs-v1.3.0.tar.gz` relative to the app URL. The build instructions are in `flasher_stub/README.md` in the archive. The browser build also includes the notices for bundled JavaScript packages at `THIRD-PARTY-NOTICES.txt`.
+
+## Camera firmware
+
+The add-on compiles device-specific firmware locally. The distributed app image includes ESPHome's Python compiler, C++ runtime sources and upstream license in `/opt/compiler`. Firmware images generated during release tests use disposable credentials and are discarded. No ready-to-flash device firmware is included in the add-on release.
+
+Recipients who redistribute compiled camera firmware containing the ESPHome runtime must provide the GPLv3 notices and corresponding source, including the matching runtime, applicable component sources, generated project configuration and build scripts. Preserve the toolchain versions and supply a configuration that accepts the recipient's own secrets. Generated factory and OTA images can contain network credentials and device keys. Build a fresh distribution configuration before sharing firmware.
+
+## Linux image components
+
+The SPDX inventories attached to releases describe each architecture. A scanner can omit the declared license even when the distribution includes a license file. The following entries refer to the packaged components.
+
+| Component | Terms and evidence |
+| --- | --- |
+| Colorama 0.4.6, Jinja2 3.1.6, freetype-py 2.5.1 | BSD-3-Clause for the Python packages. See each installed distribution's license file under `/opt/compiler`. Native libraries retain their own licenses. |
+| markdown-it-py 4.4.0, mdurl 0.1.2, resvg-py 0.5.0 | MIT for these packages. See the upstream license files in the exact [markdown-it-py](https://pypi.org/project/markdown-it-py/4.4.0/#files), [mdurl](https://pypi.org/project/mdurl/0.1.2/#files) and [resvg-py](https://pypi.org/project/resvg-py/0.5.0/#files) source releases. |
+| Simple Launcher 1.1.0.14 | BSD-2-Clause, Vinay Sajip. The twelve PE entries are the six Windows launchers bundled with each of the two pip installations. The launcher-specific notice appears below. |
+| CPython 3.13.18 | The CPython LICENSE includes the PSF license, historical Python licenses and third-party notices. See `/usr/local/lib/python3.13/LICENSE.txt` and the [versioned source release](https://www.python.org/downloads/source/). |
+| libcrypt1 and libcrypt-dev 1:4.4.33-2 | Both are built from Debian's libxcrypt source. File-specific terms include LGPL and permissive licenses. See `/usr/share/doc/libcrypt1/copyright` and the [Debian source and patches](https://snapshot.debian.org/package/libxcrypt/1%3A4.4.33-2/). |
+| unzip 6.0-28+deb12u1 | Info-ZIP and file-specific terms are listed in `/usr/share/doc/unzip/copyright`. See the [Debian source and patches](https://snapshot.debian.org/package/unzip/6.0-28%2Bdeb12u1/). |
+| FFmpeg 9.0.2 | The opencv-python-headless 5.1.0.95 Linux wheels dynamically link FFmpeg. The wheel's `cv2/LICENSE-3RD-PARTY.txt` includes the LGPL 2.1 text and bundled-library notices. The image provides the FFmpeg source, OpenSSL source and wheel build recipes under `/usr/share/ai-on-the-ha/sources/`. The recipes in `docker/manylinux_2_28/` specify the configure and link options for each architecture. Users may replace the shared libraries or rebuild the image. |
+| Add-on image | The top-level SPDX entry identifies an aggregate. MIT covers the project's own code. Each component carries its own terms. |
+
+The exact Debian source descriptors, original archives and Debian patches for libxcrypt and unzip are provided in the same sources directory. Use `dpkg-source -x` on a descriptor to unpack its patched source tree.
+
+### Windows launcher notice
+
+Copyright (C) 2011-2022 Vinay Sajip. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
 
 ### GNU General Public License, version 2
 

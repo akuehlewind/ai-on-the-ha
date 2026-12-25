@@ -97,6 +97,8 @@ jobs:
           output-file: ai-on-the-ha-${{ matrix.arch }}-${{ needs.verify-version.outputs.version }}.spdx.json
           artifact-name: ai-on-the-ha-${{ matrix.arch }}-${{ needs.verify-version.outputs.version }}.spdx.json
           upload-release-assets: false
+      - name: Verify license review for the tested image
+        run: python scripts/check_image_licenses.py ai-on-the-ha-${{ matrix.arch }}-${{ needs.verify-version.outputs.version }}.spdx.json
       - name: Publish tested image
         if: github.event_name == 'push'
         run: docker push "ghcr.io/${{ needs.verify-version.outputs.owner }}/ai-on-the-ha-${{ matrix.arch }}:${{ needs.verify-version.outputs.version }}"

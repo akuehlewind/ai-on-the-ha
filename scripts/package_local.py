@@ -16,6 +16,8 @@ VERSION_RE = re.compile(
 )
 FRONTEND_SOURCE_SUFFIXES = {".ts", ".tsx", ".css", ".jpg", ".png", ".svg"}
 FRONTEND_FILES = (
+    "public/licenses/espressif-stubs-v1.3.0.tar.gz",
+    "public/licenses/flasher-sha256.json",
     "index.html",
     "package.json",
     "package-lock.json",
