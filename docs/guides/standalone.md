@@ -9,7 +9,7 @@ Install Docker Engine with Compose or Docker Desktop on a 64-bit x86 or ARM mach
 3. Start the service and copy its generated sign-in key to a private file:
 
    ```sh
-   docker compose up -d
+   docker compose up -d --wait
    (umask 077 && docker compose exec -T meter cat /data/workbench/api-token > meter.key)
    ```
 

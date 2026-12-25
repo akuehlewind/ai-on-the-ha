@@ -56,7 +56,7 @@ Home Assistant offers subsequent add-on versions through this repository. For a 
 On a Linux machine or a Mac with Docker and the Compose plugin, paste this block into a terminal. On **Proxmox VE**, run it inside a Linux VM with Docker installed. It selects the image for the Docker host and keeps readings in a persistent volume.
 
 ```sh
-mkdir -p ai-on-the-ha && cd ai-on-the-ha &&
+mkdir -p "$HOME/ai-on-the-ha" && cd "$HOME/ai-on-the-ha" &&
 curl -fsSLo compose.yaml https://raw.githubusercontent.com/akuehlewind/ai-on-the-ha/main/compose.yaml &&
 (
   case "$(docker info --format '{{.Architecture}}')" in
@@ -64,7 +64,10 @@ curl -fsSLo compose.yaml https://raw.githubusercontent.com/akuehlewind/ai-on-the
     aarch64|arm64) export METER_ARCH=aarch64 ;;
     *) echo "Start Docker on a supported 64-bit x86 or ARM host first."; exit 1 ;;
   esac
-  docker compose up -d
+  if ! grep -qs '^METER_ARCH=' .env; then
+    printf '\nMETER_ARCH=%s\n' "$METER_ARCH" >> .env || exit 1
+  fi
+  docker compose up -d --wait
 )
 ```
 
