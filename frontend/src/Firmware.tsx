@@ -901,7 +901,8 @@ export function Firmware({
                               });
                           }}
                         >
-                          <Server size="0.9375rem" /> {t("Install via Home Assistant")}
+                          <Server size="0.9375rem" />{" "}
+                          {t("Install via Home Assistant")}
                         </Button>
                       ) : (
                         canFlash && (

@@ -238,7 +238,11 @@ function MqttSettings({ api }: { api: Api }) {
                   disabled={busy || !broker.editable}
                   onClick={() => setTls(!tls)}
                 >
-                  {tls ? <Lock size="1.125rem" /> : <LockOpen size="1.125rem" />}
+                  {tls ? (
+                    <Lock size="1.125rem" />
+                  ) : (
+                    <LockOpen size="1.125rem" />
+                  )}
                 </button>
               </div>
               <InputField
