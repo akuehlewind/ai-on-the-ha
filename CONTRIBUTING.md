@@ -8,7 +8,7 @@ npm ci --prefix frontend
 python scripts/check.py
 ```
 
-Open pull requests with the user-visible change and the checks you ran. Use existing shared controls for UI changes. Include screenshots for intentional changes to visual references. CI runs the browser tests and compares approved screenshots on Linux. For API changes regenerate the schema with `python scripts/export_openapi.py` and the client types with `npm --prefix frontend run types`.
+Open pull requests with the user-visible change and the checks you ran. Use existing shared controls for UI changes. Include screenshots for intentional changes to visual references. CI runs the browser tests and compares approved screenshots on Linux. Pull requests require 90% coverage of changed executable Python lines in the backend and firmware generator. Node tests measure routing and localized reading conversion. Firefox also exercises saving, retrying and navigating between views. For API changes regenerate the schema with `python scripts/export_openapi.py` and the client types with `npm --prefix frontend run types`.
 
 Use synthetic measurements and redistributable fixtures in issues, tests and screenshots. See the [security policy](SECURITY.md) for private reports.
 

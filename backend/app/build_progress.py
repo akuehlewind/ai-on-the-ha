@@ -70,7 +70,7 @@ class BuildProgress:
                 self.units = max(count, self.units)
                 self.stage = max(3, self.stage)
 
-    def status(self) -> dict:
+    def status(self) -> dict[str, int | str]:
         elapsed = int(time.monotonic() - self.start)
         _, message, floor = STAGES[self.stage]
         ceiling = STAGES[self.stage + 1][2] - 1 if self.stage + 1 < len(STAGES) else 99

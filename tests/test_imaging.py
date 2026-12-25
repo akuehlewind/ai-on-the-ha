@@ -26,6 +26,14 @@ def test_rejects_bad_or_oversized_images(data):
         decode_jpeg(data)
 
 
+@pytest.mark.parametrize("kind", ["PNG", "TIFF"])
+def test_other_image_formats_are_rejected(kind):
+    data = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(data, kind)
+    with pytest.raises(ImageError, match="Only JPEG"):
+        decode_jpeg(data.getvalue())
+
+
 def test_orientation_flips_along_the_displayed_axes_after_rotation():
     image = Image.new("L", (3, 2))
     image.putpixel((0, 0), 255)

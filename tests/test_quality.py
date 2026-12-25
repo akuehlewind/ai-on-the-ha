@@ -34,9 +34,9 @@ def test_coverage_gate_rejects_missing_scope_and_unrounded_regression():
     data = {
         "summary": {
             "num_statements": 10000,
-            "covered_lines": 8999,
+            "covered_lines": 9199,
             "num_branches": 100,
-            "covered_branches": 78,
+            "covered_branches": 82,
         },
         "functions": {"f": {"summary": {"num_statements": 1, "covered_lines": 1}}},
     }

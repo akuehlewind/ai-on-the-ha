@@ -13,6 +13,16 @@ checks = [
     [
         sys.executable,
         "-m",
+        "mypy",
+        "--strict",
+        "--follow-imports=silent",
+        "backend/app/build_progress.py",
+        "backend/app/recovery.py",
+    ],
+    ["npm", "--prefix", "frontend", "run", "test:unit"],
+    [
+        sys.executable,
+        "-m",
         "coverage",
         "run",
         "--branch",

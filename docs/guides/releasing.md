@@ -1,6 +1,8 @@
 # Maintainer guide to releases
 
-Run **Actions → Candidate release → Run workflow** on the candidate branch to build and smoke-test both supported architectures. A manual rehearsal does not push images. The checks workflow also produces a local installation archive.
+Run **Actions → Candidate release → Run workflow** on the candidate branch to build and smoke-test both supported architectures. Each image compiles factory and OTA firmware for both supported boards using disposable credentials. A manual rehearsal does not push images. The checks workflow also produces a local installation archive.
+
+Require the `checks` status check on the default branch when repository settings support it. Verify the run for the release commit before tagging.
 
 1. Update `VERSION` and the user-facing changes in `addon/CHANGELOG.md.template`. Camera firmware and application versions are independent. Verify tests on the candidate commit.
 2. Check dependency licenses, upstream notices and the source of each shipped asset. Inspect release attachments and build logs for credentials, individual camera binaries and household data.
