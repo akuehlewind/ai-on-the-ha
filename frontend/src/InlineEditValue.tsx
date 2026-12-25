@@ -84,7 +84,7 @@ export function InlineEditValue({
         press={edit}
         buttonRef={buttonRef}
       >
-        <Pencil size={17} aria-hidden="true" />
+        <Pencil size="1.0625rem" aria-hidden="true" />
       </InlineEditAction>
     </div>
   );

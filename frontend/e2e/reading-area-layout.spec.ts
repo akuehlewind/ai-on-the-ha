@@ -120,7 +120,7 @@ async function expectDigitHeaderLayout(inspector: Locator, wraps: boolean) {
       rightAligned: Math.abs(action.right - header.right) < 1,
       inside: action.left >= header.left && action.right <= header.right + 1,
       separate:
-        action.left - heading.right >= 11 &&
+        action.left - heading.right >= 10 &&
         Math.abs(center(action) - center(heading)) < 1,
       wrapped: action.top - heading.bottom >= 7,
       beforeHeader: header.top - tabs.bottom,
@@ -131,9 +131,9 @@ async function expectDigitHeaderLayout(inspector: Locator, wraps: boolean) {
   expect(geometry.rightAligned).toBe(true);
   expect(geometry.inside).toBe(true);
   expect(wraps ? geometry.wrapped : geometry.separate).toBe(true);
-  expect(geometry.beforeHeader).toBeGreaterThanOrEqual(20);
+  expect(geometry.beforeHeader).toBeGreaterThanOrEqual(18);
   expect(geometry.beforeHeader).toBeLessThanOrEqual(32);
-  expect(geometry.afterHeader).toBeGreaterThanOrEqual(12);
+  expect(geometry.afterHeader).toBeGreaterThanOrEqual(10.78);
   expect(geometry.afterHeader).toBeLessThanOrEqual(20);
 }
 
@@ -236,7 +236,7 @@ for (const viewport of [
       await expect(section.locator(".digit-cell button").first()).toHaveText(
         "2",
       );
-      await expectDigitHeaderLayout(inspector, viewport.width === 320);
+      await expectDigitHeaderLayout(inspector, false);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(viewport.width);

@@ -103,7 +103,7 @@ export function UsagePeriodControls({
           aria-label={t("Previous period")}
           onClick={() => setAnchor(shift(anchor, period, -1))}
         >
-          <ChevronLeft size={17} aria-hidden="true" />
+          <ChevronLeft size="1.0625rem" aria-hidden="true" />
         </button>
         <OverviewDatePicker
           date={anchor}
@@ -118,7 +118,7 @@ export function UsagePeriodControls({
           disabled={shift(anchor, period, 1) > new Date()}
           onClick={() => setAnchor(shift(anchor, period, 1))}
         >
-          <ChevronRight size={17} aria-hidden="true" />
+          <ChevronRight size="1.0625rem" aria-hidden="true" />
         </button>
       </div>
     </div>

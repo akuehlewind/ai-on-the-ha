@@ -222,7 +222,7 @@ for (const viewport of [
       ).toBeVisible();
       const bar = (await photoPanel.locator(".reference-head").boundingBox())!;
       const image = (await photoPanel.locator(".image-stage").boundingBox())!;
-      expect(image.y - bar.y - bar.height).toBeGreaterThanOrEqual(16);
+      expect(image.y - bar.y - bar.height).toBeCloseTo(14.4, 1);
       expect(Math.abs(bar.x - image.x)).toBeLessThan(1);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),

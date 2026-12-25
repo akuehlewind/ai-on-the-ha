@@ -1,4 +1,6 @@
 :root {
+  --workspace-base-size: 100%;
+  font-size: var(--workspace-base-size);
   font-family:
     system-ui,
     -apple-system,

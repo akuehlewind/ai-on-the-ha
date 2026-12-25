@@ -71,11 +71,11 @@ export function OverviewDatePicker({
                     >
                       <header className="overview-calendar-head">
                         <Button slot="previous" className="icon-btn">
-                          <ChevronLeft size={17} aria-hidden="true" />
+                          <ChevronLeft size="1.0625rem" aria-hidden="true" />
                         </Button>
                         <Heading />
                         <Button slot="next" className="icon-btn">
-                          <ChevronRight size={17} aria-hidden="true" />
+                          <ChevronRight size="1.0625rem" aria-hidden="true" />
                         </Button>
                       </header>
                       <CalendarGrid>
@@ -183,7 +183,7 @@ function PeriodGrid({
           isDisabled={page <= minimum}
           onPress={() => setPage(turn(-1))}
         >
-          <ChevronLeft size={17} />
+          <ChevronLeft size="1.0625rem" />
         </Button>
         <h2 aria-live="polite">{heading}</h2>
         <Button
@@ -192,7 +192,7 @@ function PeriodGrid({
           isDisabled={turn(1) > today}
           onPress={() => setPage(turn(1))}
         >
-          <ChevronRight size={17} />
+          <ChevronRight size="1.0625rem" />
         </Button>
       </header>
       {week && (

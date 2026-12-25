@@ -18,7 +18,7 @@ export function Breadcrumbs({
             <button type="button" onClick={open}>
               {label}
             </button>
-            <ChevronRight size={13} aria-hidden="true" />
+            <ChevronRight size="0.8125rem" aria-hidden="true" />
           </li>
         ))}
         <li aria-current="page">{current}</li>

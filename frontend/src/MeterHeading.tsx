@@ -24,7 +24,7 @@ export function MeterHeading({
   return (
     <IconHeading
       as={save ? "div" : "span"}
-      icon={<Icon size={20} />}
+      icon={<Icon size="1.25rem" />}
       color={quantity}
       title={
         save ? (

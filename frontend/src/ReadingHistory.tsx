@@ -155,7 +155,7 @@ export function ReadingHistory({
                             setDeleting(entry);
                           }}
                         >
-                          <Trash2 size={17} aria-hidden="true" />
+                          <Trash2 size="1.0625rem" aria-hidden="true" />
                         </InlineEditAction>
                       }
                     >
@@ -236,7 +236,7 @@ export function ReadingHistory({
                   setPage(page - 1);
                 }}
               >
-                <ChevronLeft size={17} aria-hidden="true" />
+                <ChevronLeft size="1.0625rem" aria-hidden="true" />
               </button>
               <button
                 className="icon-btn"
@@ -249,7 +249,7 @@ export function ReadingHistory({
                   setPage(page + 1);
                 }}
               >
-                <ChevronRight size={17} aria-hidden="true" />
+                <ChevronRight size="1.0625rem" aria-hidden="true" />
               </button>
             </nav>
           )}

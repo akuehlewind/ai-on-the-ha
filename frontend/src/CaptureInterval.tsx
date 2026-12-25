@@ -113,7 +113,7 @@ export function CaptureInterval({
             aria-disabled={pending !== null || undefined}
           >
             <SelectValue />
-            <ChevronDown size={16} aria-hidden="true" />
+            <ChevronDown size="1rem" aria-hidden="true" />
           </Button>
           <Popover className="select-field-popover">
             <ListBox>

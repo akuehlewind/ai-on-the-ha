@@ -85,7 +85,7 @@ export function LocalAccess({
                   className="button primary"
                   onClick={() => picker.current?.click()}
                 >
-                  <FileKey2 size={17} aria-hidden />
+                  <FileKey2 size="1.0625rem" aria-hidden />
                   {t("Choose key file")}
                 </button>
               </>

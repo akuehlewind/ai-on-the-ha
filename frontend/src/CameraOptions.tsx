@@ -123,7 +123,7 @@ export function PhotoControls({
   return (
     <section className="panel camera-options">
       <h2>
-        <Sun size={16} /> {t("Light and picture")}
+        <Sun size="1rem" /> {t("Light and picture")}
       </h2>
       {settings && (
         <fieldset disabled={disabled || pending}>

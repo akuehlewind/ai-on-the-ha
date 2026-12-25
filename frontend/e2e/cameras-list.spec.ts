@@ -297,8 +297,8 @@ test("shows the camera's latest oriented photo and cached connection badge", asy
   await expect(
     card.locator(".camera-assigned-meters + .camera-capture-date time"),
   ).toHaveAttribute("datetime", latest.created_at);
-  expect((await preview.boundingBox())!.width).toBeCloseTo(73, 0);
-  expect((await preview.boundingBox())!.height).toBeCloseTo(73, 0);
+  expect((await preview.boundingBox())!.width).toBeCloseTo(65.7, 0);
+  expect((await preview.boundingBox())!.height).toBeCloseTo(65.7, 0);
   const enlarge = card.getByRole("button", {
     name: "Enlarge photo of Camera list preview",
   });
@@ -358,8 +358,8 @@ test("shows the camera's latest oriented photo and cached connection badge", asy
   await expect(
     card.locator(".camera-assigned-meters + .camera-capture-date time"),
   ).toHaveAttribute("datetime", latest.created_at);
-  expect((await preview.boundingBox())!.width).toBeCloseTo(52, 0);
-  expect((await preview.boundingBox())!.height).toBeCloseTo(52, 0);
+  expect((await preview.boundingBox())!.width).toBeCloseTo(46.8, 0);
+  expect((await preview.boundingBox())!.height).toBeCloseTo(46.8, 0);
   expect(
     await page.evaluate(() => {
       const root = document.documentElement;

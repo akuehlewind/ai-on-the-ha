@@ -885,7 +885,7 @@ export function Firmware({
                         isDisabled={blocked}
                         onPress={download}
                       >
-                        <Download size={14} /> {t("Download firmware")}
+                        <Download size="0.875rem" /> {t("Download firmware")}
                       </Button>
                       {destination === "host" ? (
                         <Button
@@ -901,7 +901,7 @@ export function Firmware({
                               });
                           }}
                         >
-                          <Server size={15} /> {t("Install via Home Assistant")}
+                          <Server size="0.9375rem" /> {t("Install via Home Assistant")}
                         </Button>
                       ) : (
                         canFlash && (
@@ -910,7 +910,7 @@ export function Firmware({
                             isDisabled={blocked}
                             onPress={flash}
                           >
-                            <Usb size={14} /> {t("Flash via USB")}
+                            <Usb size="0.875rem" /> {t("Flash via USB")}
                           </Button>
                         )
                       )}
@@ -943,7 +943,7 @@ export function Firmware({
                         onConnect();
                       }}
                     >
-                      <Camera size={16} /> {t("Check first photo")}
+                      <Camera size="1rem" /> {t("Check first photo")}
                     </Button>
                   )}
                 {!wireless &&

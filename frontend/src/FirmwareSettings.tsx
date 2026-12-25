@@ -144,7 +144,7 @@ export function FirmwareSettings({ api }: { api: Api }) {
     <>
       <section className="panel firmware-settings">
         <IconHeading
-          icon={<Clock size={20} />}
+          icon={<Clock size="1.25rem" />}
           title={<h2>{t("Firmware updates")}</h2>}
           subtitle={t(
             "Set the daily update time for cameras with automatic updates enabled.",
@@ -204,7 +204,7 @@ export function FirmwareSettings({ api }: { api: Api }) {
       <section className="panel firmware-settings firmware-network">
         <div className="network-heading">
           <IconHeading
-            icon={<Wifi size={20} />}
+            icon={<Wifi size="1.25rem" />}
             title={<h2>{t("Wi-Fi network")}</h2>}
             subtitle={t(
               "Save a shared Wi-Fi network for camera setup and firmware updates.",

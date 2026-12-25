@@ -36,7 +36,7 @@ export function SelectField({
       <Label>{label}</Label>
       <Button className="select-field-trigger">
         <SelectValue />
-        <ChevronDown size={16} aria-hidden="true" />
+        <ChevronDown size="1rem" aria-hidden="true" />
       </Button>
       <Popover className={`select-field-popover ${popoverClassName}`}>
         <ListBox>

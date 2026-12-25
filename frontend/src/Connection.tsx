@@ -392,7 +392,7 @@ export function Connection({
                   isDisabled={busy}
                   onPress={() => void take("ip", lastHost)}
                 >
-                  <Camera size={16} />
+                  <Camera size="1rem" />
                   {t("Take another photo")}
                 </Button>
                 <Button
@@ -401,7 +401,7 @@ export function Connection({
                   onPress={() => open(result.capture)}
                 >
                   {t("Use photo and mark reading areas")}
-                  <ArrowRight size={16} />
+                  <ArrowRight size="1rem" />
                 </Button>
               </div>
             </div>

@@ -14,7 +14,7 @@ export function CardAction({
   const content = (
     <>
       <span>{label}</span>
-      <ArrowRight size={16} aria-hidden="true" />
+      <ArrowRight size="1rem" aria-hidden="true" />
     </>
   );
   return onPress ? (

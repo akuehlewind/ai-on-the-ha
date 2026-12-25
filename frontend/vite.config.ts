@@ -2,6 +2,38 @@ import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import type { Plugin as CssPlugin } from "postcss";
+
+// Scale authored lengths once at build time. Browser APIs, pointer coordinates,
+// viewport units and portaled overlays continue to share native CSS pixels.
+const uiScale = 0.9;
+function compactLayout(): CssPlugin {
+  const scalePixels = (value: string) =>
+    value.replace(
+      /(-?(?:\d*\.)?\d+)px\b/g,
+      (_, length) => Number((Number(length) * uiScale).toFixed(4)) + "px",
+    );
+  return {
+    postcssPlugin: "workspace-density",
+    Once(root) {
+      root.walkDecls((decl) => {
+        if (decl.prop === "--workspace-base-size")
+          decl.value = uiScale * 100 + "%";
+        else if (
+          !(
+            /^min-(height|width)$/.test(decl.prop) &&
+            /^(24|44)px$/.test(decl.value)
+          )
+        ) {
+          decl.value = scalePixels(decl.value);
+        }
+      });
+      root.walkAtRules("media", (rule) => {
+        rule.params = scalePixels(rule.params);
+      });
+    },
+  };
+}
 
 // Include the license files of dependencies actually present in emitted chunks.
 function browserNotices(): Plugin {
@@ -52,6 +84,7 @@ function browserNotices(): Plugin {
 
 export default defineConfig({
   base: "./",
+  css: { postcss: { plugins: [compactLayout()] } },
   plugins: [react(), browserNotices()],
   // An open firmware dialog can still need chunks from the previous build.
   build: { emptyOutDir: false },

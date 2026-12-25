@@ -44,7 +44,7 @@ export function Modal({
               isDisabled={busy}
               onPress={onClose}
             >
-              <X size={18} />
+              <X size="1.125rem" />
             </Button>
           </div>
           {children}

@@ -316,6 +316,13 @@ for (const viewport of [
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(viewport.width);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await document
+          .querySelector<HTMLImageElement>(".latest-meter-photo img")!
+          .decode();
+        window.scrollTo({ top: 0, behavior: "instant" });
+      });
       await compareView(page, `meter-detail-${viewport.width}.png`);
       if (viewport.width === 375) {
         await page.evaluate(() =>

@@ -65,7 +65,7 @@ export function RegionEditor({
             aria-label={t("Decrease {field}", { field: label })}
             onClick={() => update(value - 1)}
           >
-            <Minus size={14} />
+            <Minus size="0.875rem" />
           </button>
           <input
             id={"edit-" + key}
@@ -83,7 +83,7 @@ export function RegionEditor({
             aria-label={t("Increase {field}", { field: label })}
             onClick={() => update(value + 1)}
           >
-            <Plus size={14} />
+            <Plus size="0.875rem" />
           </button>
         </div>
       </div>
