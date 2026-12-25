@@ -146,6 +146,7 @@ export function DigitLayout({
       </div>
       <div
         className="digit-strip"
+        dir="ltr"
         style={{ "--slots": positions.length } as React.CSSProperties}
         role="group"
         aria-label={t("Digit positions")}
@@ -274,7 +275,7 @@ export function DigitLayout({
                     }
                   }}
                 >
-                  {digitAt(position)}
+                  {reading(digitAt(position))}
                 </button>
               </div>
             );

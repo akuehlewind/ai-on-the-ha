@@ -312,3 +312,39 @@ for (const viewport of [
     });
   });
 }
+
+test("RTL layout keeps the register and its keyboard reordering in physical digit order", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const inspector = await openReadingAreaFixture(page);
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
+  const sidebar = (await page.locator(".sidebar").boundingBox())!;
+  const main = (await page.locator(".main").boundingBox())!;
+  expect(sidebar.x).toBeGreaterThanOrEqual(main.x + main.width - 1);
+
+  await inspector
+    .getByRole("button", { name: "Ablesebereiche", exact: true })
+    .click();
+  await inspector
+    .getByRole("button", { name: "Bereiche neu erkennen" })
+    .click();
+  await expect(inspector.locator(".area-suggestion-review")).toBeVisible();
+  const strip = inspector.locator(".digit-strip");
+  await expect(strip).toHaveCSS("direction", "ltr");
+  const places = strip.locator(".digit-cell button");
+  const positions = await places.evaluateAll((elements) =>
+    elements.map((el) => el.getBoundingClientRect().x),
+  );
+  expect(positions.length).toBeGreaterThan(1);
+  expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  const first = places.first();
+  const next = places.nth(1);
+  const title = await first.getAttribute("title");
+  await first.press("Alt+ArrowRight");
+  await expect(next).toBeFocused();
+  await expect(next).toHaveAttribute("title", title!);
+});

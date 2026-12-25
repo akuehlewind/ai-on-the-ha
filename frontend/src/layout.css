@@ -899,7 +899,8 @@ button.card-action:focus-visible,
   gap: 6px;
   width: 100%;
   min-height: 55px;
-  padding: 19px calc(var(--select-chevron-inset) + 22px) 5px 14px;
+  padding-block: 19px 5px;
+  padding-inline: 14px calc(var(--select-chevron-inset) + 22px);
   border: 1px solid var(--field-line);
   border-radius: var(--field-radius);
   background: white;
@@ -1466,7 +1467,7 @@ img.brand-mark {
     gap: 16px;
   }
   .meter-panel .summary-stats > div + div {
-    border-left: 0;
+    border-inline-start: 0;
     border-top: 1px solid var(--line);
     padding: 16px 0 0;
   }
@@ -1781,4 +1782,15 @@ img.brand-mark {
   .camera-identity-copy h2 {
     font-size: 18px;
   }
+}
+
+:dir(rtl)
+  :is(
+    .breadcrumbs,
+    .overview-period-nav,
+    .overview-calendar-head,
+    .reading-history-pages
+  )
+  :is(.lucide-chevron-left, .lucide-chevron-right) {
+  transform: scaleX(-1);
 }

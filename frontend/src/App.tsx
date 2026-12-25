@@ -1,4 +1,5 @@
 import { ToggleButton } from "react-aria-components";
+import { normalizeReading, readingPattern } from "./localizedNumbers";
 import { IconHeading } from "./IconHeading";
 import {
   readWorkspaceRoute,
@@ -31,7 +32,7 @@ import { OverflowMenu } from "./OverflowMenu";
 import { PhotoTimestamp } from "./PhotoTimestamp";
 import { CameraRegistration, type CameraChoice } from "./CameraRegistration";
 import { browserSerial, type CameraPort } from "./usb";
-import { locale, t, reading, preference } from "./i18n";
+import { languages, locale, t, reading, preference } from "./i18n";
 import { UsageOverview } from "./UsageOverview";
 import { Firmware } from "./Firmware";
 import { Frame, Photo } from "./Frame";
@@ -1209,7 +1210,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                 board: data.board,
               },
               name: data.meterName || undefined,
-              language: locale === "de-DE" ? "de" : "en",
               draft: data.usb,
               quantity: data.quantity,
               unit: data.unit,
@@ -1951,7 +1951,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       await api(`/meters/${meter.id}/baseline-events`, {
         method: "POST",
         body: JSON.stringify({
-          value: String(f.get("value")).replace(",", "."),
+          value: normalizeReading(String(f.get("value")), locale),
           reason: String(f.get("reason") ?? "").trim(),
           reset_series: true,
           expected_baseline_id: correction.id,
@@ -1999,12 +1999,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         onChange={(event) => changeLanguage(event.target.value)}
       >
         <option value="auto">{t("Automatic")}</option>
-        <option value="de" lang="de">
-          Deutsch
-        </option>
-        <option value="en" lang="en">
-          English
-        </option>
+        {languages.map(({ code, label }) => (
+          <option value={code} lang={code} key={code}>
+            {label}
+          </option>
+        ))}
       </select>
     </label>
   );
@@ -3528,7 +3527,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                 name="value"
                 defaultValue={reading(correction.value ?? "")}
                 inputMode="decimal"
-                pattern="[0-9]+([.,][0-9]+)?"
+                pattern={readingPattern(locale, "[0-9]+([.][0-9]+)?")}
+                dir="ltr"
                 placeholder={reading("0.000")}
                 required
               />

@@ -21,6 +21,10 @@ def test_local_archive_has_expected_runtime_and_rendered_metadata(tmp_path: Path
         assert f"{prefix}backend/app/main.py" in names
         assert f"{prefix}firmware/generator.py" in names
         assert f"{prefix}frontend/src/App.tsx" in names
+        catalogs = sorted((ROOT / "frontend/src/locales").glob("*.json"))
+        assert catalogs
+        for catalog in catalogs:
+            assert f"{prefix}frontend/src/locales/{catalog.name}" in names
         assert f"{prefix}frontend/package-lock.json" in names
         assert f"{prefix}scripts/server.py" in names
         assert f"{prefix}config.yaml" in names

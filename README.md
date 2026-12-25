@@ -40,7 +40,7 @@ AI on the HA processes later photos on your server, keeps a history of accepted 
 
 ![Reading-area editor with individual frames around the digit wheels and circles over the four pointer dials](docs/screenshots/reading-areas.png)
 
-The calibration view uses the same photographed test target. The interface supports English and German.
+The calibration view uses the same photographed test target. Both screenshots show the English interface. The app follows your browser’s language by default. To switch, select a language by its native name in the top bar.
 
 - **Recognition.** Configure mechanical digit wheels, seven-segment displays and pointer dials. Adjust regions and review uncertain results against the photo. Accuracy depends on the meter face, lighting and mount.
 - **History and consumption.** Browse usage by day, week, month or year. Inspect accepted readings, set an initial value and correct a reading when needed.

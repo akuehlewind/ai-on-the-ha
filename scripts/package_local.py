@@ -47,7 +47,12 @@ def _files(root: Path, folder: str, *, recursive: bool = True) -> list[tuple[str
             and path.name != "capture_cache.h"
         ):
             continue
-        if folder == "frontend/src" and path.suffix not in FRONTEND_SOURCE_SUFFIXES:
+        locale_catalog = relative.parent == Path("frontend/src/locales") and path.suffix == ".json"
+        if (
+            folder == "frontend/src"
+            and path.suffix not in FRONTEND_SOURCE_SUFFIXES
+            and not locale_catalog
+        ):
             continue
         result.append((relative.as_posix(), path))
     return sorted(result)

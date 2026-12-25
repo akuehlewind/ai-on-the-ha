@@ -5,12 +5,13 @@ import { InlineEditForm } from "./InlineEditForm";
 import { InlineEditAction, InlineEditTrigger } from "./InlineEditValue";
 import { Modal } from "./Modal";
 import { locale, reading, t } from "./i18n";
+import { normalizeReading, readingPattern } from "./localizedNumbers";
 import type { components } from "./generated-api";
 
 type Schema = components["schemas"];
 type Entry = Schema["BaselineOut"];
 const pageSize = 20;
-const valuePattern = "(?:0|[1-9][0-9]{0,9})(?:[.,][0-9]{1,6})?";
+const valuePattern = "(?:[0]|[1-9][0-9]{0,9})(?:[.][0-9]{1,6})?";
 const validValue = new RegExp(`^${valuePattern}$`);
 
 export function ReadingHistory({
@@ -116,13 +117,13 @@ export function ReadingHistory({
                     <InlineEditForm
                       className="reading-history-editor"
                       pending={busy}
-                      dirty={value.replace(",", ".") !== entry.value}
-                      valid={validValue.test(value)}
+                      dirty={normalizeReading(value, locale) !== entry.value}
+                      valid={validValue.test(normalizeReading(value, locale))}
                       save={() =>
                         mutate(entry.id, {
                           method: "PATCH",
                           body: JSON.stringify({
-                            value: value.replace(",", "."),
+                            value: normalizeReading(value, locale),
                           }),
                         })
                       }
@@ -164,7 +165,8 @@ export function ReadingHistory({
                         onFocus={(event) => event.currentTarget.select()}
                         aria-label={t("Reading value")}
                         inputMode="decimal"
-                        pattern={valuePattern}
+                        pattern={readingPattern(locale, valuePattern)}
+                        dir="ltr"
                         required
                         value={value}
                         disabled={busy}

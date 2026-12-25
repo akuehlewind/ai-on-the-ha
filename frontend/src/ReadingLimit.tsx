@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { reading, t } from "./i18n";
+import { locale, reading, t } from "./i18n";
+import { normalizeReading, readingPattern } from "./localizedNumbers";
 import type { components } from "./generated-api";
 
 export function ReadingLimit({
@@ -14,7 +15,7 @@ export function ReadingLimit({
   );
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const normalized = value.trim().replace(",", ".");
+  const normalized = normalizeReading(value.trim(), locale);
   return (
     <section className="panel reading-limit">
       <form
@@ -45,7 +46,8 @@ export function ReadingLimit({
               else e.currentTarget.reportValidity();
             }}
             inputMode="decimal"
-            pattern="[0-9]+([.,][0-9]{1,6})?"
+            pattern={readingPattern(locale, "[0-9]+([.][0-9]{1,6})?")}
+            dir="ltr"
             required
             value={value}
             onChange={(event) => setValue(event.target.value)}

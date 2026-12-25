@@ -342,7 +342,7 @@
 }
 .camera-options {
   padding: 18px;
-  text-align: left;
+  text-align: start;
   overflow-wrap: anywhere;
 }
 .camera-options h3,

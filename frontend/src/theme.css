@@ -15,7 +15,7 @@
 }
 .sidebar {
   background: #f0f2f7;
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
   color: var(--navy);
 }
 .brand b,
@@ -206,7 +206,7 @@
     justify-content: flex-end;
   }
   .connection {
-    margin-right: auto;
+    margin-inline-end: auto;
   }
   .page-head {
     flex-wrap: wrap;

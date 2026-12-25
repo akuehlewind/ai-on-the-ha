@@ -130,7 +130,8 @@ export default function Setup({
       }
       await save({
         meterName:
-          customName?.trim() || (source === "registered" ? suggestedName : ""),
+          customName?.trim() ||
+          (source === "registered" ? suggestedName : baseName),
         deviceId: source === "registered" ? registered?.id : undefined,
         quantity,
         unit: unit.trim(),

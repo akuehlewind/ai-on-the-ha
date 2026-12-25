@@ -8,11 +8,17 @@ import {
   Dialog,
   DialogTrigger,
   Heading,
+  I18nProvider,
   Popover,
 } from "react-aria-components";
 import { useState } from "react";
 import type { Period } from "./UsageChart";
 import { locale, t } from "./i18n";
+
+// Consumption buckets and the API's date boundaries use the Gregorian calendar.
+export function usageCalendarLocale() {
+  return new Intl.Locale(locale, { calendar: "gregory" }).toString();
+}
 
 export function OverviewDatePicker({
   date,
@@ -35,78 +41,84 @@ export function OverviewDatePicker({
   const toDate = (value: CalendarDate) =>
     new Date(value.year, value.month - 1, value.day);
   return (
-    <DialogTrigger>
-      <Button
-        className="overview-date-label"
-        aria-label={t("Choose date · {date}", { date: label })}
-      >
-        {label}
-      </Button>
-      <Popover className="overview-date-popover" placement="bottom" offset={8}>
-        <Dialog aria-label={t("Choose date")}>
-          {({ close }) => (
-            <>
-              {period === "day" ? (
-                <>
-                  <Calendar
-                    aria-label={t("Choose date")}
-                    value={localDate(date)}
-                    minValue={new CalendarDate(1970, 1, 1)}
-                    maxValue={today}
-                    onChange={(value) => {
-                      select(toDate(value));
+    <I18nProvider locale={usageCalendarLocale()}>
+      <DialogTrigger>
+        <Button
+          className="overview-date-label"
+          aria-label={t("Choose date · {date}", { date: label })}
+        >
+          {label}
+        </Button>
+        <Popover
+          className="overview-date-popover"
+          placement="bottom"
+          offset={8}
+        >
+          <Dialog aria-label={t("Choose date")}>
+            {({ close }) => (
+              <>
+                {period === "day" ? (
+                  <>
+                    <Calendar
+                      aria-label={t("Choose date")}
+                      value={localDate(date)}
+                      minValue={new CalendarDate(1970, 1, 1)}
+                      maxValue={today}
+                      onChange={(value) => {
+                        select(toDate(value));
+                        close();
+                      }}
+                    >
+                      <header className="overview-calendar-head">
+                        <Button slot="previous" className="icon-btn">
+                          <ChevronLeft size={17} aria-hidden="true" />
+                        </Button>
+                        <Heading />
+                        <Button slot="next" className="icon-btn">
+                          <ChevronRight size={17} aria-hidden="true" />
+                        </Button>
+                      </header>
+                      <CalendarGrid>
+                        {(day) => <CalendarCell date={day} />}
+                      </CalendarGrid>
+                    </Calendar>
+                    <div className="overview-calendar-shortcuts">
+                      {[
+                        {
+                          label: t("Yesterday"),
+                          target: today.subtract({ days: 1 }),
+                        },
+                        { label: t("Today"), target: today },
+                      ].map(({ label, target }) => (
+                        <Button
+                          key={label}
+                          className="button secondary"
+                          onPress={() => {
+                            select(toDate(target));
+                            close();
+                          }}
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <PeriodGrid
+                    period={period}
+                    date={date}
+                    select={(value) => {
+                      select(value);
                       close();
                     }}
-                  >
-                    <header className="overview-calendar-head">
-                      <Button slot="previous" className="icon-btn">
-                        <ChevronLeft size={17} aria-hidden="true" />
-                      </Button>
-                      <Heading />
-                      <Button slot="next" className="icon-btn">
-                        <ChevronRight size={17} aria-hidden="true" />
-                      </Button>
-                    </header>
-                    <CalendarGrid>
-                      {(day) => <CalendarCell date={day} />}
-                    </CalendarGrid>
-                  </Calendar>
-                  <div className="overview-calendar-shortcuts">
-                    {[
-                      {
-                        label: t("Yesterday"),
-                        target: today.subtract({ days: 1 }),
-                      },
-                      { label: t("Today"), target: today },
-                    ].map(({ label, target }) => (
-                      <Button
-                        key={label}
-                        className="button secondary"
-                        onPress={() => {
-                          select(toDate(target));
-                          close();
-                        }}
-                      >
-                        {label}
-                      </Button>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <PeriodGrid
-                  period={period}
-                  date={date}
-                  select={(value) => {
-                    select(value);
-                    close();
-                  }}
-                />
-              )}
-            </>
-          )}
-        </Dialog>
-      </Popover>
-    </DialogTrigger>
+                  />
+                )}
+              </>
+            )}
+          </Dialog>
+        </Popover>
+      </DialogTrigger>
+    </I18nProvider>
   );
 }
 
@@ -140,11 +152,16 @@ function PeriodGrid({
       1,
     );
   }
+  const calendarLocale = usageCalendarLocale();
+  const number = new Intl.NumberFormat(locale, { useGrouping: false });
   const heading = week
-    ? page.toLocaleDateString(locale, { month: "long", year: "numeric" })
+    ? page.toLocaleDateString(calendarLocale, {
+        month: "long",
+        year: "numeric",
+      })
     : period === "month"
-      ? String(year)
-      : year + "–" + (year + 9);
+      ? number.format(year)
+      : number.format(year) + "–" + number.format(year + 9);
   const firstWeekDay = 1 - ((page.getDay() + 6) % 7);
   const count = week
     ? Math.ceil(
@@ -154,7 +171,9 @@ function PeriodGrid({
     : period === "month"
       ? 12
       : 10;
-  const formatRange = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
+  const formatRange = new Intl.DateTimeFormat(calendarLocale, {
+    dateStyle: "medium",
+  });
   return (
     <section className="overview-period-picker">
       <header className="overview-calendar-head">
@@ -206,8 +225,8 @@ function PeriodGrid({
           const label = week
             ? formatRange.formatRange(start, end)
             : period === "month"
-              ? start.toLocaleDateString(locale, { month: "long" })
-              : String(start.getFullYear());
+              ? start.toLocaleDateString(calendarLocale, { month: "long" })
+              : number.format(start.getFullYear());
           return (
             <Button
               key={start.toISOString()}
@@ -228,7 +247,7 @@ function PeriodGrid({
                         key={j}
                         data-outside={day.getMonth() !== month || undefined}
                       >
-                        {day.getDate()}
+                        {number.format(day.getDate())}
                       </span>
                     );
                   })

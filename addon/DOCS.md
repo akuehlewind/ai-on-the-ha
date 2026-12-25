@@ -13,7 +13,7 @@ Use **Check image** after saving reading areas. Compare the estimate with the or
 
 The app stores images, database state and device keys under `/data`. Protect backups. App updates leave camera firmware unchanged.
 
-Use the language menu at the top to switch between English and German. Automatic mode follows the browser. The browser remembers the choice when storage is available.
+Open the language menu at the top and choose a language by its native name. **Automatic** follows your browser’s preferred languages and falls back to English. The browser remembers a manual choice when storage is available.
 
 The optional local host USB build also offers **Install via Home Assistant** after preparation. Confirm that only the intended ESP32-CAM is attached to the indicated port before erasing it. A completed write still requires a camera connection and a successful test photo.
 

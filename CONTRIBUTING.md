@@ -11,3 +11,11 @@ python scripts/check.py
 Open pull requests with the user-visible change and the checks you ran. Use existing shared controls for UI changes. Include screenshots for intentional changes to visual references. CI runs the browser tests and compares approved screenshots on Linux. For API changes regenerate the schema with `python scripts/export_openapi.py` and the client types with `npm --prefix frontend run types`.
 
 Use synthetic measurements and redistributable fixtures in issues, tests and screenshots. See the [security policy](SECURITY.md) for private reports.
+
+## Translating the interface
+
+English UI messages serve as the translation keys. New languages use a UTF-8 JSON object in `frontend/src/locales/<language-tag>.json`. Use a canonical language tag such as `fr`. The app discovers these files and lists each language by its native name.
+
+Translate every message in the combined German catalogs (`deSetup.ts`, `deApi.ts`, `deFirmware.ts` and `deApp.ts` under `frontend/src`). Preserve placeholders such as `{value}`, measurement units and the meaning of destructive-action warnings. When adding an English message, update every catalog in the same change.
+
+The browser test suite checks catalog completeness and placeholders. To report a wording issue, include the language, screen, current wording and suggested translation. Use English for screenshots illustrating the project README.

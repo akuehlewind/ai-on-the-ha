@@ -22,7 +22,7 @@
 - Limit photo history with optional per-meter cleanup. Protected photos remain.
 - Automatic confirmation remains disabled. Camera firmware is unchanged by app
   installation. Scheduled firmware updates require explicit opt-in per camera.
-- Choose English, German or automatic language selection. The new meter cards
+- Choose an interface language or follow the browser’s preference. The new meter cards
   show the latest photo, confirmed reading and next action.
 - Export aggregate diagnostics from Cameras. The local test package can opt
   into one dedicated host USB port. The standard package requests none.

@@ -47,7 +47,8 @@ button:disabled {
   background: #112c3b;
   color: #dbe5e6;
   position: fixed;
-  inset: 0 auto 0 0;
+  inset-block: 0;
+  inset-inline-start: 0;
   padding: 27px 17px 18px;
   display: flex;
   flex-direction: column;
@@ -114,7 +115,7 @@ button:disabled {
   align-items: center;
   gap: 12px;
   padding: 0 11px;
-  text-align: left;
+  text-align: start;
   font-size: 13px;
   margin: 2px 0;
 }
@@ -131,7 +132,7 @@ button:disabled {
   opacity: 0.4;
 }
 .nav-count {
-  margin-left: auto;
+  margin-inline-start: auto;
   border-radius: 20px;
   background: #284655;
   color: #d3e2e4;
@@ -170,11 +171,11 @@ button:disabled {
   display: inline-block;
   background: #47b897;
   vertical-align: middle;
-  margin-right: 6px;
+  margin-inline-end: 6px;
   box-shadow: 0 0 0 3px #47b8971a;
 }
 .sidebar-note .tiny-dot {
-  margin-right: 7px;
+  margin-inline-end: 7px;
 }
 .sidebar-version {
   display: flex;
@@ -191,7 +192,7 @@ button:disabled {
   color: #a2b3b6;
 }
 .main {
-  margin-left: 242px;
+  margin-inline-start: 242px;
   width: calc(100% - 242px);
   min-height: 100vh;
 }
@@ -220,7 +221,7 @@ button:disabled {
   color: #966c46;
 }
 .status-dot {
-  margin-right: 5px;
+  margin-inline-end: 5px;
 }
 .status-dot.gray {
   background: #aab3b4;
@@ -337,7 +338,7 @@ button:disabled {
   font-size: 12px;
 }
 .alert button {
-  margin-left: auto;
+  margin-inline-start: auto;
   border: 0;
   background: none;
   color: inherit;
@@ -698,8 +699,8 @@ button:disabled {
   padding: 15px 0 13px;
 }
 .summary-stats > div + div {
-  border-left: 1px solid #edf0ed;
-  padding-left: 17px;
+  border-inline-start: 1px solid #edf0ed;
+  padding-inline-start: 17px;
 }
 .summary-stats span {
   display: block;
@@ -918,7 +919,7 @@ button:disabled {
   font:
     10px ui-monospace,
     monospace;
-  padding-left: 4px;
+  padding-inline-start: 4px;
 }
 .region-header p {
   margin: 4px 0 0;
@@ -961,7 +962,7 @@ button:disabled {
   margin-top: 4px;
 }
 .region-row .text-button {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .danger-icon {
   color: #a4796a;
@@ -1086,7 +1087,7 @@ button:disabled {
   align-items: center;
   gap: 8px;
   padding: 9px 1px;
-  text-align: left;
+  text-align: start;
 }
 .history-item:hover,
 .history-item.selected {
@@ -1368,7 +1369,7 @@ button:disabled {
   .nav-count {
     font-size: 9px !important;
     position: absolute;
-    margin-left: 35px;
+    margin-inline-start: 35px;
     margin-top: -19px;
     padding: 2px 5px;
   }
@@ -1377,7 +1378,7 @@ button:disabled {
     display: none;
   }
   .main {
-    margin-left: 68px;
+    margin-inline-start: 68px;
     width: calc(100% - 68px);
   }
   .dashboard-grid {
@@ -1461,7 +1462,7 @@ button:disabled {
     gap: 12px;
   }
   .summary-stats > div + div {
-    border-left: 0;
+    border-inline-start: 0;
     border-top: 1px solid #edf0ed;
     padding: 11px 0 0;
   }
@@ -1892,7 +1893,7 @@ button:disabled {
   }
   .main {
     width: 100%;
-    margin-left: 0;
+    margin-inline-start: 0;
     padding-bottom: calc(68px + env(safe-area-inset-bottom));
   }
   .device-row .firmware-status {

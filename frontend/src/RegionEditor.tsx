@@ -132,7 +132,7 @@ export function RegionEditor({
           <p>
             {t("Choose its position in this example. The bold digit is yours.")}
           </p>
-          <div className={"place-strip" + (wide ? " wide" : "")}>
+          <div dir="ltr" className={"place-strip" + (wide ? " wide" : "")}>
             {positions.map((p) => (
               <span key={p}>
                 {p === -1 && <b>{reading(".")}</b>}
@@ -144,7 +144,7 @@ export function RegionEditor({
                   aria-pressed={draft.decimal_place === p}
                   onClick={() => change({ ...draft, decimal_place: p })}
                 >
-                  {p === draft.decimal_place ? "1" : "0"}
+                  {reading(p === draft.decimal_place ? "1" : "0")}
                 </button>
               </span>
             ))}
