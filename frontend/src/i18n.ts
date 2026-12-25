@@ -16,10 +16,14 @@ const catalogs = new Map(
   ]),
 );
 export const languages = ["en", "de", ...catalogs.keys()]
-  .map((code) => ({
-    code,
-    label: new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code,
-  }))
+  .map((code) => {
+    const name =
+      new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
+    const label = name.replace(/^./u, (initial) =>
+      initial.toLocaleUpperCase(code),
+    );
+    return { code, label };
+  })
   .sort((a, b) => a.label.localeCompare(b.label, "en"));
 
 const codes = new Set(languages.map(({ code }) => code));

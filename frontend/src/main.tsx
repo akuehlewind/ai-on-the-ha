@@ -1,5 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { useFocusVisible } from "react-aria/useFocusVisible";
 import { I18nProvider } from "react-aria-components";
 import {
   activateLanguage,
@@ -17,6 +18,13 @@ import "./layout.css";
 import "./CameraSetup.css";
 
 function Workspace() {
+  const { isFocusVisible } = useFocusVisible();
+  React.useLayoutEffect(() => {
+    document.documentElement.toggleAttribute(
+      "data-pointer-focus",
+      !isFocusVisible,
+    );
+  }, [isFocusVisible]);
   const [, update] = React.useReducer((revision: number) => revision + 1, 0);
   React.useEffect(() => {
     const syncBrowserLanguage = () => {

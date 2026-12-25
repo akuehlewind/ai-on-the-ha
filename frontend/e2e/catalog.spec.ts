@@ -73,20 +73,27 @@ for (const file of catalogFiles) {
   });
 }
 
-test("Russian and Ukrainian translations separate Latin terms from Cyrillic words", () => {
-  // Technical names such as ESPHome and HTTP are allowed. A shared word
-  // boundary catches typos like substituting a Latin letter inside a word.
-  const mixedWord = /[a-z]\p{Script=Cyrillic}|\p{Script=Cyrillic}[a-z]/iu;
-  for (const file of catalogFiles.filter((file) =>
-    ["ru.json", "uk.json"].includes(file),
-  )) {
+test("translated messages avoid unexpected script fragments", () => {
+  const eastAsianText =
+    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+  const eastAsianScripts = new Set(["Hans", "Hant", "Jpan", "Kore"]);
+  // Latin technical names are valid in every catalog, but Russian and
+  // Ukrainian words don't join directly to a Latin technical term.
+  const mixedCyrillic = /[a-z]\p{Script=Cyrillic}|\p{Script=Cyrillic}[a-z]/iu;
+  for (const file of catalogFiles) {
+    const code = file.slice(0, -5);
+    const script = new Intl.Locale(code).maximize().script!;
     const messages: Record<string, string> = JSON.parse(
       readFileSync(localeDirectory + "/" + file, "utf8"),
     );
-    const mixed = Object.entries(messages).filter(([, value]) =>
-      mixedWord.test(value),
+    const unexpected = Object.entries(messages).filter(
+      ([source, value]) =>
+        (!eastAsianScripts.has(script) &&
+          !eastAsianText.test(source) &&
+          eastAsianText.test(value)) ||
+        (["ru", "uk"].includes(code) && mixedCyrillic.test(value)),
     );
-    expect(mixed, file).toEqual([]);
+    expect(unexpected, file).toEqual([]);
   }
 });
 
@@ -108,6 +115,18 @@ test("all shipped languages are selectable, persistent and loaded on demand", as
       ...catalogFiles.map((name) => name.slice(0, -5)),
     ].sort(),
   );
+  const labels = await selector
+    .locator("option[lang]")
+    .evaluateAll((elements) =>
+      elements.map((option) => ({
+        code: option.getAttribute("lang")!,
+        text: option.textContent ?? "",
+      })),
+    );
+  for (const { code, text } of labels) {
+    const initial = Array.from(text)[0];
+    expect(initial, code).toBe(initial.toLocaleUpperCase(code));
+  }
   test.setTimeout(60_000);
   for (const file of catalogFiles) {
     const code = file.slice(0, -5);
@@ -145,4 +164,22 @@ test("automatic selection uses the browser language list and preserves Chinese s
     traditional ? "zh-Hant" : "de-DE",
   );
   await expect(page.locator("select").first()).toHaveValue("auto");
+});
+
+test("language picker shows a focus ring for keyboard navigation and clears it on click", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const selector = page.getByRole("combobox", { name: "Language" });
+  await selector.click();
+  await expect(selector).toBeFocused();
+  await expect(selector).toHaveCSS("outline-style", "none");
+  await expect(selector).toHaveCSS("box-shadow", "none");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(selector).toBeFocused();
+  await expect(selector).toHaveCSS("outline-style", "solid");
+  await selector.click();
+  await expect(selector).toHaveCSS("outline-style", "none");
 });
