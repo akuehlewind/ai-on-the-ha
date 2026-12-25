@@ -62,7 +62,7 @@ def _files(root: Path, folder: str, *, recursive: bool = True) -> list[tuple[str
 
 def _metadata(version: str, root: Path, serial_device: str | None) -> dict[str, bytes]:
     template = (root / "addon/config.yaml.template").read_text(encoding="utf-8")
-    config = template.replace('name: "AI on the HA"', 'name: "AI on the HA (Local)"')
+    config = re.sub(r'(?m)^name: "([^"]+)"$', r'name: "\1 (Local)"', template)
     config = config.replace("slug: ai_on_the_ha", f"slug: {SLUG}").replace("{{ version }}", version)
     config = re.sub(r"(?m)^url:.*\n|^image:.*\n", "", config)
     if serial_device:
@@ -80,6 +80,8 @@ def _metadata(version: str, root: Path, serial_device: str | None) -> dict[str, 
         raise ValueError("unexpanded changelog placeholder")
     return {
         "config.yaml": config.encode(),
+        "README.md": (root / "addon/README.md").read_bytes(),
+        "logo.png": (root / "addon/icon.png").read_bytes(),
         "DOCS.md": (root / "addon/DOCS.md").read_bytes(),
         "CHANGELOG.md": changelog.encode(),
         "icon.png": (root / "addon/icon.png").read_bytes(),
