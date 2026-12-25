@@ -2,6 +2,10 @@
   <img src="addon/icon.png" width="88" height="88" alt="">
   <h1>AI on the HA</h1>
   <p>Camera-based readings for water, gas, electricity and other numeric displays in Home Assistant.</p>
+  <p>
+    <a href="https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fakuehlewind%2Fai-on-the-ha"><img src="https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg" alt="Add this app repository to Home Assistant"></a><br>
+    <small>Repository installation opens with the first public release. For the private alpha, use the <a href="docs/guides/home-assistant.md">local installation guide</a>.</small>
+  </p>
 </div>
 
 [![Checks](https://github.com/akuehlewind/ai-on-the-ha/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/akuehlewind/ai-on-the-ha/actions/workflows/check.yml)
@@ -26,9 +30,7 @@ In **AI on the HA**, the camera’s job is to light the meter, take a photo and 
 
 **Private alpha.** To try the app today, follow the [local installation guide](docs/guides/home-assistant.md). It covers building the package, installing it on Home Assistant OS and opening the web interface.
 
-**Repository installation** becomes available when the first public candidate and its container images are published. At that point, use the button below, confirm the repository in Home Assistant, then select **AI on the HA → Install → Start → Open web UI**. Repository installs receive versioned app updates through Home Assistant. The local test package has its own update procedure.
-
-[![Add this app repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fakuehlewind%2Fai-on-the-ha)
+**Repository installation** becomes available when the first public candidate and its container images are published. At that point, use the Home Assistant button at the top of this page, confirm the repository in Home Assistant, then select **AI on the HA → Install → Start → Open web UI**. Repository installs receive versioned app updates through Home Assistant. The local test package has its own update procedure.
 
 ## From a photo to the first reading
 
