@@ -9,7 +9,7 @@ Open the app through Home Assistant. Use **Add meter** to start with a JPEG or c
 - **keep_per_meter** defaults to 3. Choose 1, 3 or 10 photos per meter. Cleanup runs after captures, on startup and hourly. The active reference and latest successfully read photo remain available. Older JPEGs are removed while readings and teaching features are retained. Change this limit in the add-on options.
 - For MQTT Discovery the app can use the broker registered with Supervisor. To override it set `mqtt_host`, `mqtt_port`, `mqtt_user` and `mqtt_password`. Enable `mqtt_tls` for a TLS broker. Use a trusted private network for plain MQTT.
 
-Use **Check image** after saving reading areas. Compare the estimate with the original photo before confirming a reading. With MQTT configured, the latest accepted value is sent automatically. If the broker is unavailable, the server retries with increasing delays up to five minutes. A newer accepted reading takes precedence.
+In **Meter settings**, review the digit and dial frames on the reference photo. Compare the preview with the meter face, save the reading areas, then choose a capture interval for automatic readings. With MQTT configured, the latest accepted value is sent automatically. If the broker is unavailable, the server retries with increasing delays up to five minutes. A newer accepted reading takes precedence.
 
 The app stores images, database state and device keys under `/data`. Protect backups. App updates leave camera firmware unchanged.
 
@@ -17,13 +17,11 @@ Open the language menu at the top and choose a language by its native name. **Au
 
 The optional local host USB build also offers **Install via Home Assistant** after preparation. Confirm that only the intended ESP32-CAM is attached to the indicated port before erasing it. A completed write still requires a camera connection and a successful test photo.
 
-
 After a successful USB write, wait for the test photo. If several meters share the camera, choose the correct meter before connecting. Each successful test stores a photo in its history. Inspect the digits and reflections, then choose **Open reading areas** to calibrate on that image. Exposure hints are approximate.
-
 
 ## Lighting and updates
 
-Under **Meter settings → Light and picture**, enable the light in a dark enclosure. Choose **Save and take photo**. Adjust brightness, contrast and sharpness before calibrating. Firmware 0.1.0-alpha.2 adds adjustable light intensity.
+Under **Meter settings → Light and picture**, enable the light in a dark enclosure. Choose **Save and take photo**. Adjust brightness, contrast and sharpness before calibrating. Adjustable light intensity requires camera firmware 0.1.0-alpha.2 or later.
 
 Under **Cameras**, choose **Update firmware** for a paired camera with an older version. Keep it powered until the server verifies its version and test photo. A failed transfer can require USB recovery. Test a manual update before enabling **Automatic updates**. Choose a daily start time and verify the time zone. The app can start during the following hour until midnight, including immediately if you save within that window.
 

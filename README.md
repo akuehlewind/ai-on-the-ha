@@ -4,13 +4,15 @@
   <p>Camera-based readings for water, gas, electricity and other numeric displays in Home Assistant.</p>
   <p>
     <a href="https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fakuehlewind%2Fai-on-the-ha"><img src="https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg" alt="Add this app repository to Home Assistant"></a><br>
-    <small>Repository installation requires a published add-on release. To install from source, follow the <a href="docs/guides/home-assistant.md">local installation guide</a>.</small>
+    <small>For Home Assistant OS on 64-bit ARM or x86. See <a href="#install-in-home-assistant">installation and updates</a>.</small>
   </p>
 </div>
 
 [![Checks](https://github.com/akuehlewind/ai-on-the-ha/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/akuehlewind/ai-on-the-ha/actions/workflows/check.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Release status: experimental alpha](https://img.shields.io/badge/status-experimental%20alpha-orange)](docs/guides/releasing.md)
+
+**Alpha 1 (0.1.0-alpha.1)** is intended for testing. Both add-on images and camera firmware builds have passed automated checks. Installation and upgrades on real Home Assistant OS hardware and long-term reading accuracy are still being verified.
 
 ## Setup in a nutshell
 
@@ -34,9 +36,11 @@ In **AI on the HA**, the camera’s job is to light the meter, take a photo and 
 
 ## Install in Home Assistant
 
-**Install from source.** Follow the [local installation guide](docs/guides/home-assistant.md). It covers building the package, installing it on Home Assistant OS and opening the web interface.
+1. Use the Home Assistant button at the top of this page and confirm **Add**. The button adds this repository to your Home Assistant instance.
+2. Once the release is available in the repository, open **AI on the HA**, choose **Install**, then **Start → Open web UI**.
+3. To try it without a camera, choose **Add meter** and upload a clear JPEG of your meter. Review the reading areas and compare the preview with the digits in the photo.
 
-**Install a published release.** Once a version is listed in the add-on repository, use the Home Assistant button at the top of this page, confirm the repository in Home Assistant, then select **AI on the HA → Install → Start → Open web UI**. Repository installs receive versioned app updates through Home Assistant. The local test package has its own update procedure.
+Home Assistant offers subsequent add-on versions through this repository. For a test installation built directly from a checkout, use the [local installation guide](docs/guides/home-assistant.md). That package uses separate storage and is updated manually.
 
 ## From a photo to the first reading
 
@@ -63,7 +67,7 @@ The calibration view uses the same photographed test target. Both screenshots sh
 
 | Component | Current scope |
 | --- | --- |
-| Home Assistant | Add-on images target 64-bit ARM (`aarch64`) and x86 (`amd64`). Installation, update and restore on real HA OS hosts are release qualification steps. |
+| Home Assistant | Add-on images target 64-bit ARM (`aarch64`) and x86 (`amd64`). The release workflow builds and starts both images. |
 | Camera | Firmware profiles for the AI Thinker-style ESP32-CAM with OV2640 and the Seeed Studio XIAO ESP32S3 Sense. Verify your board and pinout before flashing. |
 | USB setup | Browser-based flashing requires a browser with Web Serial and a trusted connection or localhost. The first flash erases the board. Firmware preparation needs internet access for the toolchain. |
 | Meter qualification | Experimental. Long-term accuracy on installed meters has yet to be verified. See the [release criteria](docs/guides/releasing.md) for what is measured. |
