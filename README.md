@@ -12,6 +12,12 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Release status: experimental alpha](https://img.shields.io/badge/status-experimental%20alpha-orange)](docs/guides/releasing.md)
 
+## Setup in a nutshell
+
+1. **Get the camera.** Choose an AI Thinker–style **ESP32-CAM with an OV2640 camera and an ESP32-CAM-MB USB base**. A blank board is fine.
+2. **Plug it in.** Install and open the Home Assistant add-on in desktop Chrome or Edge. Connect the camera’s USB base to that computer with a USB data cable.
+3. **Let the wizard install the firmware.** Choose **Add meter → Install over USB**, enter your 2.4 GHz Wi-Fi details, select the camera’s USB port and confirm the installation. The app builds and flashes the firmware for you, then checks the camera with a test photo. Point it at your meter and review the suggested reading areas.
+
 Water and gas meters are the primary use cases. A water meter might show whole cubic metres on digit wheels and fractions on pointer dials. A gas meter might show the entire reading in one row of wheels. In both cases, you mark each digit or pointer on a reference photo and assign its place in the reading.
 
 The same editor works with electricity meters showing a kWh total and with other numeric displays that use digit wheels, seven-segment digits or pointer dials. For example, choose **Generic meter** for a machine's cycle counter and select **No unit**. You can also enter a custom unit.
