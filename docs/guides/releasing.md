@@ -10,3 +10,15 @@ Run **Actions → Candidate release → Run workflow** on the candidate branch t
 6. Before marking a release stable, qualify a physical meter through day and night, rollovers, communication outages and restarts. Record the test duration, successful captures, incorrect acceptances, latency and limitations. Release notes should identify the tested boards and versions.
 
 The registry images and add-on repository metadata must be available to the user's Home Assistant instance. A local installation package uses separate storage and a separate slug. See [local installation and recovery](home-assistant.md).
+
+## First public alpha update trial
+
+Use the same repository URL and app slug throughout the trial. A Home Assistant OS test instance on a private network is sufficient. A JPEG fixture and a meter with a saved reading are enough to check installation and data retention before moving a camera to a physical meter.
+
+| Release | Test on Home Assistant OS | Evidence to record |
+| --- | --- | --- |
+| `0.1.0-alpha.1` | Install the first public alpha through the README button. Open the app and save a meter, a reading and a reference photo. Make a backup. | Host architecture, installed version, meter name and reading, and whether the reference photo opens. |
+| `0.1.0-alpha.2` | With automatic updates off, publish the next image and manifest. Check that Home Assistant offers the update, then install it from the app page. | Offered and installed versions, successful restart, and whether the same reading, photo and settings are present. |
+| `0.1.0-alpha.3` | Enable **Auto update** on the installed app before releasing this compatible version. Leave it available for at least one full day and allow time for the Supervisor's update check. | Whether the installed version advances without intervention, when it happens, and whether the saved data can still be opened. |
+
+Publish the next test release after recording the result of the preceding step. The app version in the repository manifest and the image tag must match. These releases exercise the Home Assistant app update path. Camera firmware has its own update controls. [Home Assistant update behaviour](https://www.home-assistant.io/common-tasks/general/updating/)
