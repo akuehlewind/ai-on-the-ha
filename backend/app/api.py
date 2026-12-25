@@ -1,0 +1,2878 @@
+"""Authenticated FastAPI surface for the local calibration workbench."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import ipaddress
+import json
+import logging
+import os
+from collections import defaultdict
+from contextlib import asynccontextmanager, suppress
+from dataclasses import asdict
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from pathlib import Path
+from threading import Lock
+from typing import Annotated, Literal
+from unicodedata import category
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import httpx
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from PIL import ImageStat
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
+from starlette.staticfiles import StaticFiles
+
+from backend.recognition.alignment import (
+    AlignmentError,
+    Area,
+    align,
+    registered_photo,
+    registration_transform,
+)
+from backend.recognition.analysis import Frame, analyze, evaluate
+from backend.recognition.proposals import initial_orientation, suggest_regions
+from backend.recognition.templates import signature
+from firmware.generator import BOARD_PROFILES
+
+from . import diagnostics, native_camera, retention
+from .analysis_store import AnalysisError, AnalysisStore, reading_limit
+from .builds import FIRMWARE_VERSION, Builds, BuildStatus, Network, hostname, newer_than
+from .config import Settings
+from .imaging import ImageError, crop, decode_jpeg, encode_jpeg, orient
+from .mqtt_settings import BrokerInput, BrokerSettings, BrokerStatus, BrokerTest
+from .photo_settings import PhotoSettings
+from .publication import Publications
+from .store import Store, now
+from .updates import (
+    SHARED_NETWORK,
+    Credentials,
+    GlobalPreferences,
+    GlobalUpdateInfo,
+    Plan,
+    Preferences,
+    UpdateInfo,
+    supports_dimming,
+)
+from .usage import Usage, UsagePeriod, calendar_boundaries, summarize, summarize_calendar
+
+VERSION_FILE = Path(__file__).resolve().parents[2] / "VERSION"
+APP_VERSION = (
+    VERSION_FILE.read_text(encoding="utf-8").strip() if VERSION_FILE.exists() else "0.1.0-alpha.1"
+)
+logger = logging.getLogger(__name__)
+CAMERA_REACHABILITY_INTERVAL = 5.0
+CAMERA_REACHABILITY_TIMEOUT = 15.0
+
+
+class InputModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+Board = Literal["esp32cam-ai-thinker", "xiao-esp32s3-sense", "external-camera"]
+
+
+class CameraSource(InputModel):
+    snapshot_url: str | None
+    board: Board
+
+    @field_validator("snapshot_url")
+    @classmethod
+    def private_literal(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme != "http"
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+            or parsed.fragment
+        ):
+            raise ValueError(
+                "snapshot_url must be an HTTP private IPv4 URL without credentials or fragment"
+            )
+        try:
+            addr = ipaddress.ip_address(parsed.hostname)
+            parsed.port
+        except ValueError as exc:
+            raise ValueError("snapshot_url must use a literal private IPv4 address") from exc
+        rfc1918 = (
+            ipaddress.ip_network("10.0.0.0/8"),
+            ipaddress.ip_network("172.16.0.0/12"),
+            ipaddress.ip_network("192.168.0.0/16"),
+        )
+        if not isinstance(addr, ipaddress.IPv4Address) or not any(addr in net for net in rfc1918):
+            raise ValueError("snapshot_url must use a literal private IPv4 address")
+        return value
+
+
+class DeviceCreate(CameraSource):
+    name: str = Field(min_length=1, max_length=120)
+
+
+class DeviceName(InputModel):
+    name: str = Field(min_length=1, max_length=120, pattern=r"\S")
+
+
+class SetupCamera(CameraSource):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+
+
+Quantity = Literal["water", "gas", "energy", "generic"]
+
+
+def reject_control_characters(value: object) -> object:
+    if isinstance(value, str):
+        if any(category(char) == "Cc" for char in value):
+            raise ValueError("Unit must not contain control characters.")
+        if value and not value.strip():
+            raise ValueError("Choose a unit or explicitly select no unit.")
+    return value
+
+
+MeterUnit = Annotated[str, Field(max_length=32), BeforeValidator(reject_control_characters)]
+
+
+def units_for(quantity: Quantity) -> tuple[str, ...]:
+    return {"energy": ("kWh", "Wh"), "water": ("m³", "L"), "gas": ("m³",), "generic": ("L",)}[
+        quantity
+    ]
+
+
+class SavedNetwork(InputModel):
+    device_id: str
+
+
+class SavedNetworkOption(BaseModel):
+    device_id: str
+    ssid: str
+    camera_name: str | None = None
+
+
+class SetupRequest(InputModel):
+    draft: bool = False
+    unit: MeterUnit | None = None
+    device: SetupCamera
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    language: Literal["en", "de"] = "en"
+    quantity: Quantity
+
+
+class MeterCreate(InputModel):
+    name: str = Field(min_length=1, max_length=120)
+    device_id: str
+    quantity: Quantity
+    unit: MeterUnit
+    interval_seconds: int = Field(ge=30, le=31_536_000)
+    require_unassigned: bool = False
+
+
+class MeterCameraReplacement(InputModel):
+    device_id: str | None = None
+    device: DeviceCreate | None = None
+    expected_device_id: str
+
+    @model_validator(mode="after")
+    def one_replacement(self):
+        if bool(self.device_id) == bool(self.device):
+            raise ValueError("Choose one registered or new replacement camera.")
+        return self
+
+
+class MeterPatch(InputModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    interval_seconds: int | None = Field(default=None, ge=30, le=31_536_000)
+    enabled: bool | None = None
+    max_increase_per_hour: str | None = Field(
+        default=None, pattern=r"^(?:0|[1-9]\d{0,9})(?:\.\d{1,6})?$"
+    )
+
+    @field_validator("max_increase_per_hour")
+    @classmethod
+    def positive_limit(cls, value: str | None) -> str | None:
+        if value is not None and Decimal(value) <= 0:
+            raise ValueError("The maximum consumption per hour must be positive.")
+        return value
+
+
+class Region(InputModel):
+    id: str = Field(min_length=1, max_length=64)
+    label: str = Field(min_length=1, max_length=120)
+    x: int = Field(ge=0)
+    y: int = Field(ge=0)
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    kind: Literal["digit", "dial", "segments", "anchor"]
+    zero_degrees: int = Field(default=0, ge=0, le=359)
+    clockwise: bool = True
+    decimal_place: int = Field(ge=-6, le=9)
+
+
+class PhotoOrientation(InputModel):
+    rotation: int = Field(default=0, ge=-180, le=180)
+    flip_horizontal: bool = False
+    flip_vertical: bool = False
+
+
+class ProfileCreate(PhotoOrientation):
+    confirmed_initial_reading: str | None = Field(
+        default=None, pattern=r"^(?:0|[1-9]\d{0,9})(?:\.\d{1,6})?$"
+    )
+    auto_register: bool = False
+    expected_revision: int = Field(ge=0)
+    reference_capture_id: str
+    regions: list[Region] = Field(max_length=16)
+
+
+class PreviewRequest(InputModel):
+    capture_id: str
+
+
+class SuggestionRequest(PhotoOrientation):
+    capture_id: str
+
+
+class AreaSuggestions(BaseModel):
+    orientation: PhotoOrientation | None = None
+    regions: list[Region]
+    uncertain_places: list[str]
+
+
+class DraftPreview(SuggestionRequest):
+    regions: list[Region] = Field(min_length=1, max_length=16)
+
+
+class ExampleRequest(PreviewRequest):
+    revision: int = Field(ge=1)
+    region_id: str = Field(min_length=1, max_length=64)
+    digit: int | None = Field(strict=True, ge=0, le=9)
+
+
+class ReviewSource(PreviewRequest):
+    revision: int = Field(ge=1)
+    candidate: str = Field(max_length=17)
+
+
+class BaselineRequest(InputModel):
+    review: ReviewSource | None = None
+    reset_series: bool = False
+    expected_baseline_id: str | None = None
+    value: str = Field(pattern=r"^(?:0|[1-9]\d{0,9})(?:\.\d{1,6})?$")
+    reason: str = Field(default="", max_length=500)
+
+
+class BaselineEdit(InputModel):
+    value: str = Field(pattern=r"^(?:0|[1-9]\d{0,9})(?:\.\d{1,6})?$")
+
+
+class HostInstall(InputModel):
+    confirm_port: str = Field(max_length=32)
+    confirm_erase: Literal[True]
+
+
+class StorageInput(InputModel):
+    keep_per_meter: Literal[1, 3, 10]
+
+
+class StorageOut(BaseModel):
+    editable: bool
+    capture_count: int
+    artifact_bytes: int
+    keep_per_meter: int
+
+
+class CameraAddress(InputModel):
+    host: str
+
+    @field_validator("host")
+    @classmethod
+    def validate_private_host(cls, value):
+        ipaddress.IPv4Address(value)
+        DeviceCreate.private_literal("http://" + value)
+        return value
+
+
+class CameraPairRequest(CameraAddress):
+    replace_device_id: str | None = None
+
+
+class CameraAlreadyAssigned(native_camera.CameraError):
+    def __init__(self, device_id: str, device_name: str):
+        super().__init__("The camera is already assigned to another meter setup.")
+        self.device_id = device_id
+        self.device_name = device_name
+
+
+class DeviceOut(BaseModel):
+    assigned_meter_count: int = 0
+    setup_draft: bool = False
+    native_host: str | None = None
+    firmware_version: str | None = None
+    update_available: bool = False
+    dimmable: bool = False
+    autonomous_capture: bool = False
+    checked_at: str | None = None
+    id: str
+    name: str
+    snapshot_url: str | None
+    board: str
+    created_at: str
+
+
+Reachability = Literal["online", "address_reachable", "offline", "mismatch", "unknown"]
+
+
+class DeliveryOut(BaseModel):
+    event_id: str
+    state: Literal["pending", "sent", "failed"]
+    attempts: int
+    updated_at: str
+
+
+class MeterOut(BaseModel):
+    last_delivery: DeliveryOut | None = None
+    baseline_id: str | None = None
+    publication: Literal["pending", "sent", "failed"] | None = None
+    last_job_state: str | None = None
+    last_job_error: str | None = None
+    capture_count: int = 0
+    camera_calibration_required: bool = False
+    latest_analysis: str | None = None
+    latest_analysis_reason: str | None = None
+    max_increase_per_hour: str
+    id: str
+    name: str
+    device_id: str
+    quantity: str
+    unit: str
+    interval_seconds: int
+    enabled: bool
+    profile_revision: int
+    baseline_value: str | None
+    baseline_at: str | None
+    last_capture_id: str | None
+    last_capture_at: str | None
+
+
+class CaptureOut(BaseModel):
+    current_camera: bool = True
+    candidate_value: str | None = None
+    analysis: (
+        Literal["needs_review", "unreadable", "confirmed", "incompatible", "invalid"] | None
+    ) = None
+    analysis_reason: str | None = None
+    analysis_revision: int | None = None
+    confirmed_value: str | None = None
+    id: str
+    meter_id: str
+    width: int
+    height: int
+    sha256: str
+    created_at: str
+    source: Literal["upload", "snapshot"]
+    freshness: Literal["unverified"]
+
+
+class CameraTestOut(BaseModel):
+    capture: CaptureOut
+    exposure: Literal["dark", "bright", "low_contrast", "normal"]
+    firmware_version: str
+
+
+class JobOut(BaseModel):
+    id: str
+    meter_id: str
+    state: Literal["queued", "running", "succeeded", "failed"]
+    error_code: str | None
+    capture_id: str | None
+    created_at: str
+
+
+class RegionOut(Region):
+    pass
+
+
+class ProfileOut(BaseModel):
+    auto_register: bool = False
+    rotation: int = 0
+    flip_horizontal: bool = False
+    flip_vertical: bool = False
+    reference: CaptureOut
+    revision: int
+    reference_capture_id: str
+    regions: list[RegionOut]
+
+
+class BrightnessRegionOut(BaseModel):
+    id: str
+    label: str
+    width: int
+    height: int
+    mean_brightness: float
+    digit: int | None
+    example: int | None
+    can_label: bool
+    guidance: str
+
+
+class PreviewOut(BaseModel):
+    warnings: list[str]
+    dx: int
+    dy: int
+    status: Literal["needs_review", "unreadable"]
+    capture_id: str
+    learned_digits: list[int]
+    reason: str
+    profile_revision: int
+    regions: list[BrightnessRegionOut]
+    candidate_value: str | None
+
+
+class BaselineOut(BaseModel):
+    capture_id: str | None = None
+    candidate: str | None = None
+    id: str
+    meter_id: str
+    value: str
+    reason: str
+    created_at: str
+
+
+class CaptureList(BaseModel):
+    items: list[CaptureOut]
+
+
+class DeviceList(BaseModel):
+    items: list[DeviceOut]
+
+
+class MeterList(BaseModel):
+    items: list[MeterOut]
+
+
+class BaselineList(BaseModel):
+    items: list[BaselineOut]
+    total: int
+
+
+class BaselineGroup(BaseModel):
+    earliest: BaselineOut
+    latest: BaselineOut
+    earliest_at: str
+    count: int
+
+
+class BaselineGroupList(BaseModel):
+    items: list[BaselineGroup]
+    total: int
+
+
+class SystemOut(BaseModel):
+    version: str
+    recognition_available: bool
+    camera_networks_configured: bool
+    features: dict[str, bool]
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    config = settings or Settings()
+    config.data_dir.mkdir(parents=True, exist_ok=True)
+    local_pairing = config.local_camera and not config.ingress and not config.camera_networks
+    builds = Builds(config.data_dir)
+    credentials = Credentials(builds.keys)
+    camera_capture_locks = defaultdict(Lock)
+    if not config.ingress:
+        builds.port = None
+    store = Store(config.data_dir / "meter.sqlite3")
+
+    def individual_networks():
+        for device in store.rows("SELECT id FROM devices"):
+            try:
+                yield device["id"], credentials.read(device["id"])
+            except (OSError, ValueError):
+                continue
+
+    def shared_network():
+        try:
+            return credentials.read(SHARED_NETWORK)
+        except (OSError, ValueError):
+            return None
+
+    if not store.one("SELECT network_migrated FROM update_settings")["network_migrated"]:
+        networks = [network for _, network in individual_networks()]
+        if (
+            networks
+            and not shared_network()
+            and all(network == networks[0] for network in networks)
+        ):
+            credentials.write(SHARED_NETWORK, networks[0])
+        store.execute("UPDATE update_settings SET network_migrated=1")
+
+    broker = BrokerSettings(config.data_dir, config.ingress)
+    publications = Publications(store, broker=broker)
+    artifacts = config.data_dir / "artifacts"
+    artifacts.mkdir(parents=True, exist_ok=True)
+    analysis = AnalysisStore(store, artifacts)
+    queue: asyncio.Queue[str] = asyncio.Queue(maxsize=32)
+    stop = asyncio.Event()
+    capture_config_changed = asyncio.Event()
+    capture_loop: asyncio.AbstractEventLoop | None = None
+    tasks: list[asyncio.Task[None]] = []
+    deleting_cameras: set[str] = set()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        nonlocal capture_loop
+        capture_loop = asyncio.get_running_loop()
+        store.execute(
+            "UPDATE jobs SET state='failed',error_code='interrupted_on_restart',"
+            "updated_at=? WHERE state='running'",
+            (now(),),
+        )
+        store.execute("UPDATE update_plans SET result='interrupted' WHERE result='running'")
+        tasks.append(asyncio.create_task(monitor_camera_reachability()))
+        if config.worker_enabled:
+            queued = store.rows("SELECT id FROM jobs WHERE state='queued' ORDER BY created_at")
+            for row in queued[:32]:
+                queue.put_nowait(row["id"])
+            for row in queued[32:]:
+                store.execute(
+                    "UPDATE jobs SET state='failed',error_code='queue_full_on_restart',"
+                    "updated_at=? WHERE id=?",
+                    (now(), row["id"]),
+                )
+            tasks.append(asyncio.create_task(worker()))
+            tasks.append(asyncio.create_task(scheduler()))
+            tasks.append(asyncio.create_task(collect_autonomous_captures()))
+            tasks.append(asyncio.create_task(retry_publications()))
+            tasks.append(asyncio.create_task(clean_storage()))
+        yield
+        stop.set()
+        capture_loop = None
+        for task in tasks:
+            task.cancel()
+        for task in tasks:
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+        await builds.close()
+        store.close()
+
+    app = FastAPI(
+        title="AI on the HA",
+        version=APP_VERSION,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+    app.state.settings = config
+    app.state.builds = builds
+
+    if config.ingress:
+
+        @app.middleware("http")
+        async def restrict_ingress(request: Request, call_next):
+            # Trust the socket peer only. The launcher disables forwarded IP rewriting.
+            if not request.client or request.client.host != "172.30.32.2":
+                return Response(status_code=403)
+            if request.method not in {"GET", "HEAD"} and request.headers.get("x-meter-ui") != "1":
+                return Response(status_code=403)
+            return await call_next(request)
+
+    def auth(authorization: Annotated[str | None, Header()] = None) -> None:
+        if config.ingress:
+            return
+        if (
+            not config.api_token
+            or not authorization
+            or not authorization.startswith("Bearer ")
+            or not secrets_equal(authorization[7:], config.api_token)
+        ):
+            raise HTTPException(
+                401,
+                detail={"code": "unauthorized", "message": "A valid bearer token is required."},
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+    def item(table: str, ident: str, label: str) -> dict:
+        if table == "devices" and ident in deleting_cameras:
+            raise HTTPException(409, "Camera deletion is in progress.")
+        row = store.one(f"SELECT * FROM {table} WHERE id=?", (ident,))
+        if not row:
+            raise HTTPException(
+                404, detail={"code": "not_found", "message": f"{label} was not found."}
+            )
+        return row
+
+    def cap_bytes(capture_id: str) -> tuple[dict, bytes]:
+        try:
+            with store.lock:
+                cap = item("captures", capture_id, "Capture")
+                if not cap["artifact"]:
+                    raise FileNotFoundError("Photo was released")
+                data = (artifacts / cap["artifact"]).read_bytes()
+        except (OSError, ImageError) as exc:
+            raise HTTPException(
+                409,
+                detail={
+                    "code": "artifact_unavailable",
+                    "message": "Capture image is missing or invalid.",
+                },
+            ) from exc
+        return cap, data
+
+    def cap_image(capture_id: str):
+        cap, data = cap_bytes(capture_id)
+        try:
+            return cap, decode_jpeg(data)
+        except ImageError as exc:
+            raise HTTPException(409, "The saved image is damaged.") from exc
+
+    @app.get("/api/v1/diagnostics", dependencies=[Depends(auth)])
+    def support_report():
+        return JSONResponse(
+            diagnostics.report(store, config.data_dir, APP_VERSION),
+            headers={
+                "Cache-Control": "no-store",
+                "Content-Disposition": 'attachment; filename="meter-diagnostics.json"',
+            },
+        )
+
+    def storage_keep():
+        if config.ingress:
+            return config.keep_per_meter if config.keep_per_meter in (1, 3, 10) else 3
+        row = store.one("SELECT keep_per_meter FROM storage_settings WHERE id=1")
+        return (
+            row["keep_per_meter"]
+            if row
+            else (config.keep_per_meter if config.keep_per_meter in (1, 3, 10) else 3)
+        )
+
+    @app.put("/api/v1/storage", response_model=StorageOut, dependencies=[Depends(auth)])
+    def update_storage(body: StorageInput):
+        if config.ingress:
+            raise HTTPException(403, "Managed in Home Assistant add-on settings")
+        with store.lock:
+            store.execute(
+                "INSERT INTO storage_settings VALUES(1,?) ON CONFLICT(id) DO UPDATE "
+                "SET keep_per_meter=excluded.keep_per_meter",
+                (body.keep_per_meter,),
+            )
+            retention.prune(store, artifacts, storage_keep())
+            return storage()
+
+    @app.get("/api/v1/storage", response_model=StorageOut, dependencies=[Depends(auth)])
+    def storage():
+        return {
+            **retention.usage(store, artifacts),
+            "keep_per_meter": storage_keep(),
+            "editable": not config.ingress,
+        }
+
+    def reconcile_storage():
+        with store.lock:
+            retention.prune(store, artifacts, storage_keep())
+            retention.sweep_orphans(store, artifacts)
+
+    async def clean_storage():
+        while not stop.is_set():
+            try:
+                await asyncio.to_thread(reconcile_storage)
+            except Exception:
+                logger.warning("Photo cleanup failed")
+            await asyncio.sleep(3600)
+
+    @app.middleware("http")
+    async def private_api_responses(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "private, no-store"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    @app.exception_handler(AnalysisError)
+    async def analysis_error(_: Request, exc: AnalysisError):
+        return JSONResponse(
+            {"error": {"code": exc.code, "message": str(exc)}}, status_code=exc.status
+        )
+
+    @app.exception_handler(HTTPException)
+    async def http_error(_: Request, exc: HTTPException):
+        detail = (
+            exc.detail
+            if isinstance(exc.detail, dict)
+            else {"code": "request_failed", "message": str(exc.detail)}
+        )
+        return JSONResponse({"error": detail}, status_code=exc.status_code, headers=exc.headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_: Request, exc: RequestValidationError):
+        return JSONResponse(
+            {
+                "error": {
+                    "code": "invalid_request",
+                    "message": "Request validation failed.",
+                    "fields": [
+                        {
+                            "field": ".".join(str(x) for x in e["loc"] if x != "body"),
+                            "message": e["msg"],
+                        }
+                        for e in exc.errors()
+                    ],
+                }
+            },
+            status_code=422,
+        )
+
+    @app.get("/health")
+    @app.get("/api/v1/health")
+    def health():
+        return {"status": "ok"}
+
+    @app.get("/api/v1/openapi.json", dependencies=[Depends(auth)])
+    def openapi():
+        return app.openapi()
+
+    @app.get("/api/v1/settings/mqtt", response_model=BrokerStatus, dependencies=[Depends(auth)])
+    def get_mqtt_settings():
+        return broker.status()
+
+    @app.put("/api/v1/settings/mqtt", response_model=BrokerStatus, dependencies=[Depends(auth)])
+    def put_mqtt_settings(body: BrokerInput):
+        if config.ingress:
+            raise HTTPException(403, "MQTT settings are managed by the Home Assistant add-on.")
+        if broker.save(body):
+            publications.refresh()
+        return broker.status()
+
+    @app.post("/api/v1/settings/mqtt/test", response_model=BrokerTest, dependencies=[Depends(auth)])
+    def test_mqtt_settings(body: BrokerInput | None = None):
+        if config.ingress and body is not None:
+            raise HTTPException(403, "MQTT settings are managed by the Home Assistant add-on.")
+        return broker.test(body)
+
+    @app.get("/api/v1/system", response_model=SystemOut, dependencies=[Depends(auth)])
+    def system():
+        return {
+            "version": APP_VERSION,
+            "recognition_available": True,
+            "camera_networks_configured": bool(config.camera_networks),
+            "features": {
+                "image_upload": False,
+                "calibration": True,
+                "automatic_readings": False,
+                "snapshot_capture": True,
+                "firmware_build": bool(builds.cli),
+                "native_camera": True,
+                "local_camera_pairing": local_pairing,
+                "mqtt": broker.configured(),
+            },
+        }
+
+    @app.post(
+        "/api/v1/devices", status_code=201, response_model=DeviceOut, dependencies=[Depends(auth)]
+    )
+    def create_device(body: DeviceCreate):
+        if body.board == "external-camera" and not body.snapshot_url:
+            raise HTTPException(
+                422, detail={"code": "snapshot_required", "message": "Enter a camera snapshot URL."}
+            )
+        ident = store.uid()
+        created = now()
+        store.execute(
+            "INSERT INTO devices VALUES(?,?,?,?,?)",
+            (ident, body.name, body.snapshot_url, body.board, created),
+        )
+        return {
+            "id": ident,
+            "name": body.name,
+            "snapshot_url": body.snapshot_url,
+            "board": body.board,
+            "created_at": created,
+        }
+
+    def native_host(device_id):
+        row = store.one("SELECT host FROM native_cameras WHERE device_id=?", (device_id,))
+        return row["host"] if row else None
+
+    def allowed(host):
+        address = ipaddress.ip_address(host)
+        return any(address in ipaddress.ip_network(n, strict=False) for n in config.camera_networks)
+
+    @app.get("/api/v1/devices/{device_id}/photo-settings", dependencies=[Depends(auth)])
+    def photo_settings(device_id: str) -> PhotoSettings:
+        item("devices", device_id, "Device")
+        row = store.one("SELECT settings FROM photo_settings WHERE device_id=?", (device_id,))
+        return PhotoSettings.model_validate_json(row["settings"]) if row else PhotoSettings()
+
+    @app.put("/api/v1/devices/{device_id}/photo-settings", dependencies=[Depends(auth)])
+    def save_photo_settings(device_id: str, body: PhotoSettings) -> PhotoSettings:
+        device = item("devices", device_id, "Device")
+        profile = BOARD_PROFILES.get(device["board"])
+        if body.flash and (not profile or profile.led_pin is None):
+            raise HTTPException(409, "This board has no managed light.")
+        identity = store.one("SELECT version FROM native_cameras WHERE device_id=?", (device_id,))
+        if not identity:
+            raise HTTPException(409, "Connect a camera first.")
+        if body.flash not in (0, 100) and not supports_dimming(identity["version"]):
+            raise HTTPException(409, "Update camera firmware to adjust light intensity.")
+        store.execute(
+            "INSERT OR REPLACE INTO photo_settings VALUES(?,?)", (device_id, body.model_dump_json())
+        )
+        notify_capture_config()
+        return body
+
+    def notify_capture_config():
+        # Synchronous FastAPI handlers run outside the scheduler's event loop.
+        loop = capture_loop
+        if loop is not None and not loop.is_closed():
+            loop.call_soon_threadsafe(capture_config_changed.set)
+
+    def device_capture_interval(device_id):
+        row = store.one(
+            "SELECT min(interval_seconds) AS interval_seconds FROM meters "
+            "WHERE device_id=? AND enabled=1",
+            (device_id,),
+        )
+        return row["interval_seconds"] or 0
+
+    def camera_image(device_id, host, pairing=False, verifying=False, replace_device_id=None):
+        settings = photo_settings(device_id)
+        options = {"flash": settings.flash} if settings.flash and not verifying else {}
+        with camera_capture_locks[device_id]:
+            identity = store.one(
+                "SELECT version,mac FROM native_cameras WHERE device_id=?", (device_id,)
+            )
+            if (
+                identity
+                and native_camera.supports_autonomous_capture(identity["version"])
+                and not pairing
+            ):
+                options = {
+                    **options,
+                    "parameters": settings.device_parameters(device_capture_interval(device_id)),
+                    "expected_mac": identity["mac"],
+                }
+            frame = native_camera.snapshot(
+                host,
+                builds.identity(device_id)["api_encryption_key"],
+                hostname(device_id),
+                **options,
+            )
+        data = frame.jpeg
+        try:
+            original = decode_jpeg(data)
+        except ImageError as exc:
+            raise native_camera.InvalidCameraImage("The camera sent an invalid JPEG.") from exc
+        image = settings.enhance(original)
+        if image is not original:
+            data = encode_jpeg(image)
+            image = decode_jpeg(data)
+        with store.lock, store.db:
+            item("devices", device_id, "Device")
+            existing = store.one(
+                "SELECT mac,host FROM native_cameras WHERE device_id=?", (device_id,)
+            )
+            if not pairing and (not existing or existing["host"] != host):
+                raise native_camera.CameraError("Camera address changed")
+            if existing and existing["mac"] != frame.mac:
+                raise native_camera.CameraIdentityError("Camera identity changed")
+            if pairing:
+                owner = store.one(
+                    "SELECT d.id,d.name FROM native_cameras n JOIN devices d ON d.id=n.device_id "
+                    "WHERE n.mac=? AND d.id<>?",
+                    (frame.mac, device_id),
+                )
+                if owner:
+                    if replace_device_id != owner["id"]:
+                        raise CameraAlreadyAssigned(owner["id"], owner["name"])
+                    if builds.status(owner["id"]).state in {
+                        "building",
+                        "checking",
+                        "uploading",
+                        "reconnecting",
+                    } or store.one(
+                        "SELECT 1 FROM jobs j JOIN meters m ON j.meter_id=m.id "
+                        "WHERE m.device_id=? AND j.state IN ('queued','running')",
+                        (owner["id"],),
+                    ):
+                        raise HTTPException(
+                            409, "Wait for the camera's current operation to finish."
+                        )
+                    store.db.execute(
+                        "UPDATE meters SET enabled=0 WHERE device_id=?", (owner["id"],)
+                    )
+                    store.db.execute("DELETE FROM native_cameras WHERE device_id=?", (owner["id"],))
+            store.db.execute(
+                "INSERT INTO native_cameras VALUES(?,?,?,?,?) ON CONFLICT(device_id) "
+                "DO UPDATE SET host=excluded.host,version=excluded.version,"
+                "checked_at=excluded.checked_at",
+                (device_id, host, frame.mac, frame.version, now()),
+            )
+        notify_capture_config()
+        return data, image, frame.version
+
+    @app.get(
+        "/api/v1/wifi-networks", dependencies=[Depends(auth)], response_model_exclude_none=True
+    )
+    def wifi_networks() -> list[SavedNetworkOption]:
+        entries = list(individual_networks())
+        if network := shared_network():
+            entries.insert(0, (SHARED_NETWORK, network))
+        grouped: dict[str, list[tuple[str, Network]]] = {}
+        for device_id, network in entries:
+            group = grouped.setdefault(network.ssid, [])
+            if all(other.password != network.password for _, other in group):
+                group.append((device_id, network))
+        options = []
+        for ssid, group in sorted(grouped.items(), key=lambda entry: entry[0].casefold()):
+            for device_id, _ in group:
+                name = None
+                if len(group) > 1 and device_id != SHARED_NETWORK:
+                    name = item("devices", device_id, "Device")["name"]
+                options.append(SavedNetworkOption(device_id=device_id, ssid=ssid, camera_name=name))
+        return options
+
+    @app.get(
+        "/api/v1/devices/{device_id}/firmware",
+        response_model=BuildStatus,
+        dependencies=[Depends(auth)],
+    )
+    def build_status(device_id: str):
+        device = item("devices", device_id, "Device")
+        status = builds.status(device_id)
+        if device["board"] not in BOARD_PROFILES:
+            return status.model_copy(update={"available": False})
+        return status
+
+    @app.post(
+        "/api/v1/devices/{device_id}/firmware",
+        response_model=BuildStatus,
+        status_code=202,
+        dependencies=[Depends(auth)],
+    )
+    async def build_firmware(device_id: str, body: Network | SavedNetwork, remember: bool = False):
+        device = item("devices", device_id, "Device")
+        if device["board"] not in BOARD_PROFILES:
+            raise HTTPException(409, "This camera does not use managed firmware.")
+        if not builds.cli:
+            raise HTTPException(503, "Install ESPHome on the server first.")
+        if isinstance(body, SavedNetwork):
+            if body.device_id != SHARED_NETWORK:
+                item("devices", body.device_id, "Device")
+            try:
+                body = credentials.read(body.device_id)
+            except (OSError, ValueError) as exc:
+                raise HTTPException(
+                    409, "Saved Wi-Fi is unavailable. Choose another network."
+                ) from exc
+        try:
+            if not native_host(device_id):
+                if builds.task and not builds.task.done():
+                    raise RuntimeError("Another firmware build is in progress.")
+                if remember:
+                    credentials.write(device_id, body)
+                else:
+                    credentials.path(device_id).unlink(missing_ok=True)
+            return builds.start(device, body)
+        except RuntimeError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    def can_update(host):
+        return bool(
+            builds.cli
+            and host
+            and (
+                local_pairing
+                or ((config.ingress or config.bench_ota or config.local_camera) and allowed(host))
+            )
+        )
+
+    def global_plan() -> Plan:
+        return Plan(**store.one("SELECT time,zone FROM update_settings"))
+
+    @app.get("/api/v1/update-settings", dependencies=[Depends(auth)])
+    async def global_update_info() -> GlobalUpdateInfo:
+        network = shared_network()
+        return GlobalUpdateInfo(
+            **global_plan().model_dump(),
+            saved=network is not None,
+            ssid=network.ssid if network else None,
+            legacy_saved=sum(1 for _ in individual_networks()),
+        )
+
+    @app.put("/api/v1/update-settings", dependencies=[Depends(auth)])
+    async def save_global_updates(body: GlobalPreferences) -> GlobalUpdateInfo:
+        if body.forget and body.network:
+            raise HTTPException(422, "Choose whether to save or forget Wi-Fi details.")
+        plan = global_plan()
+        if body.forget:
+            credentials.path(SHARED_NETWORK).unlink(missing_ok=True)
+            for device in store.rows("SELECT id FROM devices"):
+                credentials.path(device["id"]).unlink(missing_ok=True)
+            store.execute("UPDATE update_plans SET time=NULL")
+        elif body.network:
+            network = body.network
+            if not isinstance(network, Network):
+                previous = shared_network()
+                if previous is None:
+                    raise HTTPException(409, "Enter a Wi-Fi password.")
+                network = Network(ssid=network.ssid, password=previous.password)
+            credentials.write(SHARED_NETWORK, network)
+        store.execute(
+            "UPDATE update_settings SET time=?,zone=?",
+            (
+                body.time or plan.time,
+                body.zone if "zone" in body.model_fields_set else plan.zone,
+            ),
+        )
+        return await global_update_info()
+
+    @app.get("/api/v1/devices/{device_id}/updates", dependencies=[Depends(auth)])
+    async def update_info(device_id: str) -> UpdateInfo:
+        item("devices", device_id, "Device")
+        row = store.one(
+            "SELECT time,attempted,result FROM update_plans WHERE device_id=?", (device_id,)
+        )
+        enabled = bool(row and row["time"])
+        plan = global_plan()
+        return UpdateInfo(
+            time=plan.time if enabled else None,
+            zone=plan.zone,
+            result=row["result"] if row else None,
+            attempted=row["attempted"] if row else None,
+            enabled=enabled,
+            saved=shared_network() is not None or credentials.path(device_id).exists(),
+            available=can_update(native_host(device_id)),
+            target=FIRMWARE_VERSION,
+        )
+
+    @app.put("/api/v1/devices/{device_id}/updates", dependencies=[Depends(auth)])
+    async def save_updates(device_id: str, body: Preferences) -> UpdateInfo:
+        info = await update_info(device_id)
+        if body.enabled is not None:
+            if body.model_fields_set - {"enabled"}:
+                raise HTTPException(422, "Save shared update settings in Settings.")
+            if body.enabled and not info.enabled and (not info.available or not shared_network()):
+                raise HTTPException(
+                    409, "Save Wi-Fi in Settings before enabling automatic updates."
+                )
+            plan = global_plan()
+            time = plan.time if body.enabled else None
+        else:
+            if body.time and (
+                body.forget or not info.available or not (body.network or info.saved)
+            ):
+                raise HTTPException(409, "Save Wi-Fi details before scheduling updates.")
+            if body.forget:
+                credentials.path(device_id).unlink(missing_ok=True)
+            elif body.network:
+                if not info.available:
+                    raise HTTPException(409, "Wireless update unavailable for this camera.")
+                credentials.write(device_id, body.network)
+            if body.time:
+                store.execute("UPDATE update_settings SET time=?,zone=?", (body.time, body.zone))
+            plan = global_plan()
+            time = body.time
+        store.execute(
+            "INSERT INTO update_plans(device_id,time,zone) VALUES(?,?,?) "
+            "ON CONFLICT(device_id) DO UPDATE SET time=excluded.time,zone=excluded.zone",
+            (device_id, time, plan.zone),
+        )
+        return await update_info(device_id)
+
+    def launch_update(device_id, network, day=None):
+        device = item("devices", device_id, "Device")
+        host = native_host(device_id)
+        if device["board"] not in BOARD_PROFILES or not can_update(host):
+            raise HTTPException(409, "Wireless update unavailable for this camera.")
+        identity = store.one("SELECT version FROM native_cameras WHERE device_id=?", (device_id,))
+        if not identity or not newer_than(identity["version"]):
+            raise HTTPException(409, "Wireless update unavailable for this camera.")
+        if network is None:
+            try:
+                network = shared_network() or credentials.read(device_id)
+            except (OSError, ValueError) as exc:
+                raise HTTPException(409, "Save Wi-Fi details before scheduling updates.") from exc
+
+        def probe():
+            return camera_image(device_id, host, verifying=True)[2]
+
+        try:
+            status = builds.start(device, network, (host, probe))
+        except RuntimeError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        store.execute(
+            "INSERT INTO update_plans(device_id,zone,attempted,result) VALUES(?,'UTC',?,'running') "
+            "ON CONFLICT(device_id) DO UPDATE SET "
+            "attempted=coalesce(excluded.attempted,attempted),result='running'",
+            (device_id, day),
+        )
+
+        def finished(task):
+            if task.cancelled():
+                return
+            result = "succeeded" if builds.status(device_id).state == "succeeded" else "failed"
+            store.execute("UPDATE update_plans SET result=? WHERE device_id=?", (result, device_id))
+
+        assert builds.task
+        builds.task.add_done_callback(finished)
+        return status
+
+    @app.post(
+        "/api/v1/devices/{device_id}/firmware/update",
+        response_model=BuildStatus,
+        status_code=202,
+        dependencies=[Depends(auth)],
+    )
+    async def update_camera(device_id: str, body: Network | None = None):
+        return launch_update(device_id, body)
+
+    def scheduled_updates(instant):
+        if builds.task and not builds.task.done():
+            return
+        plan = global_plan()
+        for row in store.rows(
+            "SELECT p.*,n.host,n.version FROM update_plans p JOIN native_cameras n "
+            "ON p.device_id=n.device_id WHERE p.time IS NOT NULL ORDER BY p.device_id"
+        ):
+            ident = row["device_id"]
+            day = plan.due(instant, row["attempted"])
+            if not day or not can_update(row["host"]) or not newer_than(row["version"]):
+                continue
+            if store.one(
+                "SELECT 1 FROM jobs j JOIN meters m ON j.meter_id=m.id WHERE "
+                "m.device_id=? AND j.state IN ('queued','running')",
+                (ident,),
+            ):
+                continue
+            try:
+                launch_update(ident, None, day)
+            except HTTPException:
+                store.execute(
+                    "UPDATE update_plans SET result='failed',attempted=? WHERE device_id=?",
+                    (day, ident),
+                )
+            return
+
+    @app.post(
+        "/api/v1/devices/{device_id}/firmware/{build_id}/host-install",
+        status_code=202,
+        response_model=BuildStatus,
+        dependencies=[Depends(auth)],
+    )
+    async def install_host(device_id: str, build_id: str, body: HostInstall):
+        item("devices", device_id, "Device")
+        if not config.ingress or not builds.port:
+            raise HTTPException(403, "Host USB installation is disabled.")
+        try:
+            return builds.host_install(device_id, build_id, body.confirm_port)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.post(
+        "/api/v1/devices/{device_id}/firmware/{build_id}/cancel",
+        response_model=BuildStatus,
+        dependencies=[Depends(auth)],
+    )
+    async def cancel_build(device_id: str, build_id: str):
+        item("devices", device_id, "Device")
+        try:
+            return await builds.cancel_compile(device_id, build_id)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.get(
+        "/api/v1/devices/{device_id}/firmware/{build_id}/factory", dependencies=[Depends(auth)]
+    )
+    async def factory(device_id: str, build_id: str):
+        status = builds.status(device_id)
+        if status.state != "ready" or status.build_id != build_id:
+            raise HTTPException(404, "Build expired or unavailable.")
+        return Response(
+            builds.images[device_id],
+            media_type="application/octet-stream",
+            headers={
+                "Cache-Control": "private, no-store",
+                "Content-Disposition": f'attachment; filename="{status.hostname}.factory.bin"',
+            },
+        )
+
+    @app.get("/api/v1/devices/{device_id}/discover", dependencies=[Depends(auth)])
+    async def discover_camera(device_id: str) -> CameraAddress:
+        item("devices", device_id, "Device")
+        if not local_pairing and not config.camera_networks:
+            raise HTTPException(422, "Allow this camera network in the app settings first.")
+        for candidate in await native_camera.discover(hostname(device_id)):
+            try:
+                address = CameraAddress(host=candidate)
+            except ValueError:
+                continue
+            if local_pairing or allowed(address.host):
+                return address
+        raise HTTPException(404, "Camera not found. Check Wi-Fi or enter the address manually.")
+
+    def pair_camera(device_id: str, body: CameraPairRequest):
+        item("devices", device_id, "Device")
+        if not local_pairing and not allowed(body.host):
+            raise HTTPException(422, "Allow this camera network in the app settings first.")
+        try:
+            return camera_image(
+                device_id, body.host, pairing=True, replace_device_id=body.replace_device_id
+            )
+        except CameraAlreadyAssigned as exc:
+            raise HTTPException(
+                409,
+                detail={
+                    "code": "camera_already_assigned",
+                    "message": str(exc),
+                    "device_id": exc.device_id,
+                    "device_name": exc.device_name,
+                },
+            ) from exc
+        except HTTPException:
+            raise
+        except native_camera.CameraIdentityError as exc:
+            raise HTTPException(409, "This address belongs to a different camera setup.") from exc
+        except native_camera.CameraAuthenticationError as exc:
+            raise HTTPException(
+                409, "The camera rejected the saved key. Install firmware from this setup."
+            ) from exc
+        except native_camera.CameraUnavailable as exc:
+            raise HTTPException(
+                502, "The camera did not respond to the encrypted connection."
+            ) from exc
+        except native_camera.LightCaptureError as exc:
+            raise HTTPException(
+                502,
+                "The camera light could not be controlled. "
+                "Check the installed firmware and light settings.",
+            ) from exc
+        except native_camera.LitPhotoTimeout as exc:
+            raise HTTPException(
+                504, "The camera did not send a complete lit photo before its light switched off."
+            ) from exc
+        except native_camera.InvalidCameraImage as exc:
+            raise HTTPException(502, "The camera connected but sent an invalid JPEG.") from exc
+        except native_camera.PhotoDisconnected as exc:
+            raise HTTPException(
+                504,
+                "The camera connection closed before a complete photo arrived. "
+                "Check Wi-Fi and retry.",
+            ) from exc
+        except native_camera.PhotoTimeout as exc:
+            raise HTTPException(
+                504, "Camera verified but no complete photo arrived. Check Wi-Fi and retry."
+            ) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(409, "Prepare and install firmware for this camera first.") from exc
+        except Exception as exc:
+            raise HTTPException(
+                502, "Check the camera address, installed firmware and Wi-Fi connection."
+            ) from exc
+
+    @app.put(
+        "/api/v1/devices/{device_id}/connection", status_code=204, dependencies=[Depends(auth)]
+    )
+    def connect_native(device_id: str, body: CameraPairRequest):
+        pair_camera(device_id, body)
+        return Response(status_code=204)
+
+    @app.post(
+        "/api/v1/devices/{device_id}/meters/{meter_id}/test-photo",
+        status_code=201,
+        response_model=CameraTestOut,
+        dependencies=[Depends(auth)],
+    )
+    def test_photo(device_id: str, meter_id: str, body: CameraPairRequest):
+        meter = item("meters", meter_id, "Meter")
+        if meter["device_id"] != device_id:
+            raise HTTPException(409, "Choose a meter linked to this camera.")
+        data, image, version = pair_camera(device_id, body)
+        # Advisory only. A whole-frame histogram cannot establish digit readability.
+        stats = ImageStat.Stat(image.convert("L"))
+        if stats.mean[0] < 35:
+            exposure = "dark"
+        elif stats.mean[0] > 225:
+            exposure = "bright"
+        elif stats.stddev[0] < 15:
+            exposure = "low_contrast"
+        else:
+            exposure = "normal"
+        cap = save_photo(meter_id, data, image, "snapshot", expected_device_id=device_id)
+        return {
+            "capture": capture_row(cap["id"]),
+            "exposure": exposure,
+            "firmware_version": version,
+        }
+
+    @app.post("/api/v1/meters/{meter_id}/publish", status_code=204, dependencies=[Depends(auth)])
+    def publish_baseline(meter_id: str, baseline_id: str | None = None):
+        meter = meter_row(meter_id)
+        if not broker.configured() or not meter.get("baseline_id"):
+            raise HTTPException(409, "Configure MQTT and confirm a reading before publishing.")
+        try:
+            publications.request(meter_id, baseline_id or meter["baseline_id"])
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        current = publications.latest(meter_id)
+        if current["id"] != meter["baseline_id"]:
+            raise HTTPException(409, "The confirmed reading changed. Refresh first.")
+        if current["state"] != "sent":
+            raise HTTPException(502, "Broker unavailable. This reading is queued for retry.")
+        return Response(status_code=204)
+
+    async def retry_publications():
+        while not stop.is_set():
+            try:
+                await asyncio.to_thread(publications.retry)
+            except Exception:
+                logger.warning("Publication retry failed")
+            await asyncio.sleep(10)
+
+    @app.get("/api/v1/devices", response_model=DeviceList, dependencies=[Depends(auth)])
+    def devices(limit: int = 100, offset: int = 0):
+        bounded(limit, offset)
+        rows = store.rows(
+            "SELECT id,name,snapshot_url,board,created_at,n.host AS native_host, "
+            "n.version AS firmware_version, n.checked_at, "
+            "EXISTS(SELECT 1 FROM setup_drafts s WHERE s.device_id=devices.id) AS setup_draft, "
+            "(SELECT COUNT(*) FROM meters m WHERE m.device_id=devices.id) AS assigned_meter_count "
+            "FROM devices LEFT JOIN native_cameras n ON n.device_id=devices.id "
+            "ORDER BY created_at DESC LIMIT ? OFFSET ?",
+            (limit, offset),
+        )
+        for row in rows:
+            profile = BOARD_PROFILES.get(row["board"])
+            row["autonomous_capture"] = native_camera.supports_autonomous_capture(
+                row["firmware_version"]
+            )
+            row["dimmable"] = bool(
+                profile
+                and profile.led_pin is not None
+                and supports_dimming(row["firmware_version"])
+            )
+            row["update_available"] = bool(
+                profile and can_update(row["native_host"]) and newer_than(row["firmware_version"])
+            )
+        return {"items": rows}
+
+    probe_slots = asyncio.Semaphore(6)
+    reachability_cache: dict[str, tuple[dict, Reachability]] = {}
+
+    async def camera_reachability(row: dict) -> Reachability:
+        async with asyncio.timeout(CAMERA_REACHABILITY_TIMEOUT):
+            device_id = row["id"]
+            if builds.status(device_id).state in {"checking", "uploading", "reconnecting"}:
+                return "unknown"
+            if row["snapshot_url"] and not row["host"]:
+                endpoint = urlsplit(row["snapshot_url"])
+                if not allowed(endpoint.hostname):
+                    return "unknown"
+                try:
+                    async with asyncio.timeout(3):
+                        _, writer = await asyncio.open_connection(
+                            endpoint.hostname, endpoint.port or 80
+                        )
+                        writer.close()
+                except (OSError, TimeoutError):
+                    return "offline"
+                return "address_reachable"
+            if not local_pairing and not config.camera_networks:
+                return "unknown"
+            try:
+                key = builds.identity(device_id)["api_encryption_key"]
+            except (OSError, ValueError, KeyError):
+                return "unknown"
+            name = hostname(device_id)
+            checked = set()
+            mismatch = False
+
+            async def responds(candidate: str) -> bool:
+                nonlocal mismatch
+                try:
+                    host = CameraAddress(host=candidate).host
+                except ValueError:
+                    return False
+                if host in checked or not (local_pairing or allowed(host)):
+                    return False
+                checked.add(host)
+                try:
+                    mac = await native_camera.probe(host, key, name)
+                except (native_camera.CameraIdentityError, native_camera.CameraAuthenticationError):
+                    mismatch = True
+                    return False
+                except native_camera.CameraError:
+                    return False
+                if row["mac"] and mac != row["mac"]:
+                    mismatch = True
+                    return False
+                return True
+
+            if row["host"] and await responds(row["host"]):
+                return "online"
+            for candidate in await native_camera.discover(name):
+                if await responds(candidate):
+                    return "online"
+            if mismatch:
+                return "mismatch"
+            return "offline" if checked or not row["host"] else "unknown"
+
+    def reachability_rows():
+        return store.rows(
+            "SELECT d.id,d.snapshot_url,n.host,n.mac FROM devices d "
+            "LEFT JOIN native_cameras n ON n.device_id=d.id ORDER BY d.created_at DESC"
+        )
+
+    async def refresh_camera_reachability(row: dict) -> None:
+        async with probe_slots:
+            # Skip checks during a camera operation and retain the previous observation.
+            # In particular, avoid competing ESPHome sessions during photo retrieval.
+            lock = camera_capture_locks[row["id"]]
+            if not lock.acquire(blocking=False):
+                return
+            try:
+                status = await camera_reachability(row)
+            except TimeoutError:
+                status = "unknown"
+            except Exception:
+                logger.warning("Camera reachability check failed", exc_info=True)
+                status = "unknown"
+            finally:
+                lock.release()
+            reachability_cache[row["id"]] = (row, status)
+
+    async def monitor_camera_reachability() -> None:
+        pending: dict[str, asyncio.Task] = {}
+        try:
+            while True:
+                rows = reachability_rows()
+                active = {row["id"] for row in rows}
+                for device_id in reachability_cache.keys() - active:
+                    del reachability_cache[device_id]
+                for device_id in pending.keys() - active:
+                    pending[device_id].cancel()
+                for device_id in list(pending):
+                    if pending[device_id].done():
+                        del pending[device_id]
+                for row in rows:
+                    if row["id"] not in pending:
+                        pending[row["id"]] = asyncio.create_task(refresh_camera_reachability(row))
+                await asyncio.sleep(CAMERA_REACHABILITY_INTERVAL)
+        finally:
+            for task in pending.values():
+                task.cancel()
+            await asyncio.gather(*pending.values(), return_exceptions=True)
+
+    @app.get("/api/v1/devices/reachability", dependencies=[Depends(auth)])
+    async def device_reachability(response: Response) -> dict[str, Reachability]:
+        response.headers["Cache-Control"] = "private, no-store"
+        result: dict[str, Reachability] = {}
+        for row in reachability_rows():
+            cached = reachability_cache.get(row["id"])
+            result[row["id"]] = cached[1] if cached and cached[0] == row else "unknown"
+        return result
+
+    @app.post(
+        "/api/v1/meters", status_code=201, response_model=MeterOut, dependencies=[Depends(auth)]
+    )
+    def create_meter(body: MeterCreate):
+        if body.quantity != "generic" and body.unit not in units_for(body.quantity):
+            raise HTTPException(
+                422, detail={"code": "invalid_unit", "message": "Unit does not match quantity."}
+            )
+        ident = store.uid()
+        with store.lock, store.db:
+            device = item("devices", body.device_id, "Device")
+            if device["board"] == "external-camera" and not device["snapshot_url"]:
+                raise HTTPException(
+                    409,
+                    detail={"code": "snapshot_required", "message": "Connect a camera first."},
+                )
+            if body.require_unassigned and (
+                body.device_id in deleting_cameras
+                or store.one("SELECT 1 FROM meters WHERE device_id=?", (body.device_id,))
+            ):
+                raise HTTPException(409, "The selected camera is unavailable or already assigned.")
+            store.db.execute(
+                "INSERT INTO meters(id,name,device_id,quantity,unit,interval_seconds) "
+                "VALUES(?,?,?,?,?,?)",
+                (ident, body.name, body.device_id, body.quantity, body.unit, body.interval_seconds),
+            )
+            if body.require_unassigned:
+                store.db.execute("DELETE FROM setup_drafts WHERE device_id=?", (body.device_id,))
+        return meter_row(ident)
+
+    @app.post(
+        "/api/v1/setup", status_code=201, response_model=MeterOut, dependencies=[Depends(auth)]
+    )
+    def setup(body: SetupRequest):
+        if body.device.board == "external-camera" and not body.device.snapshot_url:
+            raise HTTPException(
+                422, detail={"code": "snapshot_required", "message": "Enter a camera snapshot URL."}
+            )
+        device_id, meter_id = store.uid(), store.uid()
+        units = units_for(body.quantity)
+        unit = units[0] if body.unit is None else body.unit
+        if body.quantity != "generic" and unit not in units:
+            raise HTTPException(422, "Unit does not match quantity.")
+        with store.lock, store.db:
+            taken = {row["name"].casefold() for row in store.rows("SELECT name FROM meters")}
+            defaults = {
+                "en": {
+                    "water": "Water meter",
+                    "gas": "Gas meter",
+                    "energy": "Electricity meter",
+                    "generic": "Meter",
+                },
+                "de": {
+                    "water": "Wasserzähler",
+                    "gas": "Gaszähler",
+                    "energy": "Stromzähler",
+                    "generic": "Zähler",
+                },
+            }
+            base = (body.name or "").strip() or defaults[body.language][body.quantity]
+            name = base
+            number = 2
+            while name.casefold() in taken:
+                suffix = f" {number}"
+                name = base[: 120 - len(suffix)] + suffix
+                number += 1
+            camera_name = (body.device.name or "").strip() or name
+            store.db.execute(
+                "INSERT INTO devices VALUES(?,?,?,?,?)",
+                (device_id, camera_name, body.device.snapshot_url, body.device.board, now()),
+            )
+            store.db.execute(
+                "INSERT INTO meters(id,name,device_id,quantity,unit,interval_seconds) "
+                "VALUES(?,?,?,?,?,300)",
+                (meter_id, name, device_id, body.quantity, unit),
+            )
+            if body.draft:
+                store.db.execute("INSERT INTO setup_drafts VALUES(?)", (device_id,))
+        return meter_row(meter_id)
+
+    @app.post(
+        "/api/v1/devices/{device_id}/finish-setup", status_code=204, dependencies=[Depends(auth)]
+    )
+    async def finish_setup(device_id: str):
+        item("devices", device_id, "Device")
+        store.execute("DELETE FROM setup_drafts WHERE device_id=?", (device_id,))
+        return Response(status_code=204)
+
+    @app.patch("/api/v1/devices/{device_id}", status_code=204, dependencies=[Depends(auth)])
+    async def rename_device(device_id: str, body: DeviceName):
+        item("devices", device_id, "Device")
+        store.execute("UPDATE devices SET name=? WHERE id=?", (body.name.strip(), device_id))
+        return Response(status_code=204)
+
+    @app.delete("/api/v1/devices/{device_id}", status_code=204, dependencies=[Depends(auth)])
+    async def delete_camera(device_id: str, draft_only: bool = False):
+        item("devices", device_id, "Device")
+        if draft_only and not store.one(
+            "SELECT 1 FROM setup_drafts WHERE device_id=?", (device_id,)
+        ):
+            raise HTTPException(409, "This camera setup has already been saved.")
+        deleting_cameras.add(device_id)
+        try:
+            await builds.discard_camera(device_id, draft_only=draft_only)
+            with store.lock:
+                names = store.remove_camera(device_id, draft_only=draft_only)
+                retention.remove_unused_artifacts(store, artifacts, names)
+            builds.remove_camera_files(device_id)
+            credentials.path(device_id).unlink(missing_ok=True)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        finally:
+            deleting_cameras.discard(device_id)
+        return Response(status_code=204)
+
+    @app.delete("/api/v1/meters/{meter_id}", status_code=204, dependencies=[Depends(auth)])
+    def delete_meter(meter_id: str):
+        with store.lock:
+            item("meters", meter_id, "Meter")
+            try:
+                names = store.remove_meter(meter_id)
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from exc
+            retention.remove_unused_artifacts(store, artifacts, names)
+        return Response(status_code=204)
+
+    def profile_has_regions(meter_id: str, revision: int) -> bool:
+        profile = store.one(
+            "SELECT regions FROM profiles WHERE meter_id=? AND revision=?", (meter_id, revision)
+        )
+        return bool(profile and json.loads(profile["regions"]))
+
+    def meter_row(ident: str) -> dict:
+        row = item("meters", ident, "Meter")
+        row["enabled"] = bool(row["enabled"])
+        row["camera_calibration_required"] = bool(
+            store.one("SELECT 1 FROM meter_camera_changes WHERE meter_id=?", (ident,))
+        ) and not profile_has_regions(ident, row["profile_revision"])
+        limit = store.one(
+            "SELECT max_increase_per_hour FROM reading_limits WHERE meter_id=?", (ident,)
+        )
+        row["max_increase_per_hour"] = reading_limit(
+            {**row, **(limit or {"max_increase_per_hour": None})}
+        )
+        latest = publications.latest(ident)
+        if latest:
+            row["baseline_id"] = latest["id"]
+            row["publication"] = latest["state"]
+        row["last_delivery"] = publications.last_delivery(ident)
+        row["capture_count"] = store.one(
+            "SELECT count(*) n FROM captures WHERE meter_id=? AND artifact<>''", (ident,)
+        )["n"]
+        last = store.one(
+            "SELECT j.state,j.error_code FROM jobs j "
+            "LEFT JOIN meter_camera_changes c ON c.meter_id=j.meter_id "
+            "WHERE j.meter_id=? AND j.rowid>COALESCE(c.previous_job_rowid,0) "
+            "ORDER BY j.rowid DESC LIMIT 1",
+            (ident,),
+        )
+        if row["last_capture_id"]:
+            latest_photo = capture_row(row["last_capture_id"])
+            if latest_photo and latest_photo["analysis_revision"] == row["profile_revision"]:
+                row["latest_analysis"] = latest_photo["analysis"]
+                row["latest_analysis_reason"] = latest_photo["analysis_reason"]
+        if last:
+            row["last_job_state"] = last["state"]
+            row["last_job_error"] = last["error_code"]
+        return row
+
+    @app.get("/api/v1/meters", response_model=MeterList, dependencies=[Depends(auth)])
+    def meters(limit: int = 100, offset: int = 0):
+        bounded(limit, offset)
+        return {
+            "items": [
+                meter_row(x["id"])
+                for x in store.rows(
+                    "SELECT id FROM meters ORDER BY rowid DESC LIMIT ? OFFSET ?", (limit, offset)
+                )
+            ]
+        }
+
+    @app.post(
+        "/api/v1/meters/{meter_id}/camera", response_model=MeterOut, dependencies=[Depends(auth)]
+    )
+    async def replace_meter_camera(meter_id: str, body: MeterCameraReplacement):
+        meter = item("meters", meter_id, "Meter")
+        if meter["device_id"] != body.expected_device_id:
+            raise HTTPException(409, "The assigned camera changed. Refresh first.")
+        if body.device_id == body.expected_device_id:
+            raise HTTPException(409, "Choose a different replacement camera.")
+        if body.device_id:
+            item("devices", body.device_id, "Device")
+        target_id = body.device_id or store.uid()
+        locks = []
+        try:
+            for device_id in sorted((body.expected_device_id, target_id)):
+                lock = camera_capture_locks[device_id]
+                if not lock.acquire(blocking=False):
+                    raise HTTPException(409, "Wait for the camera's current operation to finish.")
+                locks.append(lock)
+            with store.lock, store.db:
+                meter = item("meters", meter_id, "Meter")
+                target = (
+                    body.device.model_dump()
+                    if body.device
+                    else item("devices", target_id, "Device")
+                )
+                if meter["device_id"] != body.expected_device_id:
+                    raise HTTPException(409, "The assigned camera changed. Refresh first.")
+                if store.one("SELECT 1 FROM meters WHERE device_id=?", (target_id,)):
+                    raise HTTPException(409, "The replacement camera is already assigned.")
+                if target["board"] == "external-camera" and not target["snapshot_url"]:
+                    raise HTTPException(409, "Configure the replacement camera address first.")
+                for device_id in (body.expected_device_id, target_id):
+                    if device_id in deleting_cameras or builds.status(device_id).state in {
+                        "building",
+                        "checking",
+                        "uploading",
+                        "reconnecting",
+                    }:
+                        raise HTTPException(
+                            409, "Wait for the camera's current operation to finish."
+                        )
+                if store.one(
+                    "SELECT 1 FROM jobs WHERE meter_id=? AND state IN ('queued','running')",
+                    (meter_id,),
+                ) or any(
+                    store.one("SELECT 1 FROM captures WHERE id=? AND meter_id=?", (cap, meter_id))
+                    for cap in store.inflight_photos
+                ):
+                    raise HTTPException(409, "Wait for the meter's current photo to finish.")
+                if body.device:
+                    store.db.execute(
+                        "INSERT INTO devices VALUES(?,?,?,?,?)",
+                        (target_id, target["name"], target["snapshot_url"], target["board"], now()),
+                    )
+                store.db.execute(
+                    "INSERT INTO meter_camera_changes SELECT ?,"
+                    "(SELECT COALESCE(MAX(rowid),0) FROM captures WHERE meter_id=?),"
+                    "(SELECT COALESCE(MAX(rowid),0) FROM jobs WHERE meter_id=?) "
+                    "ON CONFLICT(meter_id) DO UPDATE SET "
+                    "previous_capture_rowid=excluded.previous_capture_rowid,"
+                    "previous_job_rowid=excluded.previous_job_rowid",
+                    (meter_id, meter_id, meter_id),
+                )
+                store.db.execute(
+                    "UPDATE meters SET device_id=?,enabled=0,profile_revision=0,"
+                    "last_capture_id=NULL,last_capture_at=NULL WHERE id=?",
+                    (target_id, meter_id),
+                )
+                store.db.execute(
+                    "DELETE FROM autonomous_capture_state WHERE meter_id=?", (meter_id,)
+                )
+                store.db.execute("DELETE FROM setup_drafts WHERE device_id=?", (target_id,))
+        finally:
+            for lock in locks:
+                lock.release()
+        notify_capture_config()
+        return meter_row(meter_id)
+
+    @app.patch("/api/v1/meters/{meter_id}", response_model=MeterOut, dependencies=[Depends(auth)])
+    def patch_meter(meter_id: str, body: MeterPatch):
+        changes = body.model_dump(exclude_unset=True)
+        limit = changes.pop("max_increase_per_hour", None)
+        fields = {k: v for k, v in changes.items() if v is not None}
+        with store.lock, store.db:
+            row = item("meters", meter_id, "Meter")
+            if fields.get("enabled"):
+                if not profile_has_regions(meter_id, row["profile_revision"]) and store.one(
+                    "SELECT 1 FROM meter_camera_changes WHERE meter_id=?", (meter_id,)
+                ):
+                    raise HTTPException(
+                        409,
+                        detail={
+                            "code": "calibration_required",
+                            "message": (
+                                "Calibrate the replacement camera before "
+                                "enabling scheduled capture."
+                            ),
+                        },
+                    )
+                if (
+                    not native_host(row["device_id"])
+                    and not item("devices", row["device_id"], "Device")["snapshot_url"]
+                ):
+                    raise HTTPException(
+                        409,
+                        detail={
+                            "code": "snapshot_required",
+                            "message": "Connect a camera before enabling scheduled capture.",
+                        },
+                    )
+            if fields:
+                if fields.get("enabled") is not None:
+                    fields["enabled"] = int(fields["enabled"])
+                store.db.execute(
+                    "UPDATE meters SET " + ",".join(f"{k}=?" for k in fields) + " WHERE id=?",
+                    tuple(fields.values()) + (meter_id,),
+                )
+            if limit is not None:
+                store.db.execute(
+                    "INSERT INTO reading_limits VALUES(?,?) ON CONFLICT(meter_id) DO UPDATE "
+                    "SET max_increase_per_hour=excluded.max_increase_per_hour",
+                    (meter_id, limit),
+                )
+        if fields.keys() & {"enabled", "interval_seconds"}:
+            notify_capture_config()
+        return meter_row(meter_id)
+
+    def save_photo(
+        meter_id,
+        data,
+        image,
+        source,
+        *,
+        accept_snapshot=False,
+        frame_id=None,
+        captured_at=None,
+        expected_device_id=None,
+    ):
+        digest = hashlib.sha256(data).hexdigest()
+        artifact = f"{digest}.jpg"
+        dest = artifacts / artifact
+        with store.lock:
+            meter = item("meters", meter_id, "Meter")
+            if expected_device_id is not None and meter["device_id"] != expected_device_id:
+                raise HTTPException(409, "The assigned camera changed. Capture a new photo.")
+            if not dest.exists():
+                temp = artifacts / f".{digest}.{os.urandom(4).hex()}.tmp"
+                temp.write_bytes(data)
+                os.replace(temp, dest)
+            cap = store.add_capture(
+                meter_id,
+                image.width,
+                image.height,
+                digest,
+                source,
+                artifact,
+                frame_id=frame_id,
+                captured_at=captured_at,
+            )
+            store.inflight_photos.add(cap["id"])
+        try:
+            analyze_saved_photo(meter_id, cap, accept_snapshot)
+        finally:
+            with store.lock:
+                store.inflight_photos.discard(cap["id"])
+                try:
+                    retention.prune(store, artifacts, storage_keep())
+                except OSError:
+                    logger.warning("Photo cleanup failed")
+        return cap
+
+    def analyze_saved_photo(meter_id, cap, accept_snapshot):
+        revision = meter_row(meter_id)["profile_revision"]
+        if revision and profile_has_regions(meter_id, revision):
+            try:
+                if accept_snapshot:
+                    analysis.evaluate_snapshot(meter_id, cap["id"])
+                else:
+                    evaluate(analysis, meter_id, cap["id"])
+            except AnalysisError as exc:
+                if exc.code == "dimensions_mismatch":
+                    store.execute(
+                        "INSERT OR IGNORE INTO estimates VALUES(?,?,NULL,?,?,?)",
+                        (
+                            cap["id"],
+                            revision,
+                            "incompatible",
+                            "Photo dimensions changed. Check the camera resolution.",
+                            now(),
+                        ),
+                    )
+                else:
+                    logger.warning("Photo could not be evaluated", extra={"capture_id": cap["id"]})
+            except Exception:
+                logger.exception("Photo analysis failed", extra={"capture_id": cap["id"]})
+
+    capture_query = """SELECT c.id,c.meter_id,c.width,c.height,c.sha256,c.created_at,c.source,
+        c.rowid>COALESCE(mcc.previous_capture_rowid,0) AS current_camera,
+        c.freshness,COALESCE(r.candidate,e.candidate) AS candidate_value,
+        CASE WHEN r.event_id IS NOT NULL THEN 'confirmed' ELSE e.status END AS analysis,
+        COALESCE(r.revision,e.revision) AS analysis_revision,
+        e.reason AS analysis_reason,b.value AS confirmed_value
+        FROM captures c LEFT JOIN meter_camera_changes mcc ON mcc.meter_id=c.meter_id
+        LEFT JOIN estimates e ON c.id=e.capture_id
+        LEFT JOIN reading_reviews r ON c.id=r.capture_id
+        LEFT JOIN baseline_events b ON b.id=r.event_id """
+
+    def capture_row(ident):
+        return store.one(capture_query + " WHERE c.id=?", (ident,))
+
+    app.state.save_photo = save_photo
+    app.state.capture_row = capture_row
+
+    def saved_orientation(meter_id):
+        row = store.one(
+            "SELECT o.degrees,o.flip_horizontal,o.flip_vertical FROM meters m "
+            "JOIN profile_orientation o ON o.meter_id=m.id AND o.revision=m.profile_revision "
+            "WHERE m.id=?",
+            (meter_id,),
+        )
+        return (row["degrees"], row["flip_horizontal"], row["flip_vertical"]) if row else (0, 0, 0)
+
+    @app.get("/api/v1/captures/{capture_id}/thumbnail", dependencies=[Depends(auth)])
+    def capture_thumbnail(capture_id: str):
+        cap, image = cap_image(capture_id)
+        image = orient(image, *saved_orientation(cap["meter_id"]))
+        image.thumbnail((600, 300))
+        return Response(
+            encode_jpeg(image),
+            media_type="image/jpeg",
+            headers={"Cache-Control": "private, no-store"},
+        )
+
+    @app.get("/api/v1/captures/{capture_id}/image", dependencies=[Depends(auth)])
+    def capture_image(
+        capture_id: str,
+        rotation: Annotated[int | None, Query(ge=-180, le=180)] = None,
+        flip_horizontal: bool = False,
+        flip_vertical: bool = False,
+    ):
+        cap, data = cap_bytes(capture_id)
+        orientation = (
+            saved_orientation(cap["meter_id"])
+            if rotation is None and not flip_horizontal and not flip_vertical
+            else (rotation or 0, flip_horizontal, flip_vertical)
+        )
+        if any(orientation):
+            data = encode_jpeg(orient(decode_jpeg(data), *orientation))
+        return Response(
+            data, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"}
+        )
+
+    @app.get(
+        "/api/v1/meters/{meter_id}/captures",
+        response_model=CaptureList,
+        dependencies=[Depends(auth)],
+    )
+    def captures(meter_id: str, limit: int = 100, offset: int = 0):
+        item("meters", meter_id, "Meter")
+        bounded(limit, offset)
+        rows = store.rows(
+            capture_query + " WHERE c.meter_id=? AND c.artifact<>'' "
+            "ORDER BY c.created_at DESC,c.rowid DESC LIMIT ? OFFSET ?",
+            (meter_id, limit, offset),
+        )
+        return {"items": rows}
+
+    @app.post(
+        "/api/v1/meters/{meter_id}/capture",
+        status_code=202,
+        response_model=JobOut,
+        dependencies=[Depends(auth)],
+    )
+    async def capture_job(
+        meter_id: str,
+        idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    ):
+        if idempotency_key is not None and (
+            not idempotency_key.strip() or len(idempotency_key) > 128
+        ):
+            raise HTTPException(
+                422,
+                detail={
+                    "code": "invalid_idempotency_key",
+                    "message": "Idempotency-Key must be 1 to 128 characters.",
+                },
+            )
+        meter = item("meters", meter_id, "Meter")
+        device = item("devices", meter["device_id"], "Device")
+        if not device["snapshot_url"] and not native_host(device["id"]):
+            raise HTTPException(
+                409, detail={"code": "snapshot_required", "message": "Connect a camera first."}
+            )
+        if idempotency_key and store.one(
+            "SELECT 1 FROM jobs j JOIN meter_camera_changes c ON c.meter_id=j.meter_id "
+            "WHERE j.meter_id=? AND j.idempotency_key=? AND j.rowid<=c.previous_job_rowid",
+            (meter_id, idempotency_key),
+        ):
+            raise HTTPException(409, "The assigned camera changed. Request a new photo.")
+        job = store.create_job(meter_id, idempotency_key)
+        if config.worker_enabled and job.pop("_created", False):
+            try:
+                queue.put_nowait(job["id"])
+            except asyncio.QueueFull:
+                store.execute(
+                    "UPDATE jobs SET state='failed',error_code='queue_full',"
+                    "updated_at=? WHERE id=?",
+                    (now(), job["id"]),
+                )
+                raise HTTPException(
+                    503, detail={"code": "queue_full", "message": "Capture queue is full."}
+                )
+        return store.job(job)
+
+    @app.get("/api/v1/jobs/{job_id}", response_model=JobOut, dependencies=[Depends(auth)])
+    def get_job(job_id: str):
+        return store.job(item("jobs", job_id, "Job"))
+
+    @app.post(
+        "/api/v1/meters/{meter_id}/profiles",
+        status_code=201,
+        response_model=ProfileOut,
+        dependencies=[Depends(auth)],
+    )
+    def create_profile(meter_id: str, body: ProfileCreate):
+        item("meters", meter_id, "Meter")
+        cap = item("captures", body.reference_capture_id, "Capture")
+        if cap["meter_id"] != meter_id:
+            raise HTTPException(
+                422,
+                detail={
+                    "code": "capture_mismatch",
+                    "message": "Reference capture belongs to another meter.",
+                },
+            )
+        ids = [r.id for r in body.regions]
+        if len(set(ids)) != len(ids):
+            raise HTTPException(
+                422, detail={"code": "duplicate_region", "message": "Region IDs must be distinct."}
+            )
+        _, image = cap_image(body.reference_capture_id)
+        image = orient(image, body.rotation, body.flip_horizontal, body.flip_vertical)
+        for region in body.regions:
+            try:
+                crop(image, region.model_dump())
+            except ImageError as exc:
+                raise HTTPException(
+                    422, detail={"code": "region_invalid", "message": str(exc)}
+                ) from exc
+        try:
+            align(image, image, tuple(Area(**r.model_dump()) for r in body.regions))
+        except AlignmentError as exc:
+            raise AnalysisError(422, "invalid_landmarks", str(exc)) from exc
+        with store.lock, store.db:
+            meter = item("meters", meter_id, "Meter")
+            if (
+                not native_host(meter["device_id"])
+                and not item("devices", meter["device_id"], "Device")["snapshot_url"]
+            ):
+                raise HTTPException(
+                    409, detail={"code": "snapshot_required", "message": "Connect a camera first."}
+                )
+            current = store.db.execute(
+                "SELECT profile_revision FROM meters WHERE id=?", (meter_id,)
+            ).fetchone()[0]
+            if current != body.expected_revision:
+                raise HTTPException(
+                    409,
+                    detail={
+                        "code": "revision_conflict",
+                        "message": "Profile changed; reload before saving.",
+                    },
+                )
+            if not body.regions and profile_has_regions(meter_id, current):
+                raise HTTPException(422, "Keep at least one reading area in a saved profile.")
+            if not store.capture_from_current_camera(meter_id, body.reference_capture_id):
+                raise HTTPException(409, "Choose a photo from the replacement camera.")
+            revision = (
+                store.one(
+                    "SELECT COALESCE(MAX(revision),0) AS latest FROM profiles WHERE meter_id=?",
+                    (meter_id,),
+                )["latest"]
+                + 1
+            )
+            store.db.execute(
+                "INSERT INTO profiles VALUES(?,?,?,?,?)",
+                (
+                    meter_id,
+                    revision,
+                    body.reference_capture_id,
+                    json.dumps([r.model_dump() for r in body.regions]),
+                    now(),
+                ),
+            )
+            store.db.execute(
+                "INSERT INTO profile_orientation "
+                "(meter_id,revision,degrees,flip_horizontal,flip_vertical,auto_register) "
+                "VALUES(?,?,?,?,?,?)",
+                (
+                    meter_id,
+                    revision,
+                    body.rotation,
+                    body.flip_horizontal,
+                    body.flip_vertical,
+                    body.auto_register,
+                ),
+            )
+            store.db.execute(
+                "UPDATE meters SET profile_revision=? WHERE id=?", (revision, meter_id)
+            )
+            if body.confirmed_initial_reading is not None and meter["baseline_value"] is None:
+                if not any(region.kind != "anchor" for region in body.regions):
+                    raise HTTPException(422, "Mark the reading areas before confirming a reading.")
+                analysis.record_camera_reading(
+                    meter_id,
+                    body.reference_capture_id,
+                    revision,
+                    body.confirmed_initial_reading,
+                    cap["created_at"],
+                    "Initial reading confirmed during setup",
+                )
+        return {
+            "revision": revision,
+            "auto_register": body.auto_register,
+            "rotation": body.rotation,
+            "flip_horizontal": body.flip_horizontal,
+            "flip_vertical": body.flip_vertical,
+            "reference_capture_id": body.reference_capture_id,
+            "reference": capture_row(body.reference_capture_id),
+            "regions": [r.model_dump() for r in body.regions],
+        }
+
+    @app.get(
+        "/api/v1/meters/{meter_id}/profile", response_model=ProfileOut, dependencies=[Depends(auth)]
+    )
+    def get_profile(meter_id: str):
+        item("meters", meter_id, "Meter")
+        row = store.one(
+            "SELECT p.revision,p.reference_capture_id,p.regions,coalesce(o.degrees,0) AS rotation,"
+            "coalesce(o.flip_horizontal,0) AS flip_horizontal,"
+            "coalesce(o.flip_vertical,0) AS flip_vertical,"
+            "coalesce(o.auto_register,0) AS auto_register "
+            "FROM profiles p LEFT JOIN profile_orientation o USING(meter_id,revision) "
+            "JOIN meters m ON m.id=p.meter_id AND m.profile_revision=p.revision "
+            "WHERE p.meter_id=?",
+            (meter_id,),
+        )
+        if not row:
+            raise HTTPException(
+                404,
+                detail={
+                    "code": "profile_not_found",
+                    "message": "Meter has no calibration profile.",
+                },
+            )
+        return {
+            **row,
+            "regions": json.loads(row["regions"]),
+            "reference": capture_row(row["reference_capture_id"]),
+        }
+
+    def aligned_frame(meter_id, capture_id, revision):
+        frame = analysis.load(meter_id, capture_id)
+        if frame.revision != revision:
+            raise AnalysisError(409, "revision_conflict", "Refresh to see the new reading areas.")
+        try:
+            offset = align(frame.reference, frame.image, frame.areas)
+            image = registered_photo(
+                frame.reference, frame.image, frame.areas, force=frame.auto_register
+            )
+        except AlignmentError as exc:
+            raise AnalysisError(422, "alignment_failed", str(exc)) from exc
+        return image, offset
+
+    def aligned_crop(meter_id, capture_id, area, revision):
+        image, offset = aligned_frame(meter_id, capture_id, revision)
+        return image.crop(Area(**area).box(*offset))
+
+    @app.get("/api/v1/captures/{capture_id}/alignment-transform", dependencies=[Depends(auth)])
+    def alignment_transform(capture_id: str, meter_id: str, revision: int):
+        frame = analysis.load(meter_id, capture_id)
+        if frame.revision != revision:
+            raise AnalysisError(409, "revision_conflict", "Refresh to see the new reading areas.")
+        try:
+            dx, dy = align(frame.reference, frame.image, frame.areas)
+            matrix = registration_transform(
+                frame.reference, frame.image, frame.areas, force=frame.auto_register
+            )
+        except AlignmentError as exc:
+            raise AnalysisError(422, "alignment_failed", str(exc)) from exc
+        return {"matrix": matrix.tolist() if matrix is not None else [[1, 0, dx], [0, 1, dy]]}
+
+    @app.get("/api/v1/captures/{capture_id}/aligned-image", dependencies=[Depends(auth)])
+    def aligned_image(capture_id: str, meter_id: str, revision: int):
+        image, (dx, dy) = aligned_frame(meter_id, capture_id, revision)
+        if dx or dy:
+            image = image.crop((dx, dy, image.width + dx, image.height + dy))
+        return Response(encode_jpeg(image), media_type="image/jpeg")
+
+    @app.put("/api/v1/meters/{meter_id}/examples", status_code=204, dependencies=[Depends(auth)])
+    def teach(meter_id: str, body: ExampleRequest):
+        profile = get_profile(meter_id)
+        if profile["revision"] != body.revision:
+            raise HTTPException(
+                409,
+                detail={
+                    "code": "revision_conflict",
+                    "message": "Reading areas changed. Refresh before teaching.",
+                },
+            )
+        area = next(
+            (r for r in profile["regions"] if r["id"] == body.region_id and r["kind"] == "digit"),
+            None,
+        )
+        if not area:
+            raise HTTPException(
+                422, detail={"code": "region_invalid", "message": "Choose a mechanical digit area."}
+            )
+        roi = aligned_crop(meter_id, body.capture_id, area, body.revision)
+        feature = signature(roi) if body.digit is not None else None
+        if body.digit is not None and feature is None:
+            raise HTTPException(
+                422,
+                detail={
+                    "code": "unreadable",
+                    "message": "Choose a clearer example with a single complete digit.",
+                },
+            )
+        key = (meter_id, body.revision, body.capture_id, body.region_id)
+        with store.lock, store.db:
+            if meter_row(meter_id)["profile_revision"] != body.revision:
+                raise HTTPException(
+                    409,
+                    detail={
+                        "code": "revision_conflict",
+                        "message": "Refresh to see the new reading areas.",
+                    },
+                )
+            store.db.execute(
+                "DELETE FROM digit_examples WHERE meter_id=? AND revision=? "
+                "AND capture_id=? AND region_id=?",
+                key,
+            )
+            if feature is not None:
+                count = store.db.execute(
+                    "SELECT COUNT(*) FROM digit_examples WHERE meter_id=? AND revision=?", key[:2]
+                ).fetchone()[0]
+                if count >= 200:
+                    raise HTTPException(
+                        409,
+                        detail={
+                            "code": "example_limit",
+                            "message": "Remove an example before adding another.",
+                        },
+                    )
+                store.db.execute(
+                    "INSERT INTO digit_examples VALUES(?,?,?,?,?,?)", (*key, body.digit, feature)
+                )
+        return Response(status_code=204)
+
+    @app.post(
+        "/api/v1/meters/{meter_id}/preview", response_model=PreviewOut, dependencies=[Depends(auth)]
+    )
+    def preview(meter_id: str, body: PreviewRequest):
+        return evaluate(analysis, meter_id, body.capture_id)
+
+    @app.post(
+        "/api/v1/meters/{meter_id}/area-suggestions",
+        response_model=AreaSuggestions,
+        response_model_exclude_none=True,
+        dependencies=[Depends(auth)],
+    )
+    def suggest_areas(meter_id: str, body: SuggestionRequest, auto_orient: bool = False):
+        meter = item("meters", meter_id, "Meter")
+        cap = item("captures", body.capture_id, "Capture")
+        if cap["meter_id"] != meter_id:
+            raise AnalysisError(422, "capture_mismatch", "Choose a photo from this meter.")
+        if not store.capture_from_current_camera(meter_id, body.capture_id):
+            raise AnalysisError(
+                409, "camera_changed", "Choose a photo from the replacement camera."
+            )
+        _, image = cap_image(body.capture_id)
+        angle, horizontal = body.rotation, body.flip_horizontal
+        orientation = None
+        if auto_orient and not (
+            meter["profile_revision"] or angle or horizontal or body.flip_vertical
+        ):
+            angle, horizontal = initial_orientation(image)
+            if angle or horizontal:
+                orientation = PhotoOrientation(rotation=angle, flip_horizontal=horizontal)
+        regions, uncertain = suggest_regions(orient(image, angle, horizontal, body.flip_vertical))
+        return {
+            "regions": [asdict(region) for region in regions],
+            "uncertain_places": uncertain,
+            "orientation": orientation,
+        }
+
+    @app.post(
+        "/api/v1/meters/{meter_id}/preview-draft",
+        response_model=PreviewOut,
+        dependencies=[Depends(auth)],
+    )
+    def preview_draft(meter_id: str, body: DraftPreview):
+        meter = item("meters", meter_id, "Meter")
+        cap = item("captures", body.capture_id, "Capture")
+        if cap["meter_id"] != meter_id:
+            raise AnalysisError(422, "capture_mismatch", "Choose a photo from this meter.")
+        if not store.capture_from_current_camera(meter_id, body.capture_id):
+            raise AnalysisError(
+                409, "camera_changed", "Choose a photo from the replacement camera."
+            )
+        _, image = cap_image(body.capture_id)
+        image = orient(image, body.rotation, body.flip_horizontal, body.flip_vertical)
+        areas = tuple(
+            Area(**region.model_dump()) for region in body.regions if region.kind != "anchor"
+        )
+        for area in areas:
+            if area.x + area.width > image.width or area.y + area.height > image.height:
+                raise AnalysisError(422, "region_invalid", "Region is outside the reference image.")
+        revision = meter["profile_revision"]
+        return analyze(
+            Frame(
+                meter_id,
+                body.capture_id,
+                revision,
+                areas,
+                image,
+                image,
+                analysis.examples(meter_id, revision),
+                parse_time(cap["created_at"]),
+                None,
+                None,
+            )
+        )
+
+    @app.get("/api/v1/meters/{meter_id}/regions/{region_id}/image", dependencies=[Depends(auth)])
+    def region_image(meter_id: str, region_id: str, capture_id: str):
+        item("meters", meter_id, "Meter")
+        profile = get_profile(meter_id)
+        region = next((x for x in profile["regions"] if x["id"] == region_id), None)
+        if not region:
+            raise HTTPException(
+                404, detail={"code": "region_not_found", "message": "Region was not found."}
+            )
+        data = encode_jpeg(aligned_crop(meter_id, capture_id, region, profile["revision"]))
+        return Response(data, media_type="image/jpeg")
+
+    @app.post(
+        "/api/v1/meters/{meter_id}/baseline-events",
+        status_code=201,
+        response_model=BaselineOut,
+        dependencies=[Depends(auth)],
+    )
+    def add_baseline(meter_id: str, body: BaselineRequest):
+        ident = store.uid()
+        created = now()
+        with store.lock, store.db:
+            meter = item("meters", meter_id, "Meter")
+            if (
+                not native_host(meter["device_id"])
+                and not item("devices", meter["device_id"], "Device")["snapshot_url"]
+            ):
+                raise HTTPException(
+                    409, detail={"code": "snapshot_required", "message": "Connect a camera first."}
+                )
+            if body.reset_series:
+                latest = publications.latest(meter_id)
+                if (latest["id"] if latest else None) != body.expected_baseline_id:
+                    raise HTTPException(409, "The current reading changed. Refresh and try again.")
+            store.db.execute(
+                "UPDATE publications SET state='superseded' WHERE state='pending' "
+                "AND event_id IN (SELECT id FROM baseline_events WHERE meter_id=?)",
+                (meter_id,),
+            )
+            store.db.execute(
+                "INSERT INTO baseline_events VALUES(?,?,?,?,?)",
+                (ident, meter_id, body.value, body.reason, created),
+            )
+            if body.reset_series:
+                store.db.execute("INSERT INTO reading_resets VALUES(?)", (ident,))
+            if body.review:
+                review = body.review
+                cap = capture_row(review.capture_id)
+                if (
+                    not cap
+                    or cap["meter_id"] != meter_id
+                    or cap["analysis"] != "needs_review"
+                    or cap["candidate_value"] != review.candidate
+                    or cap["analysis_revision"] != review.revision
+                    or meter_row(meter_id)["profile_revision"] != review.revision
+                ):
+                    raise HTTPException(
+                        409, "This estimate changed or was already confirmed. Refresh first."
+                    )
+                store.db.execute(
+                    "INSERT INTO reading_reviews VALUES(?,?,?,?)",
+                    (review.capture_id, ident, review.revision, review.candidate),
+                )
+            store.db.execute(
+                "UPDATE meters SET baseline_value=?,baseline_at=? WHERE id=?",
+                (body.value, created, meter_id),
+            )
+        return {
+            "id": ident,
+            "meter_id": meter_id,
+            "capture_id": body.review.capture_id if body.review else None,
+            "candidate": body.review.candidate if body.review else None,
+            "value": body.value,
+            "reason": body.reason,
+            "created_at": created,
+        }
+
+    @app.get(
+        "/api/v1/meters/{meter_id}/baseline-events",
+        response_model=BaselineList,
+        dependencies=[Depends(auth)],
+    )
+    def baseline_events(meter_id: str, limit: int = 100, offset: int = 0):
+        item("meters", meter_id, "Meter")
+        bounded(limit, offset)
+        with store.lock:
+            total = store.one(
+                "SELECT count(*) AS n FROM baseline_events WHERE meter_id=?", (meter_id,)
+            )
+            return {
+                "total": total["n"],
+                "items": store.rows(
+                    "SELECT b.*,r.capture_id,r.candidate FROM baseline_events b "
+                    "LEFT JOIN reading_reviews r ON b.id=r.event_id "
+                    "WHERE meter_id=? ORDER BY created_at DESC,b.rowid DESC LIMIT ? OFFSET ?",
+                    (meter_id, limit, offset),
+                ),
+            }
+
+    def history_runs_sql():
+        return """
+            WITH readings AS (
+                SELECT b.*, r.capture_id, r.candidate, b.rowid AS sequence,
+                    CASE WHEN instr(b.value,'.') THEN rtrim(rtrim(b.value,'0'),'.')
+                         ELSE b.value END AS numeric_text
+                FROM baseline_events b LEFT JOIN reading_reviews r ON r.event_id=b.id
+                WHERE b.meter_id=?
+            ), neighbors AS (
+                SELECT *, lag(numeric_text) OVER (ORDER BY created_at DESC,sequence DESC)
+                    AS previous_value FROM readings
+            ), runs AS (
+                SELECT *, sum(numeric_text IS NOT previous_value)
+                    OVER (ORDER BY created_at DESC,sequence DESC ROWS UNBOUNDED PRECEDING) AS run
+                FROM neighbors
+            )
+        """
+
+    @app.get(
+        "/api/v1/meters/{meter_id}/baseline-history",
+        response_model=BaselineGroupList,
+        dependencies=[Depends(auth)],
+    )
+    def baseline_history(meter_id: str, limit: int = 100, offset: int = 0):
+        item("meters", meter_id, "Meter")
+        bounded(limit, offset)
+        sql = history_runs_sql()
+        with store.lock:
+            total = store.one(sql + "SELECT coalesce(max(run),0) AS n FROM runs", (meter_id,))["n"]
+            rows = store.rows(
+                sql
+                + """, endpoints AS (
+                    SELECT *, lead(numeric_text) OVER (ORDER BY created_at DESC,sequence DESC)
+                        AS next_value FROM runs
+                ), heads AS (
+                    SELECT run, count(*) AS count,
+                        max(CASE WHEN numeric_text IS NOT previous_value THEN id END) AS head_id,
+                        max(CASE WHEN numeric_text IS NOT next_value THEN id END) AS first_id
+                    FROM endpoints GROUP BY run ORDER BY run LIMIT ? OFFSET ?
+                )
+                SELECT r.*, h.count, h.first_id FROM heads h JOIN runs r ON r.id=h.head_id
+                ORDER BY h.run
+                """,
+                (meter_id, limit, offset),
+            )
+            first_ids = [row["first_id"] for row in rows]
+            first_entries = {}
+            if first_ids:
+                placeholders = ",".join("?" for _ in first_ids)
+                first_entries = {
+                    entry["id"]: entry
+                    for entry in store.rows(
+                        "SELECT b.*,r.capture_id,r.candidate FROM baseline_events b "
+                        "LEFT JOIN reading_reviews r ON b.id=r.event_id "
+                        f"WHERE b.id IN ({placeholders})",
+                        tuple(first_ids),
+                    )
+                }
+            return {
+                "total": total,
+                "items": [
+                    {
+                        "latest": row,
+                        "earliest": first_entries[row["first_id"]],
+                        "earliest_at": first_entries[row["first_id"]]["created_at"],
+                        "count": row["count"],
+                    }
+                    for row in rows
+                ],
+            }
+
+    @app.get(
+        "/api/v1/meters/{meter_id}/baseline-history/{latest_id}",
+        response_model=BaselineList,
+        dependencies=[Depends(auth)],
+    )
+    def baseline_history_entries(meter_id: str, latest_id: str, limit: int = 100, offset: int = 0):
+        item("meters", meter_id, "Meter")
+        bounded(limit, offset)
+        sql = history_runs_sql()
+        with store.lock:
+            head = store.one(
+                sql
+                + """, head AS (
+                SELECT id, run FROM runs WHERE id=?
+            ) SELECT head.run FROM head JOIN runs r ON r.run=head.run
+              GROUP BY head.run HAVING head.id=(SELECT id FROM runs x WHERE x.run=head.run
+                ORDER BY created_at DESC,sequence DESC LIMIT 1)
+            """,
+                (meter_id, latest_id),
+            )
+            if not head:
+                raise HTTPException(404, "Reading group was not found. Refresh the history.")
+            total = store.one(
+                sql + "SELECT count(*) AS n FROM runs WHERE run=?", (meter_id, head["run"])
+            )["n"]
+            rows = store.rows(
+                sql + "SELECT * FROM runs WHERE run=? ORDER BY created_at DESC,sequence DESC "
+                "LIMIT ? OFFSET ?",
+                (meter_id, head["run"], limit, offset),
+            )
+            return {"total": total, "items": rows}
+
+    def reading_event(meter_id: str, event_id: str):
+        event = store.one(
+            "SELECT b.*,r.capture_id,r.candidate FROM baseline_events b "
+            "LEFT JOIN reading_reviews r ON r.event_id=b.id WHERE b.meter_id=? AND b.id=?",
+            (meter_id, event_id),
+        )
+        if event is None:
+            raise HTTPException(404, "Reading was not found.")
+        return event
+
+    def sync_current_reading(meter_id: str):
+        current = store.one(
+            "SELECT value,created_at FROM baseline_events WHERE meter_id=? "
+            "ORDER BY rowid DESC LIMIT 1",
+            (meter_id,),
+        )
+        store.db.execute(
+            "UPDATE meters SET baseline_value=?,baseline_at=? WHERE id=?",
+            (
+                current["value"] if current else None,
+                current["created_at"] if current else None,
+                meter_id,
+            ),
+        )
+
+    @app.patch(
+        "/api/v1/meters/{meter_id}/baseline-events/{event_id}",
+        response_model=BaselineOut,
+        dependencies=[Depends(auth)],
+    )
+    def edit_baseline(meter_id: str, event_id: str, body: BaselineEdit):
+        with publications.lock, store.lock, store.db:
+            event = reading_event(meter_id, event_id)
+            if event["value"] != body.value:
+                store.db.execute(
+                    "INSERT INTO baseline_history_metadata(event_id,interval_seconds,edited) "
+                    "SELECT ?,interval_seconds,1 FROM meters WHERE id=? "
+                    "ON CONFLICT(event_id) DO UPDATE SET edited=1",
+                    (event_id, meter_id),
+                )
+                store.db.execute(
+                    "UPDATE baseline_events SET value=? WHERE id=?", (body.value, event_id)
+                )
+                store.db.execute("DELETE FROM publications WHERE event_id=?", (event_id,))
+                sync_current_reading(meter_id)
+                event["value"] = body.value
+            return event
+
+    @app.delete(
+        "/api/v1/meters/{meter_id}/baseline-events/{event_id}",
+        status_code=204,
+        dependencies=[Depends(auth)],
+    )
+    def delete_baseline(meter_id: str, event_id: str):
+        with publications.lock, store.lock, store.db:
+            event = reading_event(meter_id, event_id)
+            latest = publications.latest(meter_id)
+            store.db.execute("DELETE FROM publications WHERE event_id=?", (event_id,))
+            store.db.execute("DELETE FROM reading_reviews WHERE event_id=?", (event_id,))
+            if event["capture_id"]:
+                store.db.execute("DELETE FROM estimates WHERE capture_id=?", (event["capture_id"],))
+            store.db.execute("DELETE FROM baseline_events WHERE id=?", (event_id,))
+            sync_current_reading(meter_id)
+            if latest and latest["id"] == event_id:
+                store.db.execute(
+                    "UPDATE publications SET state='pending',attempts=0,retry_at=0,updated_at=? "
+                    "WHERE event_id=(SELECT id FROM baseline_events WHERE meter_id=? "
+                    "ORDER BY rowid DESC LIMIT 1)",
+                    (now(), meter_id),
+                )
+        return Response(status_code=204)
+
+    @app.get("/api/v1/meters/{meter_id}/usage", dependencies=[Depends(auth)])
+    def usage(
+        meter_id: str,
+        days: int = 1,
+        automatic: bool = False,
+        period: UsagePeriod | None = None,
+        on: date | None = None,
+        zone: str = "UTC",
+    ) -> Usage:
+        if days not in (1, 7, 30):
+            raise HTTPException(422, "Choose 1, 7 or 30 days.")
+        item("meters", meter_id, "Meter")
+        end = int(datetime.now(UTC).timestamp())
+        boundaries = None
+        if period:
+            try:
+                local_zone = ZoneInfo(zone)
+                anchor = on or datetime.now(local_zone).date()
+                if not 1970 <= anchor.year <= 9998:
+                    raise ValueError("Invalid calendar year")
+                boundaries = calendar_boundaries(anchor, period, local_zone)
+            except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
+                raise HTTPException(422, "Choose a valid date and time zone.") from exc
+        start = datetime.fromtimestamp(
+            boundaries[0] if boundaries else end - days * 86400, UTC
+        ).strftime("%Y-%m-%dT%H:%M:%SZ")
+        stop = datetime.fromtimestamp(
+            min(end + 1, boundaries[-1]) if boundaries else end + 1, UTC
+        ).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rows = store.rows(
+            """
+            SELECT COALESCE(c.created_at,b.created_at) AS at,b.value,s.event_id IS NOT NULL AS reset
+            FROM baseline_events b LEFT JOIN reading_reviews r ON r.event_id=b.id
+            LEFT JOIN captures c ON r.capture_id=c.id
+            LEFT JOIN reading_resets s ON s.event_id=b.id
+            WHERE b.meter_id=? AND COALESCE(c.created_at,b.created_at)>=?
+              AND COALESCE(c.created_at,b.created_at)<?
+            ORDER BY at,b.rowid
+            """,
+            (meter_id, start, stop),
+        )
+        return summarize_calendar(rows, boundaries) if boundaries else summarize(rows, end, days)
+
+    async def worker() -> None:
+        while not stop.is_set():
+            try:
+                jid = await asyncio.wait_for(queue.get(), timeout=0.5)
+            except TimeoutError:
+                continue
+            job = store.one("SELECT * FROM jobs WHERE id=?", (jid,))
+            if not job or job["state"] != "queued":
+                queue.task_done()
+                continue
+            store.execute("UPDATE jobs SET state='running',updated_at=? WHERE id=?", (now(), jid))
+            try:
+                meter = item("meters", job["meter_id"], "Meter")
+                device = item("devices", meter["device_id"], "Device")
+                url = device["snapshot_url"]
+                native = native_host(device["id"])
+                host = native or urlsplit(url).hostname
+                if not (native and local_pairing) and not allowed(host):
+                    raise RuntimeError("camera_network_denied")
+                scheduled = store.one("SELECT 1 FROM scheduled_capture_jobs WHERE job_id=?", (jid,))
+                if native:
+                    attempts = 3 if scheduled else 2
+                    for attempt in range(attempts):
+                        try:
+                            image_data, image, _ = await asyncio.to_thread(
+                                camera_image, device["id"], native
+                            )
+                            break
+                        except native_camera.CameraUnavailable:
+                            if attempt == attempts - 1:
+                                raise
+                            await asyncio.sleep(2)
+                        except (native_camera.PhotoTimeout, native_camera.InvalidCameraImage):
+                            # A manual photo is only retried before successful connection.
+                            if not scheduled or attempt == attempts - 1:
+                                raise
+                            await asyncio.sleep(2)
+                else:
+                    async with asyncio.timeout(15):
+                        async with httpx.AsyncClient(
+                            timeout=httpx.Timeout(8.0), follow_redirects=False, trust_env=False
+                        ) as client:
+                            async with client.stream("GET", url) as resp:
+                                resp.raise_for_status()
+                                payload = bytearray()
+                                async for part in resp.aiter_bytes():
+                                    payload.extend(part)
+                                    if len(payload) > 8 * 1024 * 1024:
+                                        raise RuntimeError("image_too_large")
+                    image_data = bytes(payload)
+                    image = await asyncio.to_thread(decode_jpeg, image_data)
+                cap = await asyncio.to_thread(
+                    save_photo,
+                    meter["id"],
+                    image_data,
+                    image,
+                    "snapshot",
+                    accept_snapshot=scheduled is not None,
+                    expected_device_id=device["id"],
+                )
+                store.execute(
+                    "UPDATE jobs SET state='succeeded',capture_id=?,updated_at=? WHERE id=?",
+                    (cap["id"], now(), jid),
+                )
+            except Exception as exc:
+                if isinstance(exc, native_camera.CameraUnavailable):
+                    code = "camera_unreachable"
+                elif isinstance(exc, native_camera.CameraIdentityError):
+                    code = "camera_identity_mismatch"
+                elif isinstance(exc, native_camera.CameraAuthenticationError):
+                    code = "camera_key_rejected"
+                elif isinstance(exc, native_camera.InvalidCameraImage):
+                    code = "camera_invalid_jpeg"
+                elif isinstance(exc, native_camera.LightCaptureError):
+                    code = "light_capture_failed"
+                elif isinstance(exc, native_camera.LitPhotoTimeout):
+                    code = "lit_photo_timeout"
+                elif isinstance(exc, native_camera.PhotoDisconnected):
+                    code = "photo_disconnected"
+                elif isinstance(exc, native_camera.CaptureDeadline):
+                    code = "capture_deadline"
+                elif isinstance(exc, native_camera.PhotoTimeout):
+                    code = "photo_timeout"
+                else:
+                    code = (
+                        str(exc)
+                        if str(exc) in {"camera_network_denied", "image_too_large"}
+                        else "snapshot_failed"
+                    )
+                logger.warning(
+                    "Snapshot capture failed (%s)", code, extra={"job_id": jid, "error_code": code}
+                )
+                store.execute(
+                    "UPDATE jobs SET state='failed',error_code=?,updated_at=? WHERE id=?",
+                    (code, now(), jid),
+                )
+            finally:
+                queue.task_done()
+
+    async def scheduler() -> None:
+        while not stop.is_set():
+            try:
+                scheduled_updates(datetime_now())
+                for meter in store.rows(
+                    "SELECT m.id,m.device_id,m.interval_seconds,d.snapshot_url,n.version "
+                    "FROM meters m JOIN devices d ON d.id=m.device_id "
+                    "LEFT JOIN native_cameras n ON n.device_id=d.id "
+                    "WHERE m.enabled=1 AND (d.snapshot_url IS NOT NULL OR n.host IS NOT NULL)"
+                ):
+                    if native_camera.supports_autonomous_capture(meter["version"]):
+                        continue
+                    if builds.status(meter["device_id"]).state in (
+                        "checking",
+                        "uploading",
+                        "reconnecting",
+                    ):
+                        continue
+                    last = store.one(
+                        "SELECT j.created_at FROM jobs j "
+                        "LEFT JOIN meter_camera_changes c ON c.meter_id=j.meter_id "
+                        "WHERE j.meter_id=? AND j.rowid>COALESCE(c.previous_job_rowid,0) "
+                        "ORDER BY j.rowid DESC LIMIT 1",
+                        (meter["id"],),
+                    )
+                    open_job = store.one(
+                        "SELECT 1 AS active FROM jobs WHERE meter_id=? "
+                        "AND state IN ('queued','running') LIMIT 1",
+                        (meter["id"],),
+                    )
+                    if not open_job and (
+                        not last
+                        or (datetime_now() - parse_time(last["created_at"])).total_seconds()
+                        >= meter["interval_seconds"]
+                    ):
+                        if queue.qsize() < queue.maxsize:
+                            job = store.create_job(meter["id"], None, scheduled=True)
+                            queue.put_nowait(job["id"])
+                await asyncio.sleep(5)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.warning(
+                    "Scheduler tick failed", extra={"error_code": "scheduler_tick_failed"}
+                )
+                await asyncio.sleep(5)
+
+    def collect_camera(device_id):
+        with camera_capture_locks[device_id]:
+            identity = store.one("SELECT * FROM native_cameras WHERE device_id=?", (device_id,))
+            if not identity or not (local_pairing or allowed(identity["host"])):
+                return
+            meters = store.rows(
+                "SELECT m.id,m.last_capture_at,m.interval_seconds,s.frame_id FROM meters m "
+                "LEFT JOIN autonomous_capture_state s ON s.meter_id=m.id "
+                "WHERE m.device_id=? AND m.enabled=1 ORDER BY m.interval_seconds,m.id",
+                (device_id,),
+            )
+            known_id = meters[0]["frame_id"] if meters else None
+            settings = photo_settings(device_id)
+            frame = asyncio.run(
+                native_camera.latest_capture(
+                    identity["host"],
+                    builds.identity(device_id)["api_encryption_key"],
+                    hostname(device_id),
+                    identity["mac"],
+                    settings.device_parameters(meters[0]["interval_seconds"] if meters else 0),
+                    known_id,
+                )
+            )
+            if frame is None or stop.is_set():
+                return
+            original = decode_jpeg(frame.jpeg)
+            image = settings.enhance(original)
+            data = frame.jpeg if image is original else encode_jpeg(image)
+            stamp = frame.captured_at.isoformat(timespec="seconds").replace("+00:00", "Z")
+            for meter in meters:
+                if meter["frame_id"] == frame.id:
+                    continue
+                with store.lock:
+                    current = store.one(
+                        "SELECT enabled,device_id,last_capture_at FROM meters WHERE id=?",
+                        (meter["id"],),
+                    )
+                    if not current or not current["enabled"] or current["device_id"] != device_id:
+                        continue
+                    previous = current["last_capture_at"]
+                    if previous and stamp <= previous:
+                        store.execute(
+                            "INSERT INTO autonomous_capture_state VALUES(?,?) "
+                            "ON CONFLICT(meter_id) DO UPDATE SET frame_id=excluded.frame_id",
+                            (meter["id"], frame.id),
+                        )
+                        continue
+                    if meter["interval_seconds"] > meters[0]["interval_seconds"] and previous:
+                        if (frame.captured_at - parse_time(previous)).total_seconds() + 1 < meter[
+                            "interval_seconds"
+                        ]:
+                            continue
+                save_photo(
+                    meter["id"],
+                    data,
+                    image,
+                    "snapshot",
+                    accept_snapshot=True,
+                    frame_id=frame.id,
+                    captured_at=stamp,
+                    expected_device_id=device_id,
+                )
+
+    async def collect_autonomous_captures() -> None:
+        while not stop.is_set():
+            capture_config_changed.clear()
+            cameras = [
+                row["device_id"]
+                for row in store.rows("SELECT device_id,version FROM native_cameras")
+                if native_camera.supports_autonomous_capture(row["version"])
+                and builds.status(row["device_id"]).state
+                not in ("checking", "uploading", "reconnecting")
+            ]
+            results = await asyncio.gather(
+                *(asyncio.to_thread(collect_camera, device_id) for device_id in cameras),
+                return_exceptions=True,
+            )
+            for device_id, result in zip(cameras, results, strict=True):
+                if isinstance(result, Exception):
+                    logger.warning(
+                        "Autonomous camera sync failed",
+                        extra={"device_id": device_id, "error_code": type(result).__name__},
+                    )
+            with suppress(TimeoutError):
+                await asyncio.wait_for(capture_config_changed.wait(), 15)
+
+    static = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    if static.exists():
+        app.mount("/", StaticFiles(directory=static, html=True), name="frontend")
+    return app
+
+
+def datetime_now():
+    return datetime.now(UTC)
+
+
+def parse_time(value: str):
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def secrets_equal(a: str, b: str) -> bool:
+    import hmac
+
+    return hmac.compare_digest(a.encode(), b.encode())
+
+
+def bounded(limit: int, offset: int) -> None:
+    if limit < 1 or limit > 500 or offset < 0:
+        raise HTTPException(
+            422,
+            detail={
+                "code": "invalid_page",
+                "message": "limit must be 1..500 and offset nonnegative.",
+            },
+        )

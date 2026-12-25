@@ -1,0 +1,108 @@
+:root[data-appearance="blue"] {
+  --navy: #1d1d1f;
+  --muted: #656569;
+  --line: #e6e6e9;
+  --cream: #f5f5f7;
+  --soft: #f5f5f7;
+  --accent: #0071e3;
+  --teal: #0066cc;
+  --selected: #eaf4ff;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial,
+    sans-serif;
+  .sidebar {
+    background: #fafafa;
+  }
+  .nav-item.active {
+    color: #0066cc;
+    background: var(--selected);
+  }
+  .button {
+    border-radius: 40px;
+    padding: 10px 18px;
+    font-weight: 500;
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .button.small {
+    font-size: 13px;
+    min-height: 34px;
+    padding: 8px 13px;
+  }
+  .button.primary {
+    background: #0071e3;
+    box-shadow: none;
+    color: white;
+  }
+  .button.primary:hover:not(:disabled) {
+    background: #0077ed;
+  }
+  .button.secondary {
+    color: #0066cc;
+    border-color: #cddced;
+    background: #fff;
+  }
+  .text-button,
+  .meter-glyph,
+  .placeholder-icon {
+    color: #0066cc;
+  }
+  .button:focus-visible,
+  button:focus-visible {
+    outline: 3px solid #0071e3;
+    outline-offset: 3px;
+  }
+  .page-head h1 {
+    font-size: clamp(29px, 3vw, 42px);
+    font-weight: 600;
+    letter-spacing: -0.045em;
+  }
+  .page-head p {
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  .panel,
+  .modal,
+  .empty-card,
+  .connect-card {
+    border: 1px solid #00000006;
+    box-shadow: 0 3px 14px #00000005;
+    border-radius: 22px;
+  }
+  .panel-head h2 {
+    font-size: 18px;
+    letter-spacing: -0.03em;
+    color: var(--navy);
+  }
+  .panel-head .eyebrow {
+    display: none;
+  }
+  .setup .choices:not(.sources) .react-aria-Radio {
+    flex-direction: column;
+    min-height: 88px;
+  }
+  .setup .react-aria-Radio[data-selected],
+  .usb-selection .react-aria-Radio[data-selected] {
+    color: #0066cc;
+    border-color: var(--accent);
+    background: var(--selected);
+  }
+  .image-panel > p,
+  .region-main .coords,
+  .subtle,
+  .region-empty,
+  .region-header p,
+  .form-stack label,
+  .schedule-panel label,
+  .history-item small,
+  .history-item b,
+  .profile-footer span {
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .form-stack input:focus,
+  .form-stack select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px #0071e320;
+  }
+}

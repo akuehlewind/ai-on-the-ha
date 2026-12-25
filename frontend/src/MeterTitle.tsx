@@ -1,0 +1,91 @@
+import { useRef, useState } from "react";
+import { InlineEditForm } from "./InlineEditForm";
+import { InlineEditValue } from "./InlineEditValue";
+import { t } from "./i18n";
+
+export function MeterTitle({
+  name,
+  save,
+  heading: Heading = "h1",
+  entity = "meter",
+}: {
+  name: string;
+  heading?: "h1" | "h2";
+  entity?: "meter" | "camera";
+  save: (name: string) => Promise<void>;
+}) {
+  const nameLabel = entity === "camera" ? t("Camera name") : t("Meter name");
+  const editLabel =
+    entity === "camera" ? t("Edit camera name") : t("Edit meter name");
+  const [value, setValue] = useState(name);
+  const [editing, setEditing] = useState(false);
+  const [pending, setPending] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const savedHeading = useRef<HTMLHeadingElement>(null);
+  function finishEditing() {
+    setEditing(false);
+    requestAnimationFrame(() => editButton.current?.focus());
+  }
+  function showSavedTitle(restoreFocus: boolean) {
+    setEditing(false);
+    if (restoreFocus)
+      requestAnimationFrame(() =>
+        savedHeading.current?.focus({ preventScroll: true }),
+      );
+  }
+  return editing ? (
+    <InlineEditForm
+      className="meter-title inline-title-form"
+      dirty={value.trim() !== name}
+      valid={!!value.trim()}
+      pending={pending}
+      cancel={finishEditing}
+      close={showSavedTitle}
+      save={async (restoreFocus) => {
+        const next = value.trim();
+        setPending(true);
+        try {
+          await save(next);
+          showSavedTitle(restoreFocus);
+        } catch {
+          // The parent displays the error and the input keeps its draft.
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <Heading className="sr-only">{name}</Heading>
+      <input
+        className="inline-edit-input"
+        size={Math.max(3, value.length + 1)}
+        autoFocus
+        onFocus={(event) => event.currentTarget.select()}
+        aria-label={nameLabel}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        required
+        pattern={".*\\S.*"}
+        maxLength={120}
+        disabled={pending}
+      />
+    </InlineEditForm>
+  ) : (
+    <InlineEditValue
+      className="meter-title"
+      label={editLabel}
+      buttonRef={editButton}
+      edit={() => {
+        setValue(name);
+        setEditing(true);
+      }}
+    >
+      <Heading
+        ref={savedHeading}
+        tabIndex={-1}
+        className="inline-edit-focus-target"
+      >
+        {name}
+      </Heading>
+    </InlineEditValue>
+  );
+}

@@ -1,0 +1,94 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import scripts.prepare_release as release
+
+
+class ReleasePreparationTests(unittest.TestCase):
+    def test_prepares_reviewable_metadata_from_explicit_repository(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "candidate"
+            release.prepare("ExampleOwner/meter-addon", output)
+            config = (output / "ai_on_the_ha" / "config.yaml").read_text()
+            version = (release.ROOT / "VERSION").read_text().strip()
+            self.assertIn(f'version: "{version}"', config)
+            self.assertIn("ghcr.io/exampleowner/ai-on-the-ha-{arch}", config)
+            self.assertIn("amd64", config)
+            self.assertIn("aarch64", config)
+            self.assertIn("ingress: true", config)
+            self.assertIn("ingress_port: 8099", config)
+            self.assertNotIn("api_token", config)
+            self.assertIn("camera_networks: str", config)
+            self.assertNotIn("\nmap:", config)
+            self.assertIn(
+                "https://github.com/ExampleOwner/meter-addon",
+                (output / "repository.yaml").read_text(),
+            )
+            self.assertIn(
+                "not been published or made available", (output / "README.md").read_text()
+            )
+            changelog = (output / "ai_on_the_ha" / "CHANGELOG.md").read_text()
+            self.assertIn(f"## {version}", changelog)
+            self.assertIn("Camera firmware is unchanged", changelog)
+            self.assertIn("Home Assistant sensor publication", changelog)
+            self.assertTrue((output / "ai_on_the_ha" / "DOCS.md").is_file())
+            icon = output / "ai_on_the_ha" / "icon.png"
+            self.assertTrue(icon.is_file())
+            self.assertEqual(icon.read_bytes(), (release.ROOT / "addon" / "icon.png").read_bytes())
+            readme = output / "README.md"
+            readme.write_text("project README remains intact\n")
+            release.prepare("ExampleOwner/meter-addon", output)
+            self.assertEqual(readme.read_text(), "project README remains intact\n")
+
+    def test_version_bump_keeps_prior_changelog_entries(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "project"
+            (root / "addon").mkdir(parents=True)
+            for name in ("config.yaml.template", "CHANGELOG.md.template", "DOCS.md", "icon.png"):
+                (root / "addon" / name).write_bytes((release.ROOT / "addon" / name).read_bytes())
+            (root / "VERSION").write_text("1.2.0\n")
+            output = Path(temporary) / "candidate"
+            with patch.object(release, "ROOT", root):
+                release.prepare("owner/name", output)
+                changelog_path = output / "ai_on_the_ha" / "CHANGELOG.md"
+                changelog_path.write_text(
+                    "# Changelog\n\n## 1.1.0\n\n- Earlier user-facing change.\n"
+                )
+                (root / "VERSION").write_text("1.2.1\n")
+                release.prepare("owner/name", output)
+            changelog = changelog_path.read_text()
+            self.assertIn("## 1.2.1", changelog)
+            self.assertIn("## 1.1.0", changelog)
+            self.assertIn("Earlier user-facing change.", changelog)
+
+    def test_explicit_default_branch_changelog_is_preserved(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "project"
+            (root / "addon").mkdir(parents=True)
+            for name in ("config.yaml.template", "CHANGELOG.md.template", "DOCS.md", "icon.png"):
+                (root / "addon" / name).write_bytes((release.ROOT / "addon" / name).read_bytes())
+            (root / "VERSION").write_text("1.2.1\n")
+            prior = Path(temporary) / "default-branch-changelog.md"
+            prior.write_text("# Changelog\n\n## 1.2.0\n\n- Already released change.\n")
+            output = Path(temporary) / "candidate"
+            with patch.object(release, "ROOT", root):
+                release.prepare("owner/name", output, previous_changelog=prior)
+            changelog = (output / "ai_on_the_ha" / "CHANGELOG.md").read_text()
+            self.assertIn("## 1.2.1", changelog)
+            self.assertIn("## 1.2.0", changelog)
+            self.assertIn("Already released change.", changelog)
+
+    def test_rejects_bad_repository_and_version(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "candidate"
+            for repository in ("", "owner", "owner/name/path", "../name", "https://evil.test/x"):
+                with self.subTest(repository=repository), self.assertRaises(ValueError):
+                    release.prepare(repository, output)
+            with self.assertRaises(ValueError):
+                release.prepare("owner/name", output, "not-a-version")
+
+
+if __name__ == "__main__":
+    unittest.main()

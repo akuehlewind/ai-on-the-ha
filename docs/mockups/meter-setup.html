@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zähler hinzufügen</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1d1d1f;
+      --muted: #626269;
+      --blue: #0071e3;
+      --line: #9c9ca3;
+      font: 16px/1.45 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--ink);
+      background: #e8e9ed;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+    button, input, select { font: inherit; }
+    button, select, .choice { cursor: pointer; }
+    button, input, select { color: inherit; }
+    :focus-visible { outline: 3px solid #0066cc; outline-offset: 3px; }
+    .dialog {
+      width: min(100%, 630px);
+      background: white;
+      border-radius: 24px;
+      box-shadow: 0 24px 70px #20263626;
+      padding: clamp(20px, 5vw, 36px);
+    }
+    .top, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .top { margin-bottom: 24px; }
+    .top strong { font-size: 15px; font-weight: 650; }
+    .close {
+      width: 36px;
+      height: 36px;
+      border: 0;
+      border-radius: 50%;
+      background: #f0f0f3;
+      font-size: 22px;
+      line-height: 1;
+    }
+    h1 { margin: 0 0 20px; font-size: clamp(27px, 4vw, 37px); letter-spacing: -.042em; line-height: 1.1; font-weight: 700; }
+    fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+    .choices {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-bottom: 24px;
+    }
+    .choice {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      min-height: 94px;
+      gap: 8px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: white;
+      font-weight: 625;
+      font-size: 16px;
+    }
+    .choice input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+    .choice:has(input:checked) { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); background: #f5faff; }
+    .choice:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 3px; }
+    .choice canvas { width: 25px; height: 25px; }
+    .choice .selected-mark { display: none; position: absolute; inset: 12px 12px auto auto; font-size: 14px; color: var(--blue); }
+    .choice:has(input:checked) .selected-mark { display: block; }
+    .fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(110px, 1fr); gap: 12px; }
+    .field { position: relative; min-width: 0; }
+    .field span { position: absolute; top: 8px; left: 14px; font-size: 11px; color: var(--muted); pointer-events: none; }
+    .field :is(input, select) {
+      width: 100%;
+      height: 55px;
+      padding: 19px 14px 5px;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      font-size: 16px;
+    }
+    .field:focus-within span { color: #005bb5; }
+    .actions { justify-content: end; padding-top: 20px; margin-top: 28px; border-top: 1px solid #e6e6e9; }
+    .primary, .secondary { min-height: 44px; border: 0; border-radius: 999px; padding: 8px 24px; font-weight: 650; }
+    .primary { color: white; background: var(--blue); }
+    .primary:hover { background: #0066cf; }
+    .secondary { background: #f0f0f3; }
+    .summary { color: var(--muted); }
+    [hidden] { display: none !important; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    @media (max-width: 480px) {
+      body { padding: 14px; }
+      .dialog { padding: 20px; }
+      .choices { gap: 7px; }
+      .choice { min-height: 82px; padding: 11px; font-size: 15px; }
+      .choice .selected-mark { inset: 7px 8px auto auto; }
+      .primary { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="dialog" aria-labelledby="heading">
+    <div class="top">
+      <strong>Zähler hinzufügen</strong>
+      <button class="close" type="button" aria-label="Vorschau schließen" id="close">×</button>
+    </div>
+    <form id="setup">
+      <h1 id="heading">Was möchtest du ablesen?</h1>
+      <fieldset class="choices">
+        <legend class="sr-only">Zählertyp</legend>
+        <label class="choice">
+          <input type="radio" name="type" value="water" checked>
+          <canvas width="50" height="50" data-icon="water" aria-hidden="true"></canvas>
+          <span>Wasser</span><span class="selected-mark" aria-hidden="true">✓</span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="type" value="gas">
+          <canvas width="50" height="50" data-icon="gas" aria-hidden="true"></canvas>
+          <span>Gas</span><span class="selected-mark" aria-hidden="true">✓</span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="type" value="energy">
+          <canvas width="50" height="50" data-icon="energy" aria-hidden="true"></canvas>
+          <span>Strom</span><span class="selected-mark" aria-hidden="true">✓</span>
+        </label>
+      </fieldset>
+      <div class="fields">
+        <label class="field"><span>Zählername</span><input id="meter-name" required maxlength="120" value="Wasserzähler"></label>
+        <label class="field">
+          <span>Einheit</span>
+          <select id="unit"><option>m³</option><option>L</option></select>
+        </label>
+      </div>
+      <div class="actions"><button class="primary" type="submit">Weiter</button></div>
+    </form>
+    <section id="next" hidden>
+      <h1 tabindex="-1">Woher kommt das Foto?</h1>
+      <p class="summary" id="summary"></p>
+      <div class="actions"><button class="secondary" type="button" id="back">Zurück</button></div>
+    </section>
+    <section id="closed" hidden>
+      <h1 tabindex="-1">Vorschau geschlossen</h1>
+      <button class="primary" type="button" id="reopen">Vorschau öffnen</button>
+    </section>
+  </main>
+  <script>
+    const kinds = {
+      water: { name: "Wasserzähler", units: ["m³", "L"], path: "M12 3C10 6 5 10 5 14.5a7 7 0 0014 0C19 10 14 6 12 3Z M9 15a3 3 0 003 3" },
+      gas: { name: "Gaszähler", units: ["m³"], path: "M12 2c1 5 7 6 7 13a7 7 0 01-14 0c0-3 2-5 4-7 0 3 1 4 2 4 2-2 2-6 1-10Z" },
+      energy: { name: "Stromzähler", units: ["kWh", "Wh"], path: "M13 2 5 13h6l-1 9 9-11h-7l1-9Z" },
+    };
+    document.querySelectorAll("canvas[data-icon]").forEach((canvas) => {
+      const context = canvas.getContext("2d");
+      context.scale(2, 2);
+      context.lineWidth = 1.65;
+      context.lineJoin = "round";
+      context.lineCap = "round";
+      context.strokeStyle = "#263549";
+      context.stroke(new Path2D(kinds[canvas.dataset.icon].path));
+    });
+    const form = document.querySelector("#setup");
+    const meterName = document.querySelector("#meter-name");
+    const unit = document.querySelector("#unit");
+    const next = document.querySelector("#next");
+    const closed = document.querySelector("#closed");
+    let type = "water";
+    form.addEventListener("change", (event) => {
+      if (event.target.name !== "type") return;
+      const autoName = !meterName.value.trim() || meterName.value === kinds[type].name;
+      type = event.target.value;
+      if (autoName) meterName.value = kinds[type].name;
+      unit.replaceChildren(...kinds[type].units.map((value) => new Option(value, value)));
+    });
+    function show(section) {
+      for (const panel of [form, next, closed]) panel.hidden = panel !== section;
+      document.querySelector("#close").hidden = section === closed;
+      section.querySelector("h1").focus();
+    }
+    form.querySelector("h1").tabIndex = -1;
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      document.querySelector("#summary").textContent = meterName.value.trim() + " · " + unit.value;
+      show(next);
+    });
+    document.querySelector("#back").addEventListener("click", () => show(form));
+    document.querySelector("#close").addEventListener("click", () => show(closed));
+    document.querySelector("#reopen").addEventListener("click", () => show(form));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && closed.hidden) show(closed);
+    });
+  </script>
+</body>
+</html>

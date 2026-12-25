@@ -1,0 +1,878 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI on the HA — Camera setup concept</title>
+    <style>
+      :root {
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          sans-serif;
+        color: #172528;
+        background: #f4f6f7;
+        font-synthesis: none;
+        --accent: #147a72;
+        --muted: #69787c;
+        --line: #e1e7e8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #e8ad41;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .shell {
+        display: grid;
+        grid-template-columns: 230px 1fr;
+        min-height: 100vh;
+      }
+      .side {
+        background: white;
+        border-right: 1px solid var(--line);
+        padding: 30px 22px;
+      }
+      .logo {
+        font-size: 19px;
+        letter-spacing: -0.7px;
+        font-weight: 750;
+        margin: 0 0 42px;
+      }
+      .logo i {
+        color: var(--accent);
+        font-style: normal;
+      }
+      .nav {
+        border: 0;
+        background: #e8f4f0;
+        color: #155d56;
+        padding: 13px;
+        border-radius: 9px;
+        width: 100%;
+        text-align: left;
+        font-weight: 650;
+      }
+      .side small {
+        display: block;
+        color: var(--muted);
+        margin: 24px 12px;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      .content {
+        padding: 42px 48px;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+      }
+      .overline {
+        font-size: 11px;
+        letter-spacing: 1.8px;
+        color: var(--accent);
+        font-weight: 750;
+        text-transform: uppercase;
+      }
+      h1 {
+        font-size: 32px;
+        letter-spacing: -1px;
+        margin: 12px 0;
+      }
+      p {
+        color: var(--muted);
+        line-height: 1.6;
+      }
+      .button {
+        border: 0;
+        border-radius: 9px;
+        background: var(--accent);
+        color: white;
+        padding: 13px 22px;
+        font-weight: 650;
+        min-height: 46px;
+      }
+      .button.secondary {
+        border: 1px solid var(--line);
+        color: #35494d;
+        background: white;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid #d5e5dd;
+        color: #42745b;
+        border-radius: 20px;
+        padding: 5px 10px;
+        font-size: 11px;
+        font-weight: 650;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 22px;
+        margin-top: 35px;
+      }
+      .device {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        overflow: hidden;
+      }
+      .device header {
+        background: #e8eeed;
+        min-height: 200px;
+        display: grid;
+        place-items: center;
+      }
+      .device main {
+        padding: 20px;
+      }
+      .device h2 {
+        font-size: 17px;
+        margin: 0 0 6px;
+      }
+      .device p {
+        font-size: 13px;
+        margin: 6px 0 16px;
+      }
+      .device footer {
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .add-card {
+        border: 1px dashed #b5c5c6;
+        background: transparent;
+        border-radius: 16px;
+        min-height: 300px;
+        display: grid;
+        place-content: center;
+        gap: 12px;
+        color: #577276;
+        font-weight: 600;
+      }
+      .plus {
+        font-size: 38px;
+        font-weight: 300;
+      }
+      .demo-note {
+        background: #fff7e7;
+        border: 1px solid #eadbb9;
+        padding: 12px 18px;
+        font-size: 12px;
+        line-height: 1.6;
+        border-radius: 9px;
+        color: #75613d;
+        margin: 24px 0;
+      }
+      .meter {
+        width: 136px;
+        height: 136px;
+        background: #fdfdfb;
+        border: 9px solid #abb8b4;
+        border-radius: 50%;
+        box-shadow: 0 8px 18px #364c5315;
+        text-align: center;
+        padding: 24px 10px;
+      }
+      .meter small {
+        font-size: 9px;
+        letter-spacing: 2px;
+      }
+      .digits {
+        font:
+          19px ui-monospace,
+          monospace;
+        background: #2c3837;
+        color: white;
+        letter-spacing: 2px;
+        margin: 8px 0;
+        border-radius: 3px;
+        padding: 3px;
+      }
+      .meter span {
+        font-size: 11px;
+        color: #778985;
+      }
+      .overlay {
+        position: fixed;
+        inset: 0;
+        background: #1a293750;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        backdrop-filter: blur(3px);
+      }
+      .overlay.open {
+        display: flex;
+      }
+      .wizard {
+        position: relative;
+        background: white;
+        width: min(1050px, 100%);
+        height: min(790px, 94vh);
+        border-radius: 20px;
+        box-shadow: 0 20px 70px #12263730;
+        display: flex;
+        flex-direction: column;
+        overflow: auto;
+      }
+      .wizard-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 24px 30px;
+      }
+      .plain {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        padding: 8px;
+      }
+      .close {
+        background: #f1f4f5;
+        border: 0;
+        border-radius: 50%;
+        width: 35px;
+        height: 35px;
+        color: #52686a;
+      }
+      .steps {
+        display: flex;
+        gap: 6px;
+      }
+      .steps span {
+        width: 25px;
+        height: 4px;
+        border-radius: 4px;
+        background: #e1e7e8;
+      }
+      .steps .done {
+        background: var(--accent);
+      }
+      .step-content {
+        max-width: 780px;
+        width: 100%;
+        margin: 12px auto;
+        padding: 0 24px;
+        text-align: center;
+        flex: 1;
+      }
+      .step-content h2 {
+        font-size: 32px;
+        letter-spacing: -1px;
+        margin: 16px 0 10px;
+      }
+      .step-content > p {
+        max-width: 570px;
+        margin: 0 auto 30px;
+      }
+      .choices {
+        display: flex;
+        justify-content: center;
+        gap: 20px;
+      }
+      .choice {
+        width: 260px;
+        min-height: 250px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: white;
+        padding: 18px;
+        text-align: center;
+        position: relative;
+        color: #172528;
+      }
+      .choice.selected {
+        border: 2px solid var(--accent);
+        padding: 17px;
+        box-shadow: 0 8px 26px #147a7210;
+      }
+      .choice .art {
+        height: 150px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f1f4f4;
+        border-radius: 10px;
+        margin-bottom: 16px;
+        gap: 8px;
+      }
+      .choice.selected .art {
+        background: #eaf5f2;
+      }
+      .choice strong {
+        display: block;
+        font-size: 17px;
+      }
+      .choice small {
+        display: block;
+        color: var(--muted);
+        line-height: 1.5;
+        margin: 7px 0;
+      }
+      .choice .check {
+        position: absolute;
+        right: 26px;
+        top: 26px;
+        border-radius: 50%;
+        width: 23px;
+        height: 23px;
+        background: var(--accent);
+        color: white;
+        padding-top: 2px;
+      }
+      .board {
+        width: 72px;
+        height: 106px;
+        background: #25343b;
+        border: 4px solid #c6d0cc;
+        border-radius: 6px;
+        position: relative;
+        box-shadow: 3px 6px 12px #112c2520;
+      }
+      .board:before {
+        content: "";
+        position: absolute;
+        left: 13px;
+        top: 13px;
+        width: 38px;
+        height: 33px;
+        background: #c1c6bb;
+        border-radius: 3px;
+      }
+      .board:after {
+        content: "";
+        position: absolute;
+        left: 17px;
+        bottom: 12px;
+        width: 27px;
+        height: 27px;
+        border: 7px solid #53656b;
+        background: #122229;
+        border-radius: 50%;
+      }
+      .laptop {
+        width: 108px;
+        height: 70px;
+        border: 4px solid #65777b;
+        border-radius: 8px;
+        position: relative;
+        background: white;
+      }
+      .laptop:after {
+        content: "";
+        position: absolute;
+        height: 6px;
+        background: #65777b;
+        bottom: -12px;
+        left: -10px;
+        right: -10px;
+        border-radius: 0 0 10px 10px;
+      }
+      .hub {
+        width: 85px;
+        height: 85px;
+        border: 3px solid #65777b;
+        border-radius: 22px;
+        background: white;
+        display: grid;
+        place-items: center;
+        font-size: 28px;
+        color: var(--accent);
+      }
+      .cable {
+        width: 25px;
+        height: 3px;
+        background: #9bc5bd;
+      }
+      .small-board {
+        transform: scale(0.6);
+        margin: -15px;
+      }
+      .fields {
+        max-width: 400px;
+        margin: 0 auto;
+        text-align: left;
+        display: grid;
+        gap: 18px;
+      }
+      .fields label {
+        font-size: 13px;
+        font-weight: 650;
+        display: grid;
+        gap: 8px;
+      }
+      .fields input {
+        width: 100%;
+        padding: 12px;
+        border: 1px solid #cfdbdd;
+        border-radius: 8px;
+        color: #263e42;
+        background: white;
+      }
+      .fields small {
+        font-size: 11px;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      .wizard-foot {
+        padding: 22px 30px 28px;
+        text-align: center;
+      }
+      .wizard-foot .button {
+        min-width: 250px;
+      }
+      .prototype {
+        font-size: 10px;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        color: #8a7854;
+        margin-top: 14px;
+      }
+      .hint {
+        max-width: 540px;
+        margin: 22px auto 0;
+        background: #f6f8f8;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px;
+        font-size: 12px;
+        color: #5e7375;
+        text-align: left;
+      }
+      .warning {
+        background: #fff6e8;
+        border-color: #efcf98;
+        color: #866127;
+      }
+      .progress-list {
+        max-width: 390px;
+        margin: 35px auto;
+        text-align: left;
+        display: grid;
+        gap: 20px;
+      }
+      .progress-row {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        color: #718284;
+        font-size: 14px;
+      }
+      .progress-row b {
+        border-radius: 50%;
+        background: #eef3f1;
+        color: #688d81;
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+      }
+      .progress-row.active {
+        color: #17695f;
+      }
+      .progress-row.active b {
+        background: #dff3ea;
+        color: #17695f;
+      }
+      .success-ring {
+        width: 90px;
+        height: 90px;
+        border-radius: 50%;
+        background: #e5f4ed;
+        color: var(--accent);
+        font-size: 44px;
+        display: grid;
+        place-items: center;
+        margin: 15px auto 24px;
+      }
+      .update-msg {
+        font-size: 12px;
+        color: var(--accent);
+        margin-top: 12px;
+      }
+      details {
+        margin: 24px auto;
+        text-align: left;
+        max-width: 600px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      summary {
+        cursor: pointer;
+      }
+      a {
+        color: var(--accent);
+      }
+      @media (max-width: 850px) {
+        .shell {
+          grid-template-columns: 1fr;
+        }
+        .side {
+          display: none;
+        }
+        .content {
+          padding: 24px;
+        }
+        .cards {
+          grid-template-columns: 1fr 1fr;
+        }
+        .add-card {
+          min-height: 130px;
+        }
+        .step-content h2 {
+          font-size: 26px;
+        }
+        .overlay {
+          padding: 10px;
+        }
+        .choices {
+          gap: 10px;
+        }
+        .choice {
+          width: 48%;
+          min-height: 220px;
+        }
+        .choice .art {
+          height: 130px;
+        }
+        .wizard-head {
+          padding: 18px;
+        }
+        .wizard {
+          height: 95vh;
+        }
+      }
+      @media (max-width: 550px) {
+        .cards {
+          grid-template-columns: 1fr;
+        }
+        .top {
+          align-items: flex-start;
+        }
+        .top .button {
+          padding: 12px;
+        }
+        .content {
+          padding: 20px;
+        }
+        .choice .art {
+          height: 110px;
+        }
+        .laptop {
+          width: 65px;
+          height: 48px;
+        }
+        .hub {
+          width: 55px;
+          height: 60px;
+        }
+        .small-board {
+          margin: -22px;
+        }
+        .step-content {
+          padding: 0 16px;
+        }
+        .step-content h2 {
+          font-size: 24px;
+        }
+        .wizard-foot {
+          padding: 18px;
+        }
+        .choice strong {
+          font-size: 14px;
+        }
+        .choice {
+          padding: 10px;
+        }
+        .choice.selected {
+          padding: 9px;
+        }
+        .step-content > p {
+          font-size: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="side">
+        <div class="logo"><i>◉</i> AI on the HA</div>
+        <button class="nav">Your cameras</button
+        ><small
+          >SETUP CONCEPT<br />English interface<br />Local processing</small
+        >
+      </aside>
+      <main class="content">
+        <div class="top">
+          <div>
+            <div class="overline">Home overview</div>
+            <h1>Your cameras</h1>
+            <p>Keep an eye on your meters, all in one place.</p>
+          </div>
+          <button class="button" id="add">+ Add camera</button>
+        </div>
+        <div class="demo-note">
+          <b>Interactive concept.</b> These are fictional example devices. Setup
+          and updates are simulated; no camera is connected and no software is
+          installed.
+        </div>
+        <section class="cards">
+          <article class="device">
+            <header>
+              <div class="meter">
+                <small>WATER</small>
+                <div class="digits">01234</div>
+                <span>example image</span>
+              </div>
+            </header>
+            <main>
+              <h2>Utility room</h2>
+              <span class="badge">Example · connected</span>
+              <p>Water meter · checked 2 minutes ago</p>
+              <footer>
+                <span>Camera software 0.1.0</span
+                ><button class="button secondary" id="update">
+                  Update camera
+                </button>
+              </footer>
+              <div class="update-msg" id="update-status" role="status">
+                Example update available: 0.1.1
+              </div>
+            </main>
+          </article>
+          <article class="device">
+            <header style="background: #eef0f4">
+              <div class="meter" style="border-color: #b4bdc9">
+                <small>GAS</small>
+                <div class="digits">00861</div>
+                <span>example image</span>
+              </div>
+            </header>
+            <main>
+              <h2>Basement</h2>
+              <span class="badge">Example · connected</span>
+              <p>Gas meter · checked 5 minutes ago</p>
+              <footer>
+                <span>Camera software 0.1.1</span><span>Up to date</span>
+              </footer>
+            </main>
+          </article>
+          <button class="add-card" id="add-card">
+            <span class="plus">+</span>Add another camera
+          </button>
+        </section>
+        <details>
+          <summary>About this concept</summary>
+          <p>
+            The production journey also includes live image checks, visual
+            reading areas and a confirmed starting value. This prototype focuses
+            on camera selection, connection choices and simple device
+            maintenance. No passwords or settings are stored.
+          </p>
+        </details>
+      </main>
+    </div>
+    <div class="overlay" id="overlay">
+      <section
+        class="wizard"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="step-title"
+      >
+        <header class="wizard-head">
+          <button class="plain" id="back">← Back</button>
+          <div class="steps" id="steps" aria-label="Setup progress"></div>
+          <button class="close" id="close" aria-label="Close setup">×</button>
+        </header>
+        <div class="step-content" id="step-content"></div>
+        <footer class="wizard-foot">
+          <button class="button" id="next">Continue</button>
+          <div class="prototype">Concept preview · no hardware actions</div>
+        </footer>
+      </section>
+    </div>
+    <script>
+      const overlay = document.getElementById("overlay"),
+        content = document.getElementById("step-content"),
+        next = document.getElementById("next"),
+        back = document.getElementById("back");
+      let step = 0,
+        connection = "computer",
+        cameraName = "",
+        networkName = "",
+        opener = null,
+        timer = null;
+      const board = '<div class="board" aria-hidden="true"></div>';
+      function openSetup() {
+        opener = document.activeElement;
+        step = 0;
+        overlay.classList.add("open");
+        render();
+        document.getElementById("close").focus();
+      }
+      function closeSetup() {
+        clearTimeout(timer);
+        overlay.classList.remove("open");
+        if (opener) opener.focus();
+      }
+      function render() {
+        document.getElementById("steps").innerHTML = Array.from(
+          { length: 5 },
+          (_, i) => '<span class="' + (i <= step ? "done" : "") + '"></span>',
+        ).join("");
+        back.style.visibility = step > 0 && step < 3 ? "visible" : "hidden";
+        next.disabled = false;
+        next.textContent =
+          step === 4
+            ? "Finish preview"
+            : step === 2
+              ? "Preview installation"
+              : "Continue";
+        if (step === 0) {
+          content.innerHTML =
+            '<div class="overline">Step 1 of 5</div><h2 id="step-title">Which camera do you have?</h2><p>Choose your camera. We will prepare the right software for it.</p><div class="choices"><button class="choice selected" aria-pressed="true"><span class="check">✓</span><div class="art">' +
+            board +
+            '</div><strong>ESP32-CAM</strong><small>With a 2 MP camera<br>Including AZDelivery modules</small></button></div><div class="hint">Our first planned camera profile. Physical compatibility checks are still pending.</div>';
+        }
+        if (step === 1) {
+          content.innerHTML =
+            '<div class="overline">Step 2 of 5</div><h2 id="step-title">Give your camera a home</h2><p>A familiar name makes it easy to find later.</p><div class="fields"><label>Camera name<input id="camera-name" placeholder="e.g. Utility room" maxlength="100"></label><label>Wi-Fi network<input id="network-name" placeholder="Your network name" maxlength="100"></label><label>Wi-Fi password<input type="password" placeholder="Not needed in this preview" disabled><small>The real setup keeps your credentials private.</small></label></div>';
+          document.getElementById("camera-name").value = cameraName;
+          document.getElementById("network-name").value = networkName;
+        }
+        if (step === 2) {
+          content.innerHTML =
+            '<div class="overline">Step 3 of 5</div><h2 id="step-title">Where is your camera plugged in?</h2><p>Connect it with a USB cable for the first installation. After that, it uses Wi-Fi.</p><div class="choices"><button class="choice" id="computer"><div class="art"><div class="laptop"></div><div class="cable"></div><div class="small-board">' +
+            board +
+            '</div></div><strong>This computer</strong><small>The computer you are using now.<br>Choose a browser with USB support.</small></button><button class="choice" id="home"><div class="art"><div class="hub">⌂</div><div class="cable"></div><div class="small-board">' +
+            board +
+            '</div></div><strong>Home Assistant</strong><small>The device running your home.<br>Plug your camera into its USB port.</small></button></div><div class="hint" id="browser-hint"></div>';
+          for (const id of ["computer", "home"])
+            document.getElementById(id).onclick = () => {
+              connection = id;
+              render();
+            };
+          document.getElementById(connection).classList.add("selected");
+          document
+            .getElementById(connection)
+            .setAttribute("aria-pressed", "true");
+          const hint = document.getElementById("browser-hint");
+          if (connection === "computer" && !("serial" in navigator)) {
+            hint.classList.add("warning");
+            hint.textContent =
+              "This browser cannot connect to USB devices. In the real setup, open this page in a supported desktop browser such as Chrome or Edge, or connect the camera to Home Assistant.";
+          } else {
+            hint.textContent =
+              connection === "home"
+                ? "The real setup will list available USB devices so you can select your camera."
+                : "The real setup will ask you to select the connected camera. No USB permission is requested in this preview.";
+          }
+        }
+        if (step === 3) {
+          content.innerHTML =
+            '<div class="overline">Step 4 of 5 · simulation</div><h2 id="step-title">Getting your camera ready</h2><p>This is a preview of the installation experience.</p><div class="progress-list"><div class="progress-row active"><b>✓</b>Preparing camera software</div><div class="progress-row" id="phase2"><b>2</b>Installing over USB</div><div class="progress-row" id="phase3"><b>3</b>Connecting to your Wi-Fi</div></div><div class="hint">No firmware is built or installed. Real progress will come from the connected device and installation service.</div>';
+          next.disabled = true;
+          timer = setTimeout(() => {
+            document.getElementById("phase2").classList.add("active");
+            timer = setTimeout(() => {
+              document.getElementById("phase3").classList.add("active");
+              next.disabled = false;
+              next.textContent = "Continue preview";
+            }, 700);
+          }, 700);
+        }
+        if (step === 4) {
+          content.innerHTML =
+            '<div class="overline">Step 5 of 5 · simulation</div><div class="success-ring">✓</div><h2 id="step-title">Next, check your meter image</h2><p>In the real setup, your camera will show a live photo here. Then we will help you mark the digits and confirm the starting reading.</p><div class="hint"><b>Preview finished.</b> No camera has been registered. The example devices behind this dialog remain unchanged.</div>';
+        }
+      }
+      next.onclick = () => {
+        if (step === 1) {
+          cameraName = document.getElementById("camera-name").value;
+          networkName = document.getElementById("network-name").value;
+        }
+        if (step === 4) {
+          closeSetup();
+          return;
+        }
+        step++;
+        render();
+      };
+      back.onclick = () => {
+        step--;
+        render();
+      };
+      document.getElementById("close").onclick = closeSetup;
+      document.getElementById("add").onclick = openSetup;
+      document.getElementById("add-card").onclick = openSetup;
+      overlay.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeSetup();
+          return;
+        }
+        if (e.key === "Tab") {
+          const elements = Array.from(
+            overlay.querySelectorAll(
+              "button:not(:disabled),input:not(:disabled)",
+            ),
+          ).filter((el) => getComputedStyle(el).visibility !== "hidden");
+          const first = elements[0],
+            last = elements[elements.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      });
+      document.getElementById("update").onclick = async () => {
+        const button = document.getElementById("update"),
+          status = document.getElementById("update-status");
+        button.disabled = true;
+        for (const message of [
+          "Example: preparing update…",
+          "Example: sending software…",
+          "Example: waiting for camera…",
+          "Simulation complete. No device was updated.",
+        ]) {
+          status.textContent = message;
+          await new Promise((r) => setTimeout(r, 700));
+        }
+        button.disabled = false;
+        button.textContent = "Replay update";
+      };
+    </script>
+  </body>
+</html>

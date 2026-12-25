@@ -1,0 +1,444 @@
+import { ChoiceCard, ChoiceCardText } from "./ChoiceCard";
+import { FormField, InputField } from "./FormField";
+import { SelectField } from "./SelectField";
+import xiaoIllustration from "./assets/xiao-esp32s3-sense.svg";
+import esp32Photo from "./assets/esp32-cam-mb.jpg";
+import { useEffect, useRef, useState } from "react";
+import { Button, RadioGroup } from "react-aria-components";
+import {
+  Camera,
+  CircuitBoard,
+  Usb,
+  Droplets,
+  Flame,
+  Gauge,
+  Zap,
+} from "lucide-react";
+import { Modal } from "./Modal";
+import { t } from "./i18n";
+import { genericMeterUnits } from "./genericMeterUnits";
+import type { components } from "./generated-api";
+
+export type SetupData = {
+  meterName: string;
+  deviceId?: string;
+  quantity: "water" | "gas" | "energy" | "generic";
+  unit: string;
+  url: string | null;
+  usb: boolean;
+  board: "esp32cam-ai-thinker" | "xiao-esp32s3-sense" | "external-camera";
+};
+
+export default function Setup({
+  close,
+  save,
+  busy,
+  meterNames,
+  httpCameraAvailable,
+  registeredCameras,
+  resume,
+}: {
+  close: () => void;
+  save: (data: SetupData) => Promise<void>;
+  busy: boolean;
+  meterNames: string[];
+  httpCameraAvailable: boolean;
+  registeredCameras: components["schemas"]["DeviceOut"][];
+  resume?: SetupData;
+}) {
+  const [step, go] = useState(resume ? 2 : 0);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(step);
+  useEffect(() => {
+    if (previousStep.current !== step) {
+      previousStep.current = step;
+      titleRef.current?.focus();
+    }
+  }, [step]);
+  const [customName, setCustomName] = useState<string | null>(
+    resume?.meterName || null,
+  );
+  const [quantity, choose] = useState<SetupData["quantity"]>(
+    resume?.quantity ?? "water",
+  );
+  const [unit, setUnit] = useState(resume?.unit ?? "m³");
+  const [customUnit, setCustomUnit] = useState(
+    resume?.quantity === "generic" &&
+      resume.unit !== "" &&
+      !genericMeterUnits.includes(resume.unit),
+  );
+  const validUnit =
+    (quantity === "generic" && unit === "" && !customUnit) ||
+    (unit.trim().length > 0 &&
+      [...unit.trim()].length <= 32 &&
+      !/\p{Cc}/u.test(unit));
+  const [source, setSource] = useState("usb");
+  const [registeredId, setRegisteredId] = useState(
+    registeredCameras[0]?.id ?? "",
+  );
+  const registered = registeredCameras.find(
+    (camera) => camera.id === registeredId,
+  );
+  const [board, setBoard] = useState<SetupData["board"] | "other">(
+    resume?.board ?? "esp32cam-ai-thinker",
+  );
+  const [url, setUrl] = useState("");
+  const [error, fail] = useState("");
+  const last = source === "usb" && board === "other" ? 3 : 2;
+  const units =
+    quantity === "energy"
+      ? ["kWh", "Wh"]
+      : quantity === "water"
+        ? ["m³", "L"]
+        : quantity === "generic"
+          ? genericMeterUnits
+          : ["m³"];
+  const baseName =
+    quantity === "gas"
+      ? t("Gas meter")
+      : quantity === "energy"
+        ? t("Electricity meter")
+        : quantity === "generic"
+          ? t("Meter")
+          : t("Water meter");
+  const taken = new Set(meterNames.map((name) => name.toLowerCase()));
+  let suggestedName = baseName;
+  for (let suffix = 2; taken.has(suggestedName.toLowerCase()); suffix++) {
+    suggestedName = `${baseName} ${suffix}`;
+  }
+  const titles = [
+    t("What would you like to read?"),
+    t("Where does the photo come from?"),
+    source === "usb"
+      ? t("Choose your camera board")
+      : source === "camera"
+        ? t("Set up your network camera")
+        : t("Choose a registered camera"),
+    t("How would you like to continue?"),
+  ];
+
+  async function finish() {
+    fail("");
+    try {
+      if (source === "registered" && !registered) return;
+      if (!validUnit) {
+        fail(
+          "Enter a unit between 1 and 32 characters without control characters.",
+        );
+        go(0);
+        return;
+      }
+      await save({
+        meterName:
+          customName?.trim() || (source === "registered" ? suggestedName : ""),
+        deviceId: source === "registered" ? registered?.id : undefined,
+        quantity,
+        unit: unit.trim(),
+        url: source === "camera" ? url.trim() : null,
+        usb:
+          source === "usb" ||
+          (source === "registered" &&
+            !!registered &&
+            registered.board !== "external-camera" &&
+            !registered.native_host),
+        board:
+          source === "usb" && board !== "other" ? board : "external-camera",
+      });
+    } catch (e) {
+      fail((e as Error).message);
+    }
+  }
+
+  return (
+    <Modal
+      title={t("Add meter")}
+      onClose={close}
+      busy={busy}
+      className="setup-modal"
+    >
+      <form
+        className={`setup form-stack guided-setup ${step === 0 ? "setup-first-step" : ""}`}
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (busy) return;
+          fail("");
+          if (step === 0 && !validUnit) {
+            fail(
+              "Enter a unit between 1 and 32 characters without control characters.",
+            );
+            return;
+          }
+          if (step < last) {
+            go(step + 1);
+            return;
+          }
+          if (step === 3) {
+            setSource("camera");
+            go(2);
+            return;
+          }
+          await finish();
+        }}
+      >
+        <h2 className="setup-step-title" ref={titleRef} tabIndex={-1}>
+          {titles[step]}
+        </h2>
+        {step === 0 && (
+          <>
+            <RadioGroup
+              className="choice-cards meter-choices"
+              aria-label={t("Meter type")}
+              value={quantity}
+              onChange={(value) => {
+                choose(value as SetupData["quantity"]);
+                setCustomUnit(false);
+                setUnit(
+                  value === "energy" ? "kWh" : value === "generic" ? "L" : "m³",
+                );
+                fail("");
+              }}
+            >
+              <ChoiceCard value="water">
+                <Droplets aria-hidden="true" />
+                <ChoiceCardText label={t("Water")} />
+              </ChoiceCard>
+              <ChoiceCard value="gas">
+                <Flame aria-hidden="true" />
+                <ChoiceCardText label={t("Gas")} />
+              </ChoiceCard>
+              <ChoiceCard value="energy">
+                <Zap aria-hidden="true" />
+                <ChoiceCardText label={t("Energy")} />
+              </ChoiceCard>
+              <ChoiceCard value="generic">
+                <Gauge aria-hidden="true" />
+                <ChoiceCardText label={t("Generic meter")} />
+              </ChoiceCard>
+            </RadioGroup>
+            <div className="setup-meter-fields">
+              <InputField
+                label={t("Meter name")}
+                required
+                maxLength={120}
+                value={customName ?? suggestedName}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setCustomName(value === suggestedName ? null : value);
+                }}
+              />
+              <SelectField
+                label={t("Unit")}
+                popoverClassName={
+                  quantity === "generic" ? "generic-unit-popover" : undefined
+                }
+                value={customUnit ? "custom" : unit || "unitless"}
+                options={
+                  quantity === "generic"
+                    ? [
+                        { id: "unitless", label: t("No unit") },
+                        { id: "custom", label: t("Custom") },
+                        ...units,
+                      ]
+                    : units
+                }
+                change={(value) => {
+                  setCustomUnit(value === "custom");
+                  setUnit(
+                    value === "custom" || value === "unitless" ? "" : value,
+                  );
+                  fail("");
+                }}
+              />
+            </div>
+            {customUnit && (
+              <InputField
+                label={t("Custom unit")}
+                required
+                maxLength={32}
+                value={unit}
+                onChange={(event) => {
+                  setUnit(event.target.value);
+                  fail("");
+                }}
+              />
+            )}
+            {quantity === "generic" && (
+              <p className="setup-field-help">
+                {t("For cumulative numeric totals, such as operating hours.")}
+              </p>
+            )}
+          </>
+        )}
+        {step === 1 && (
+          <>
+            <RadioGroup
+              className="choice-cards choice-list"
+              aria-label={t("Image source")}
+              value={source}
+              onChange={setSource}
+            >
+              <ChoiceCard value="usb" visual={<Usb />}>
+                <ChoiceCardText
+                  label={t("Install over USB")}
+                  description={t("Set up a new ESP camera.")}
+                />
+              </ChoiceCard>
+              <ChoiceCard value="camera" visual={<Camera />}>
+                <ChoiceCardText
+                  label={t("Connect an existing camera")}
+                  description={t(
+                    "For a camera that supplies individual photos.",
+                  )}
+                />
+              </ChoiceCard>
+            </RadioGroup>
+            {!!registeredCameras.length && (
+              <Button
+                className="button secondary registered-camera-option"
+                onPress={() => {
+                  setSource("registered");
+                  go(2);
+                }}
+                isDisabled={busy}
+              >
+                {t("Use a registered camera")}
+              </Button>
+            )}
+          </>
+        )}
+        {step === 2 && source === "registered" && (
+          <>
+            <FormField label={t("Available cameras")}>
+              <select
+                value={registeredId}
+                required
+                onChange={(event) => setRegisteredId(event.target.value)}
+              >
+                <option value="" disabled>
+                  {t("Choose a registered camera")}
+                </option>
+                {registeredCameras.map((camera) => (
+                  <option key={camera.id} value={camera.id}>
+                    {camera.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <p className="setup-field-help">
+              {t("The selected camera will be assigned to this meter.")}
+            </p>
+          </>
+        )}
+        {step === 2 && source === "camera" && (
+          <>
+            <InputField
+              label={t("JPEG image URL")}
+              aria-describedby="setup-camera-address-help"
+              type="url"
+              required
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="http://192.168.1.50/snapshot.jpg"
+            />
+            <p className="setup-field-help" id="setup-camera-address-help">
+              {t(
+                "Enter a local HTTP link that opens a single JPEG, for example http://192.168.1.50/snapshot.jpg. RTSP streams and cameras that require a login are not supported here.",
+              )}
+            </p>
+            {!httpCameraAvailable && (
+              <p className="setup-field-help">
+                {t(
+                  "The server must allow the camera’s network before it can request a photo.",
+                )}
+              </p>
+            )}
+          </>
+        )}
+        {step === 2 && source === "usb" && (
+          <>
+            <RadioGroup
+              className="choice-cards choice-list board-choices"
+              aria-label={t("Camera board")}
+              value={board}
+              onChange={(value) =>
+                setBoard(value as SetupData["board"] | "other")
+              }
+            >
+              <ChoiceCard
+                value="esp32cam-ai-thinker"
+                visual={<img src={esp32Photo} alt="" className="board-photo" />}
+              >
+                <ChoiceCardText
+                  label="ESP32-CAM · OV2640"
+                  description={t(
+                    "AI-Thinker layout · e.g. AZDelivery with USB base",
+                  )}
+                />
+              </ChoiceCard>
+              <ChoiceCard
+                value="xiao-esp32s3-sense"
+                visual={
+                  <img
+                    src={xiaoIllustration}
+                    alt=""
+                    className="board-photo board-illustration"
+                  />
+                }
+              >
+                <ChoiceCardText
+                  label="Seeed XIAO ESP32-S3 Sense"
+                  description={t("USB-C · experimental profile · illustration")}
+                />
+              </ChoiceCard>
+              <ChoiceCard value="other" visual={<CircuitBoard />}>
+                <ChoiceCardText
+                  label={t("Other board")}
+                  description={t("See other ways to set up your meter.")}
+                />
+              </ChoiceCard>
+            </RadioGroup>
+          </>
+        )}
+        {step === 3 && (
+          <>
+            <p className="setup-field-help">
+              {t(
+                "USB can identify the ESP chip. The camera wiring depends on the board, so USB installation needs a matching board profile.",
+              )}
+            </p>
+          </>
+        )}
+        {error && <p role="alert">{t(error)}</p>}
+        <div className="modal-actions">
+          {step > 0 && (
+            <Button
+              className="button secondary"
+              isDisabled={busy}
+              onPress={() => {
+                if (source === "registered" && step === 2) setSource("usb");
+                go(step - 1);
+              }}
+            >
+              {t("Back")}
+            </Button>
+          )}
+          <Button
+            className="button primary"
+            type="submit"
+            isDisabled={
+              busy || (step === 2 && source === "registered" && !registered)
+            }
+          >
+            {step === 3
+              ? t("Connect an existing camera")
+              : step < last
+                ? t("Continue")
+                : source === "usb"
+                  ? t("Continue to USB setup")
+                  : t("Create meter")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
