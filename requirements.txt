@@ -18,7 +18,7 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 uvicorn==0.56.0
 aioesphomeapi==46.34.0
-paho-mqtt==2.1.0
+paho-mqtt==2.2.0
 packaging==26.4
 opencv-python-headless==5.1.0.95
 numpy==2.5.5
