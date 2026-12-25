@@ -12,7 +12,7 @@ jobs:
           git archive --format=tar HEAD | docker run --rm -i --network none \
             --entrypoint /bin/sh zricethezav/gitleaks:v8.24.3@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055 \
             -ec 'mkdir /src && tar -x -C /src && gitleaks dir /src --redact --no-banner'
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
