@@ -14,11 +14,20 @@
 
 **Alpha 1 (0.1.0-alpha.1)** is intended for testing. Both add-on images and camera firmware builds have passed automated checks. Installation and upgrades on real Home Assistant OS hardware and long-term reading accuracy are still being verified.
 
+**Other installation options:** [Docker Compose and Proxmox VE](#start-with-docker-compose).
+
 ## Setup in a nutshell
 
 1. **Get the camera.** Choose an AI Thinker–style **ESP32-CAM with an OV2640 camera and an ESP32-CAM-MB USB base**. A blank board is fine.
 2. **Plug it in.** Install and open the Home Assistant add-on in desktop Chrome or Edge. Connect the camera’s USB base to that computer with a USB data cable.
 3. **Let the wizard install the firmware.** Choose **Add meter → Install over USB**, enter your 2.4 GHz Wi-Fi details, select the camera’s USB port and confirm the installation. The app builds and flashes the firmware for you, then checks the camera with a test photo. Point it at your meter and review the suggested reading areas.
+
+<p>
+  <img src="docs/hardware/water-meter-housing.webp" height="200" alt="Black 3D-printed camera housing mounted over the blue water meter on a water pipe">
+  <img src="frontend/src/assets/esp32-cam-mb.jpg" height="200" alt="ESP32-CAM board with its OV2640 lens and USB base">
+</p>
+
+The housing holds the camera above the meter face at a fixed distance. To print the one shown here, see the [ESP32-CAM water meter housing on MakerWorld](https://makerworld.com/en/models/2362297-esp32-cam-water-meter-ai-housing-ai-on-the-edge#profileId-2584784). Check your meter’s diameter and mounting tabs against the model before printing.
 
 Water and gas meters are the primary use cases. A water meter might show whole cubic metres on digit wheels and fractions on pointer dials. A gas meter might show the entire reading in one row of wheels. In both cases, you mark each digit or pointer on a reference photo and assign its place in the reading.
 
@@ -41,6 +50,41 @@ In **AI on the HA**, the camera’s job is to light the meter, take a photo and 
 3. To try it without a camera, choose **Add meter** and upload a clear JPEG of your meter. Review the reading areas and compare the preview with the digits in the photo.
 
 Home Assistant offers subsequent add-on versions through this repository. For a test installation built directly from a checkout, use the [local installation guide](docs/guides/home-assistant.md). That package uses separate storage and is updated manually.
+
+## Start with Docker Compose
+
+On a Linux machine or a Mac with Docker and the Compose plugin, paste this block into a terminal. On **Proxmox VE**, run it inside a Linux VM with Docker installed. It selects the image for the Docker host and keeps readings in a persistent volume.
+
+```sh
+mkdir -p "$HOME/ai-on-the-ha" && cd "$HOME/ai-on-the-ha" &&
+curl -fsSLo compose.yaml https://raw.githubusercontent.com/akuehlewind/ai-on-the-ha/main/compose.yaml &&
+(
+  case "$(docker info --format '{{.Architecture}}')" in
+    x86_64|amd64) export METER_ARCH=amd64 ;;
+    aarch64|arm64) export METER_ARCH=aarch64 ;;
+    *) echo "Start Docker on a supported 64-bit x86 or ARM host first."; exit 1 ;;
+  esac
+  if ! grep -qs '^METER_ARCH=' .env; then
+    printf '\nMETER_ARCH=%s\n' "$METER_ARCH" >> .env || exit 1
+  fi
+  docker compose up -d --wait
+)
+```
+
+Open [AI on the HA](http://127.0.0.1:8099). For the first sign-in, save the key locally with the command below, then select **Choose key file** and open `meter.key`.
+
+```sh
+(umask 077 && docker compose exec -T meter cat /data/workbench/api-token > meter.key)
+```
+
+**Remote server or Proxmox VM:** Run the following on your own computer, replacing `user@server` with the VM’s SSH login. Keep the SSH session open while using the app, then open the same local link and choose the copied key.
+
+```sh
+(umask 077 && ssh user@server 'cat ai-on-the-ha/meter.key' > meter.key) &&
+ssh -N -L 8099:127.0.0.1:8099 user@server
+```
+
+See the [standalone guide](docs/guides/standalone.md#docker-compose) for camera network access, MQTT, backups and updates.
 
 ## From a photo to the first reading
 

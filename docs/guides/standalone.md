@@ -1,5 +1,24 @@
 # Run standalone
 
+## Docker Compose
+
+Install Docker Engine with Compose or Docker Desktop on a 64-bit x86 or ARM machine. On Proxmox VE, use a Linux VM with Docker and run the following commands **inside the VM**. Home Assistant is optional.
+
+1. In a new directory, download the [Compose file](../../compose.yaml) as `compose.yaml`. The image version is pinned so restarts use the same release.
+2. On a 64-bit ARM host (including a 64-bit Raspberry Pi), add `METER_ARCH=aarch64` to a file named `.env` next to `compose.yaml`. x86-64 uses the default.
+3. Start the service and copy its generated sign-in key to a private file:
+
+   ```sh
+   docker compose up -d --wait
+   (umask 077 && docker compose exec -T meter cat /data/workbench/api-token > meter.key)
+   ```
+
+   If the app is still starting, wait for the startup message in `docker compose logs meter` and repeat the key-copy command.
+4. Open [the app](http://127.0.0.1:8099) and select **Choose key file**. Choose `meter.key`. For a remote server or VM, run `ssh -L 8099:127.0.0.1:8099 user@server` on your computer, replacing `user@server` with your SSH destination. Copy the key file privately to that computer and open the same local address.
+5. Start with a JPEG, or allow the camera address by adding e.g. `METER_CAMERA_NETWORKS=192.168.1.42/32` to `.env` and applying it with `docker compose up -d`. Use the actual camera IP. For smart-home integration, enable MQTT in **Settings** and enter a broker address reachable from the container.
+
+The named volume holds the readings, camera credentials and sign-in key. Keep the Compose directory name stable. To back up, stop the service and copy the volume contents before restarting. To update, back up first, select the new release tag in the Compose file, then run `docker compose pull` and `docker compose up -d`. To stop and retain the data, run `docker compose down`.
+
 ## Local setup
 
 Use Python 3.13 and Node.js 24 or newer. From the repository root:
