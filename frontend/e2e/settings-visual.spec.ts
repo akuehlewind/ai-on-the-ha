@@ -1,0 +1,116 @@
+import { expect, test } from "@playwright/test";
+import type { components } from "../src/generated-api";
+
+type Broker = components["schemas"]["BrokerStatus"];
+type Preferences = components["schemas"]["GlobalUpdateInfo"];
+type Storage = components["schemas"]["StorageOut"];
+
+for (const viewport of [
+  { width: 1280, height: 900 },
+  { width: 375, height: 900 },
+]) {
+  test.describe(`Workspace settings at ${viewport.width}px`, () => {
+    test.use({
+      viewport,
+      locale: "de-DE",
+      timezoneId: "Europe/Berlin",
+      colorScheme: "light",
+    });
+
+    for (const enabled of [true, false]) {
+      test(`MQTT ${enabled ? "enabled" : "disabled"}, update schedule and Wi-Fi`, async ({
+        page,
+      }) => {
+        const broker: Broker = {
+          host: "mqtt.example",
+          port: 8883,
+          username: "zaehler",
+          tls: true,
+          enabled,
+          password_set: true,
+          configured: enabled,
+          editable: true,
+          source: "standalone",
+        };
+        const preferences: Preferences = {
+          time: "03:00",
+          zone: "Europe/Berlin",
+          saved: true,
+          ssid: "Hausnetz",
+          legacy_saved: 0,
+        };
+        const storage: Storage = {
+          capture_count: 24,
+          artifact_bytes: 5347738,
+          keep_per_meter: 3,
+          editable: true,
+        };
+        await page.route("**/api/v1/devices", (route) =>
+          route.fulfill({ json: { items: [] } }),
+        );
+        await page.route("**/api/v1/meters", (route) =>
+          route.fulfill({ json: { items: [] } }),
+        );
+        await page.route("**/api/v1/settings/mqtt", (route) =>
+          route.fulfill({ json: broker }),
+        );
+        await page.route("**/api/v1/update-settings", (route) =>
+          route.fulfill({ json: preferences }),
+        );
+        await page.route("**/api/v1/storage", (route) =>
+          route.fulfill({ json: storage }),
+        );
+        await page.addInitScript(() => {
+          sessionStorage.setItem("meter-token", "test-only-workspace");
+          localStorage.setItem("meter-language", "de");
+        });
+        await page.goto("/#/settings");
+        const settings = page.locator(".workspace-settings");
+        const mqtt = settings.locator(".mqtt-settings");
+        const toggle = mqtt.getByRole("switch");
+        if (enabled) {
+          await expect(toggle).toBeChecked();
+          await expect(mqtt.getByLabel("Broker-Adresse")).toHaveValue(
+            "mqtt.example",
+          );
+          await expect(
+            mqtt.getByRole("button", { name: "Verbindung testen" }),
+          ).toBeEnabled();
+        } else {
+          await expect(toggle).not.toBeChecked();
+          await expect(mqtt.locator("form")).toHaveCount(0);
+        }
+        await expect(settings.getByLabel("Täglich um")).toHaveValue("03:00");
+        await expect(settings.getByLabel("Zeitzone")).toHaveValue(
+          "Europe/Berlin",
+        );
+        await expect(settings.getByLabel("WLAN-Name")).toHaveValue("Hausnetz");
+        await expect(settings.getByLabel("WLAN-Passwort")).toHaveAttribute(
+          "placeholder",
+          "****",
+        );
+        await expect(settings.locator(".photo-storage")).toContainText("24");
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth -
+              document.documentElement.clientWidth,
+          ),
+        ).toBeLessThanOrEqual(0);
+        if (process.platform === "linux") {
+          // Keep the fixed navigation outside the captured component.
+          await page.addStyleTag({
+            content: ".sidebar { visibility: hidden; }",
+          });
+          await settings.evaluate((element) =>
+            element.scrollIntoView({ block: "start" }),
+          );
+          await expect(settings).toHaveScreenshot(
+            `settings-mqtt-${enabled ? "enabled" : "disabled"}-${viewport.width}.png`,
+            { maxDiffPixelRatio: 0.005 },
+          );
+        }
+      });
+    }
+  });
+}

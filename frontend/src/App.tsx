@@ -1,0 +1,3755 @@
+import { ToggleButton } from "react-aria-components";
+import { IconHeading } from "./IconHeading";
+import {
+  readWorkspaceRoute,
+  workspaceHash,
+  type WorkspaceTab,
+} from "./workspaceRoute";
+import { Breadcrumbs, type Breadcrumb } from "./Breadcrumbs";
+import { PageHeader } from "./PageHeader";
+import logo from "./assets/logo.png";
+import { AlertBanner } from "./AlertBanner";
+import { MeterTitle } from "./MeterTitle";
+import {
+  DigitLayout,
+  PhotoOrientation,
+  RotatePhoto,
+  insertedPosition,
+} from "./DigitLayout";
+import { PhotoControls, type PhotoControlsHandle } from "./CameraOptions";
+import { SelectField } from "./SelectField";
+import { captureIntervals, CaptureInterval } from "./CaptureInterval";
+import { WorkspaceSettings } from "./WorkspaceSettings";
+import { ReadingLimit } from "./ReadingLimit";
+import { Consumption } from "./Consumption";
+import { RegionEditor, placeValue } from "./RegionEditor";
+import { LocalAccess, type Access } from "./LocalAccess";
+import { Connection } from "./Connection";
+import { CameraStatus, useCameraReachability } from "./CameraStatus";
+import { CameraCards } from "./CameraCards";
+import { OverflowMenu } from "./OverflowMenu";
+import { PhotoTimestamp } from "./PhotoTimestamp";
+import { CameraRegistration, type CameraChoice } from "./CameraRegistration";
+import { browserSerial, type CameraPort } from "./usb";
+import { locale, t, reading, preference } from "./i18n";
+import { UsageOverview } from "./UsageOverview";
+import { Firmware } from "./Firmware";
+import { Frame, Photo } from "./Frame";
+import { RegionFrame, squareRegion } from "./RegionFrame";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  FileText,
+  FlipHorizontal2,
+  FlipVertical2,
+  Camera,
+  CircleAlert,
+  Settings,
+  Gauge,
+  ImagePlus,
+  LayoutDashboard,
+  LoaderCircle,
+  Languages,
+  Plus,
+  Radio,
+  RefreshCw,
+} from "lucide-react";
+
+import { Modal } from "./Modal";
+import type { SetupData } from "./Setup";
+import type { components } from "./generated-api";
+type Schema = components["schemas"];
+type Device = Schema["DeviceOut"];
+type Meter = Schema["MeterOut"];
+type Job = Schema["JobOut"];
+type Capture = Schema["CaptureOut"];
+type Region = Schema["Region"];
+type System = Schema["SystemOut"];
+type DraftRecognition = {
+  context: string;
+  profile: Region[];
+  preview: Schema["PreviewOut"] | null;
+  regions: Schema["BrightnessRegionOut"][];
+  error: boolean;
+};
+
+function sameRegion(a: Region | undefined, b: Region | undefined) {
+  if (!a || !b) return a === b;
+  return (
+    a.id === b.id &&
+    a.label === b.label &&
+    a.x === b.x &&
+    a.y === b.y &&
+    a.width === b.width &&
+    a.height === b.height &&
+    a.kind === b.kind &&
+    a.decimal_place === b.decimal_place &&
+    a.zero_degrees === b.zero_degrees &&
+    a.clockwise === b.clockwise
+  );
+}
+
+function unchangedRegions(previous: Region[], next: Region[]) {
+  return (
+    previous.length === next.length &&
+    previous.every((area, index) => sameRegion(area, next[index]))
+  );
+}
+
+function retainDraftDigits(
+  previous: DraftRecognition | null,
+  context: string,
+  profile: Region[],
+  aligned: boolean,
+) {
+  if (!previous || previous.context !== context || aligned) return [];
+  if (
+    !unchangedRegions(
+      previous.profile.filter((area) => area.kind === "anchor"),
+      profile.filter((area) => area.kind === "anchor"),
+    )
+  )
+    return [];
+  return previous.regions.filter((result) => {
+    const area = profile.find((entry) => entry.id === result.id);
+    if (
+      !area ||
+      result.digit == null ||
+      !sameRegion(
+        area,
+        previous.profile.find((entry) => entry.id === result.id),
+      )
+    )
+      return false;
+    if (area.kind !== "dial") return true;
+    // A counter dial can use the phase of the dial one decimal place below it.
+    const lowerDials = (regions: Region[]) =>
+      regions.filter(
+        (entry) =>
+          entry.kind === "dial" &&
+          entry.decimal_place === area.decimal_place - 1,
+      );
+    return unchangedRegions(lowerDials(previous.profile), lowerDials(profile));
+  });
+}
+const Setup = lazy(() => import("./Setup"));
+const apiBase = "api/v1";
+function randomId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
+function IntervalOffer({
+  seconds,
+  save,
+  close,
+}: {
+  seconds: number;
+  save: (value: number) => Promise<void>;
+  close: () => void;
+}) {
+  const [value, setValue] = useState(String(seconds || 300));
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <Modal
+      title={t("Enable automatic reading?")}
+      onClose={close}
+      busy={pending}
+    >
+      <form
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (pending) return;
+          setPending(true);
+          setError("");
+          try {
+            await save(Number(value));
+            close();
+          } catch (e) {
+            setError((e as Error).message);
+            setPending(false);
+          }
+        }}
+      >
+        <SelectField
+          label={t("Capture interval")}
+          value={value}
+          change={setValue}
+          isDisabled={pending}
+          options={[...captureIntervals(seconds)]
+            .filter(([id]) => id > 0)
+            .map(([id, label]) => ({ id: String(id), label }))}
+        />
+        {error && <AlertBanner kind="danger" message={error} />}
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="button secondary"
+            onClick={close}
+            disabled={pending}
+          >
+            {t("Later")}
+          </button>
+          <button type="submit" className="button primary" disabled={pending}>
+            {t("Enable automatic reading")}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
+  const [token, setToken] = useState(
+    () => sessionStorage.getItem("meter-token") || "",
+  );
+  const [access, setAccess] = useState<Access>("checking");
+  const connected = access === "ready";
+  const accessRequest = useRef(0);
+  const [system, setSystem] = useState<System | null>(null);
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [meters, setMeters] = useState<Meter[]>([]);
+  const [selected, setSelected] = useState(() => readWorkspaceRoute().meter);
+  const [tab, setTab] = useState<WorkspaceTab>(() => readWorkspaceRoute().tab);
+  const [busy, setBusy] = useState(false);
+  const photoSettingsRef = useRef<PhotoControlsHandle>(null);
+  const [photoSettingsDirty, setPhotoSettingsDirty] = useState(false);
+  const [photoSettingsPending, setPhotoSettingsPending] = useState(false);
+  const savingSettingsRef = useRef(false);
+  const [savedHasRegions, setSavedHasRegions] = useState(false);
+  const [savedOrientation, setSavedOrientation] = useState("0/false/false");
+  const photoSettingsPendingRef = useRef(false);
+  const onPhotoSettingsPending = useCallback((pending: boolean) => {
+    photoSettingsPendingRef.current = pending;
+    setPhotoSettingsPending(pending);
+  }, []);
+  const [dismissedLastFailure, dismissLastFailure] = useState(false);
+  const [dismissedReadingWarning, dismissReadingWarning] = useState("");
+  const [error, setError] = useState("");
+  const [captures, setCaptures] = useState<Capture[]>([]);
+  const [activeCapture, setActiveCapture] = useState("");
+  const [image, setImage] = useState("");
+  const [profile, setProfile] = useState<Region[]>([]);
+  const [reference, setReference] = useState<Capture | null>(null);
+  const [profileReference, setProfileReference] = useState("");
+  const [profileDirty, setProfileDirty] = useState(false);
+  const [projectedPhoto, setProjectedPhoto] = useState<{
+    meterId: string;
+    captureId: string;
+    revision: number;
+    original: Region[];
+    warning: boolean;
+  } | null>(null);
+  const projectedPhotoRef = useRef(projectedPhoto);
+  projectedPhotoRef.current = projectedPhoto;
+  const [revision, setRevision] = useState(0);
+  const [autoRegister, setAutoRegister] = useState(false);
+  const [loadedProfile, setLoadedProfile] = useState("");
+  const [proposal, setProposal] = useState<{
+    manuallyOriented: boolean;
+    previous: Region[];
+    dirty: boolean;
+    whole: number;
+    uncertain: string[];
+    confirmed: string[];
+    rotation: number;
+    flipHorizontal: boolean;
+    flipVertical: boolean;
+  } | null>(null);
+  const [proposalStatus, setProposalStatus] = useState<
+    "loading" | "empty" | "error" | null
+  >(null);
+  const attemptedProposal = useRef("");
+  const proposalRequest = useRef<AbortController | null>(null);
+  const [preview, setPreview] = useState<Schema["PreviewOut"] | null>(null);
+  const [draftRecognition, setDraftRecognition] =
+    useState<DraftRecognition | null>(null);
+  const [job, setJob] = useState<Job | null>(null);
+  const referenceJob = useRef<{
+    id: string;
+    width: number;
+    height: number;
+    canRegister: boolean;
+  } | null>(null);
+  const [captureRequested, setCaptureRequested] = useState(false);
+  const [expectedPhoto, setExpectedPhoto] = useState("");
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const capturing =
+    captureRequested ||
+    !!expectedPhoto ||
+    job?.state === "queued" ||
+    job?.state === "running";
+  const showCaptureProgress = preparingPhoto || capturing;
+  const [settings, configure] = useState(() => readWorkspaceRoute().settings);
+  const [calibration, setCalibration] = useState(
+    () => readWorkspaceRoute().calibration,
+  );
+  const viewKey = workspaceHash(tab, selected, settings, calibration);
+  const [feedback, setFeedback] = useState({
+    viewKey,
+    visit: 0,
+    notice: "",
+    offerInterval: false,
+  });
+  if (feedback.viewKey !== viewKey) {
+    setFeedback({
+      viewKey,
+      visit: feedback.visit + 1,
+      notice: "",
+      offerInterval: false,
+    });
+  }
+  const { notice, visit } = feedback;
+  function setNotice(notice: string, offerInterval = false) {
+    setFeedback((current) =>
+      current.visit === visit ? { ...current, notice, offerInterval } : current,
+    );
+  }
+  const jumpToInterval = useRef(false);
+  useEffect(() => {
+    if (settings && jumpToInterval.current) {
+      jumpToInterval.current = false;
+      const field = document.querySelector<HTMLElement>(
+        ".capture-interval-trigger",
+      );
+      field?.scrollIntoView({ block: "center" });
+      field?.focus({ preventScroll: true });
+    }
+  }, [settings]);
+  const [lightMode, setLightMode] = useState(true);
+  useEffect(() => {
+    setLightMode(true);
+    setDigitPlace(null);
+    setDigitKind(null);
+  }, [selected, settings, tab]);
+  const [digitPlace, setDigitPlace] = useState<number | null>(null);
+  const [digitKind, setDigitKind] = useState<
+    "digit" | "segments" | "dial" | null
+  >(null);
+  const [removedDigits, setRemovedDigits] = useState<{
+    before: Region[];
+    after: Region[];
+    dirty: boolean;
+  } | null>(null);
+  const [wholeDigits, setWholeDigits] = useState(1);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  useEffect(() => {
+    setWholeDigits(1);
+    setRemovedDigits(null);
+    setDigitPlace(null);
+    setDigitKind(null);
+  }, [selected]);
+  const [rotation, setRotation] = useState(0);
+  const [flipHorizontal, setFlipHorizontal] = useState(false);
+  const [flipVertical, setFlipVertical] = useState(false);
+  const orientationQuery = new URLSearchParams({
+    rotation: String(rotation),
+    flip_horizontal: String(flipHorizontal),
+    flip_vertical: String(flipVertical),
+  }).toString();
+  const [orientationPreview, setOrientationPreview] = useState(0);
+  const [imageSize, setImageSize] = useState({ width: 1, height: 1 });
+  const [loadedImage, setLoadedImage] = useState("");
+  const [showWizard, setShowWizard] = useState(false);
+  const [cameraRegistration, setCameraRegistration] = useState<
+    "create" | { meterId: string; deviceId: string; name: string } | null
+  >(null);
+  const [usbSetup, setUsbSetup] = useState<SetupData>();
+  const [showBaseline, setShowBaseline] = useState(false);
+  const [regionDraft, setRegionDraft] = useState<Region | null>(null);
+
+  const [markingCapture, setMarkingCapture] = useState("");
+  const drawingLandmark =
+    !!activeCapture && markingCapture === activeCapture && !lightMode;
+  useEffect(() => setMarkingCapture(""), [activeCapture, settings, tab]);
+  useEffect(() => {
+    if (lightMode) setMarkingCapture("");
+  }, [lightMode]);
+  const regionDraftRef = useRef(regionDraft);
+  regionDraftRef.current = regionDraft;
+  const dirtyRef = useRef(false);
+  dirtyRef.current = profileDirty;
+  const pendingPhoto = useRef<Capture | null>(null);
+  const activeMeterRef = useRef(selected);
+  const loadSequence = useRef(0);
+  const activeCaptureRef = useRef(activeCapture);
+  activeMeterRef.current = selected;
+  activeCaptureRef.current = activeCapture;
+  const [correction, setCorrection] = useState<{
+    id: string | null;
+    value: string | null;
+  }>({
+    id: null,
+    value: null,
+  });
+  const [newSetupDeviceId, setNewSetupDeviceId] = useState("");
+  const [cameraPhoto, setCameraPhoto] = useState<{
+    path: string;
+    title: string;
+  } | null>(null);
+  const [deviceDetails, setDeviceDetails] = useState<Device | null>(null);
+  const [usbRequests, setUsbRequests] = useState<Record<string, number>>({});
+  const [meterToDelete, setMeterToDelete] = useState<Meter | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Device | null>(null);
+  const [link, setLink] = useState<{
+    device: Device;
+    host?: string;
+    auto: boolean;
+    newSetup?: boolean;
+  } | null>(null);
+  const meter = meters.find((m) => m.id === selected) || null;
+  const camera = devices.find((d) => d.id === meter?.device_id);
+  const unassignedCameras = devices.filter(
+    (d) =>
+      d.assigned_meter_count === 0 &&
+      (d.board !== "external-camera" || !!d.snapshot_url),
+  );
+  useEffect(() => {
+    const restore = () => {
+      if (window.location.hash === "#/meters") {
+        window.history.replaceState(null, "", "#/overview");
+      }
+      const route = readWorkspaceRoute();
+      setTab(route.tab);
+      if (route.tab !== "device") setNewSetupDeviceId("");
+      configure(route.settings);
+      setCalibration(route.calibration);
+      if (route.meter) {
+        setSelected(route.meter);
+      }
+    };
+    if (window.location.hash === "#/meters") restore();
+    window.addEventListener("popstate", restore);
+    window.addEventListener("hashchange", restore);
+    return () => {
+      window.removeEventListener("popstate", restore);
+      window.removeEventListener("hashchange", restore);
+    };
+  }, []);
+  useEffect(() => {
+    const hash = workspaceHash(tab, selected, settings, calibration);
+    if (window.location.hash === hash) return;
+    if (!window.location.hash) window.history.replaceState(null, "", hash);
+    else window.history.pushState(null, "", hash);
+  }, [tab, selected, settings, calibration]);
+  useEffect(() => {
+    if (connected && tab === "meter" && !meter) {
+      window.history.replaceState(
+        null,
+        "",
+        workspaceHash("overview", "", false, false),
+      );
+      setTab("overview");
+      configure(false);
+      setCalibration(false);
+      setSelected(meters[0]?.id ?? "");
+    }
+  }, [connected, tab, meter, meters]);
+  const connectedCamera = !!(camera?.native_host || camera?.snapshot_url);
+  const [statusRefresh, setStatusRefresh] = useState(0);
+  const [usbDevices, setUsbDevices] = useState(new Map<string, CameraPort>());
+  const [usbPorts, setUsbPorts] = useState<CameraPort[]>([]);
+  useEffect(() => {
+    if (!usbDevices.size) return;
+    const serial = browserSerial();
+    if (!serial?.getPorts) return;
+    const getPorts = () => serial.getPorts();
+    let active = true;
+    let generation = 0;
+    async function readPorts() {
+      const current = ++generation;
+      const ports = await getPorts().catch(() => []);
+      if (active && generation === current) setUsbPorts(ports);
+    }
+    void readPorts();
+    serial.addEventListener("connect", readPorts);
+    serial.addEventListener("disconnect", readPorts);
+    return () => {
+      active = false;
+      serial.removeEventListener("connect", readPorts);
+      serial.removeEventListener("disconnect", readPorts);
+    };
+  }, [usbDevices]);
+  const api = useCallback(
+    async <T,>(path: string, init: RequestInit = {}) => {
+      const h = new Headers(init.headers);
+      h.set("X-Meter-UI", "1");
+      if (token) h.set("Authorization", `Bearer ${token}`);
+      if (
+        init.body &&
+        !(init.body instanceof Blob) &&
+        !(init.body instanceof FormData)
+      )
+        h.set("Content-Type", "application/json");
+      const res = await fetch(`${apiBase}${path}`, { ...init, headers: h });
+      if (!res.ok) {
+        let msg = t("Request failed ({value})", { value: res.status });
+        let detail;
+        try {
+          detail = (await res.json()).error;
+          msg = detail?.message || msg;
+        } catch {}
+        throw Object.assign(new Error(msg), { status: res.status, detail });
+      }
+      if (res.status === 204) return undefined as T;
+      const ct = res.headers.get("content-type") || "";
+      return (ct.includes("json") ? res.json() : res.blob()) as Promise<T>;
+    },
+    [token],
+  );
+  const reachability = useCameraReachability(
+    connected && devices.length > 0,
+    statusRefresh,
+    api,
+  );
+  const cameraState = camera && reachability[camera.id];
+  const cameraUnavailable =
+    cameraState === "offline" || cameraState === "mismatch";
+  const refresh = useCallback(async () => {
+    const request = ++accessRequest.current;
+    try {
+      const [s, d, m] = await Promise.all([
+        api<System>("/system"),
+        api<{ items: Device[] }>("/devices"),
+        api<{ items: Meter[] }>("/meters"),
+      ]);
+      if (request !== accessRequest.current) return;
+      if (token) sessionStorage.setItem("meter-token", token);
+      setSystem(s);
+      setDevices(d.items);
+      setMeters(m.items);
+      setAccess("ready");
+      if (!activeMeterRef.current && m.items.length) setSelected(m.items[0].id);
+    } catch (e) {
+      if (request !== accessRequest.current) return;
+      const status = (e as { status?: number }).status;
+      if (status === 401) {
+        sessionStorage.removeItem("meter-token");
+        setAccess(token ? "invalid" : "locked");
+      } else setAccess(status === 403 ? "forbidden" : "offline");
+    }
+  }, [api, token]);
+  useEffect(() => {
+    void refresh();
+    return () => {
+      accessRequest.current++;
+    };
+  }, [refresh]);
+  const loadMeter = useCallback(
+    async (id: string, latest = false) => {
+      if (!id) return;
+      const seq = ++loadSequence.current;
+      const initiallySelected = activeCaptureRef.current;
+      const current = () =>
+        seq === loadSequence.current && id === activeMeterRef.current;
+      try {
+        const cs = await api<{ items: Capture[] }>(
+          `/meters/${id}/captures?limit=50`,
+        );
+        if (!current()) return;
+        const currentCaptures = cs.items.filter(
+          (c) => c.current_camera !== false,
+        );
+        const pinned = dirtyRef.current || regionDraftRef.current;
+        setCaptures((previous) => {
+          const photo =
+            pinned &&
+            previous.find((item) => item.id === activeCaptureRef.current);
+          return photo && !currentCaptures.some((item) => item.id === photo.id)
+            ? [...currentCaptures, photo]
+            : currentCaptures;
+        });
+        if (
+          !pinned &&
+          ((latest && activeCaptureRef.current === initiallySelected) ||
+            !currentCaptures.some((c) => c.id === activeCaptureRef.current))
+        ) {
+          activeCaptureRef.current = currentCaptures[0]?.id ?? "";
+          setActiveCapture(activeCaptureRef.current);
+        }
+        try {
+          const p = await api<Schema["ProfileOut"]>(`/meters/${id}/profile`);
+          if (!current()) return;
+          if (!dirtyRef.current) {
+            const projected = projectedPhotoRef.current;
+            if (
+              !projected ||
+              projected.meterId !== id ||
+              projected.revision !== p.revision
+            ) {
+              projectedPhotoRef.current = null;
+              setProjectedPhoto(null);
+              setProfile(p.regions);
+            }
+            setRevision(p.revision);
+            setSavedHasRegions(!!p.regions.length);
+            setSavedOrientation(
+              `${p.rotation ?? 0}/${p.flip_horizontal ?? false}/${p.flip_vertical ?? false}`,
+            );
+            setAutoRegister(p.auto_register ?? false);
+            setRotation(p.rotation ?? 0);
+            setFlipHorizontal(p.flip_horizontal ?? false);
+            setFlipVertical(p.flip_vertical ?? false);
+            setReference(p.reference);
+            setProfileReference(p.reference_capture_id);
+            setLoadedProfile(id);
+          }
+        } catch (e) {
+          if (!current()) return;
+          if ((e as { status?: number }).status === 404 && !dirtyRef.current) {
+            if (profileRef.current.length) setProfile([]);
+            setRotation(0);
+            setFlipHorizontal(false);
+            setFlipVertical(false);
+            setRevision(0);
+            setSavedHasRegions(false);
+            setSavedOrientation("0/false/false");
+            setAutoRegister(false);
+            setReference(null);
+            setProfileReference("");
+            setLoadedProfile(id);
+          } else if ((e as { status?: number }).status !== 404) throw e;
+        }
+      } catch (e) {
+        if (current()) setError((e as Error).message);
+      }
+    },
+    [api],
+  );
+  useEffect(() => {
+    loadSequence.current++;
+    proposalRequest.current?.abort();
+    attemptedProposal.current = "";
+    setProposalStatus(null);
+    setProposal(null);
+    setLoadedProfile("");
+    setRegionDraft(null);
+    setWholeDigits(1);
+    setRemovedDigits(null);
+    setDigitPlace(null);
+    setDigitKind(null);
+    setRotation(0);
+    setFlipHorizontal(false);
+    setFlipVertical(false);
+    setCaptures([]);
+    setImage("");
+    setProfile([]);
+    projectedPhotoRef.current = null;
+    setProjectedPhoto(null);
+    const pending = pendingPhoto.current;
+    pendingPhoto.current = null;
+    activeCaptureRef.current =
+      pending && pending.meter_id === meter?.id ? pending.id : "";
+    setActiveCapture(activeCaptureRef.current);
+    dirtyRef.current = false;
+    setProfileDirty(false);
+    setReference(null);
+    setProfileReference("");
+    setRevision(0);
+    setSavedHasRegions(false);
+    setSavedOrientation("0/false/false");
+    setAutoRegister(false);
+    setPreview(null);
+    setJob(null);
+    setCaptureRequested(false);
+    setExpectedPhoto("");
+    setPreparingPhoto(false);
+    referenceJob.current = null;
+    dismissLastFailure(false);
+    if (meter) void loadMeter(meter.id);
+  }, [meter?.id, meter?.device_id]);
+  const editingMeterId = tab === "meter" && settings ? meter?.id : undefined;
+  useEffect(() => {
+    if (!editingMeterId || dirtyRef.current || regionDraft) return;
+    if (pendingPhoto.current) return;
+    setPreview(null);
+    void loadMeter(editingMeterId, true);
+  }, [editingMeterId]);
+  const selectedCapture = captures.find((c) => c.id === activeCapture);
+  const incompatiblePhoto =
+    !!reference &&
+    !!selectedCapture &&
+    (reference.width !== selectedCapture.width ||
+      reference.height !== selectedCapture.height);
+  const proposalContext = [
+    editingMeterId,
+    activeCapture,
+    orientationQuery,
+  ].join("/");
+  const proposalContextRef = useRef(proposalContext);
+  proposalContextRef.current = proposalContext;
+  const requestAreas = () => {
+    if (
+      !editingMeterId ||
+      !connectedCamera ||
+      !activeCapture ||
+      !selectedCapture ||
+      loadedProfile !== editingMeterId ||
+      proposal ||
+      regionDraft
+    )
+      return;
+    proposalRequest.current?.abort();
+    const controller = new AbortController();
+    proposalRequest.current = controller;
+    attemptedProposal.current = proposalContext;
+    setProposalStatus("loading");
+    const previous = profile;
+    const dirty = profileDirty;
+    const current = () =>
+      !controller.signal.aborted &&
+      proposalContextRef.current === proposalContext &&
+      (profileRef.current === previous ||
+        (!previous.length && !profileRef.current.length)) &&
+      dirtyRef.current === dirty &&
+      !regionDraftRef.current;
+    void api<Schema["AreaSuggestions"]>(
+      `/meters/${editingMeterId}/area-suggestions${revision === 0 && !dirty && !previous.length ? "?auto_orient=true" : ""}`,
+      {
+        method: "POST",
+        signal: controller.signal,
+        body: JSON.stringify({
+          capture_id: activeCapture,
+          rotation,
+          flip_horizontal: flipHorizontal,
+          flip_vertical: flipVertical,
+        }),
+      },
+    )
+      .then((result) => {
+        if (!current()) return;
+        if (!result.regions.length) {
+          setProposalStatus("empty");
+          return;
+        }
+        setProposal({
+          manuallyOriented: false,
+          previous,
+          dirty,
+          whole: wholeDigits,
+          uncertain: result.uncertain_places,
+          confirmed: [],
+          rotation,
+          flipHorizontal,
+          flipVertical,
+        });
+        if (result.orientation) {
+          setImage("");
+          setRotation(result.orientation.rotation ?? 0);
+          setFlipHorizontal(result.orientation.flip_horizontal ?? false);
+          setFlipVertical(result.orientation.flip_vertical ?? false);
+        }
+        dirtyRef.current = true;
+        setProfileDirty(true);
+        setProfile(result.regions);
+        setPreview(null);
+        setRemovedDigits(null);
+        setWholeDigits(
+          Math.max(
+            1,
+            ...result.regions
+              .filter((r) => r.kind !== "anchor")
+              .map((r) => r.decimal_place + 1),
+          ),
+        );
+        setDigitPlace(null);
+        setDigitKind(null);
+        setLightMode(false);
+        setCalibration(true);
+        setProposalStatus(null);
+      })
+      .catch(() => {
+        if (current()) setProposalStatus("error");
+      })
+      .finally(() => {
+        if (proposalRequest.current === controller) {
+          proposalRequest.current = null;
+          if (!current() && !controller.signal.aborted) setProposalStatus(null);
+        }
+      });
+  };
+  useEffect(() => {
+    if (
+      proposalRequest.current &&
+      attemptedProposal.current !== proposalContext
+    ) {
+      proposalRequest.current.abort();
+      proposalRequest.current = null;
+      attemptedProposal.current = "";
+      setProposalStatus(null);
+    }
+    if (
+      !editingMeterId ||
+      !connectedCamera ||
+      loadedProfile !== editingMeterId ||
+      !selectedCapture ||
+      profileDirty ||
+      capturing ||
+      busy ||
+      profile.length ||
+      regionDraft ||
+      proposal ||
+      attemptedProposal.current === proposalContext
+    )
+      return;
+    requestAreas();
+  }, [
+    proposalContext,
+    connectedCamera,
+    busy,
+    capturing,
+    loadedProfile,
+    selectedCapture,
+    profileDirty,
+    revision,
+    profile,
+    regionDraft,
+    proposal,
+  ]);
+  function cancelAreaRequest() {
+    if (!proposalRequest.current) return;
+    proposalRequest.current.abort();
+    proposalRequest.current = null;
+    setProposalStatus(null);
+  }
+  function discardProposal() {
+    if (!proposal) return;
+    const restoredQuery = new URLSearchParams({
+      rotation: String(proposal.rotation),
+      flip_horizontal: String(proposal.flipHorizontal),
+      flip_vertical: String(proposal.flipVertical),
+    });
+    attemptedProposal.current = [
+      editingMeterId,
+      activeCapture,
+      restoredQuery,
+    ].join("/");
+    setProfile(proposal.previous);
+    dirtyRef.current = proposal.dirty;
+    setProfileDirty(proposal.dirty);
+    setWholeDigits(proposal.whole);
+    setRotation(proposal.rotation);
+    setFlipHorizontal(proposal.flipHorizontal);
+    setFlipVertical(proposal.flipVertical);
+    setRegionDraft(null);
+    setDigitPlace(null);
+    setDigitKind(null);
+    setRemovedDigits(null);
+    setPreview(null);
+    setProposal(null);
+  }
+  const projectedCurrent =
+    projectedPhoto?.meterId === meter?.id &&
+    projectedPhoto?.captureId === activeCapture &&
+    projectedPhoto?.revision === revision;
+  const alignmentCandidate =
+    !!profile.length &&
+    !!profileReference &&
+    profileReference !== activeCapture &&
+    !profileDirty &&
+    !projectedCurrent;
+  const hasLandmarks = profile.some((area) => area.kind === "anchor");
+  const allowRegistration =
+    !hasLandmarks &&
+    (autoRegister ||
+      profile.some((area) => area.kind === "dial" && area.width >= 40));
+  const useRegistration =
+    alignmentCandidate &&
+    !!reference &&
+    !!selectedCapture &&
+    !incompatiblePhoto &&
+    allowRegistration;
+  const alignmentPath =
+    useRegistration && meter && !editingMeterId
+      ? `/captures/${activeCapture}/aligned-image?meter_id=${meter.id}&revision=${revision}`
+      : "";
+  const [registration, setRegistration] = useState<{
+    path: string;
+    ok: boolean;
+  }>();
+  const registrationReady =
+    !!alignmentPath && registration?.path === alignmentPath && registration.ok;
+  const registrationFailed =
+    !!alignmentPath && registration?.path === alignmentPath && !registration.ok;
+  useEffect(() => {
+    let url = "";
+    if (!meter || !activeCapture) {
+      setImage("");
+      return;
+    }
+    setImage("");
+    setLoadedImage("");
+    setRegistration(undefined);
+    let cancelled = false;
+    const rawPath = `/captures/${activeCapture}/image?${orientationQuery}`;
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    const loadImage = async () => {
+      if (alignmentPath) {
+        try {
+          const blob = await api<Blob>(alignmentPath, options);
+          if (!cancelled) setRegistration({ path: alignmentPath, ok: true });
+          return blob;
+        } catch {
+          if (cancelled) return;
+          setRegistration({ path: alignmentPath, ok: false });
+        }
+      }
+      return api<Blob>(rawPath, options);
+    };
+    void loadImage()
+      .then((b) => {
+        if (!cancelled && b) {
+          url = URL.createObjectURL(b);
+          setImage(url);
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setError((e as Error).message);
+          setExpectedPhoto((id) => (id === activeCapture ? "" : id));
+        }
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [activeCapture, meter?.id, api, orientationQuery, alignmentPath]);
+  const alignedDraft =
+    !profileDirty &&
+    (registrationReady ||
+      (hasLandmarks && alignmentCandidate) ||
+      projectedCurrent);
+  const draftBlocked =
+    !profileDirty &&
+    ((incompatiblePhoto && !projectedCurrent) ||
+      (projectedCurrent && projectedPhoto?.warning) ||
+      (useRegistration && !registrationReady) ||
+      (!!editingMeterId && alignmentCandidate));
+  const canRecognizeDraft =
+    calibration &&
+    !!meter?.id &&
+    loadedProfile === meter.id &&
+    !!activeCapture &&
+    !!profile.length &&
+    !draftBlocked &&
+    orientationPreview === 0;
+  // Recognition on a different photo, profile revision, orientation or alignment
+  // must never reuse cached digits. Raw draft crops on the same photo are independent
+  // except for neighboring dials; registered previews can also use reference samples.
+  const draftContext = JSON.stringify([
+    meter?.id,
+    activeCapture,
+    revision,
+    profileReference,
+    orientationQuery,
+    alignmentPath,
+    alignedDraft,
+    alignmentCandidate,
+    projectedCurrent,
+  ]);
+  // The frame editor can display an uncommitted region before applying it.
+  const draftDisplayProfile =
+    regionDraft &&
+    !sameRegion(
+      regionDraft,
+      profile.find((area) => area.id === regionDraft.id),
+    )
+      ? [...profile.filter((area) => area.id !== regionDraft.id), regionDraft]
+      : profile;
+  const draftMatches =
+    canRecognizeDraft &&
+    draftRecognition?.context === draftContext &&
+    draftRecognition.profile === draftDisplayProfile;
+  const draftPreview = draftMatches ? draftRecognition.preview : null;
+  const draftError =
+    (!profileDirty &&
+      (registrationFailed ||
+        (projectedCurrent && !!projectedPhoto?.warning))) ||
+    (draftMatches && draftRecognition.error);
+  const draftDigits = !canRecognizeDraft
+    ? []
+    : draftMatches
+      ? draftRecognition.regions
+      : retainDraftDigits(
+          draftRecognition,
+          draftContext,
+          draftDisplayProfile,
+          alignedDraft,
+        );
+  useEffect(() => {
+    if (!canRecognizeDraft || !meter?.id) {
+      setDraftRecognition(null);
+      return;
+    }
+    setDraftRecognition((previous) => ({
+      context: draftContext,
+      profile,
+      preview: null,
+      regions: retainDraftDigits(previous, draftContext, profile, alignedDraft),
+      error: false,
+    }));
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void api<Schema["PreviewOut"]>(
+        `/meters/${meter.id}/${alignedDraft ? "preview" : "preview-draft"}`,
+        {
+          method: "POST",
+          signal: controller.signal,
+          body: JSON.stringify(
+            alignedDraft
+              ? { capture_id: activeCapture }
+              : {
+                  capture_id: activeCapture,
+                  regions: profile,
+                  rotation,
+                  flip_horizontal: flipHorizontal,
+                  flip_vertical: flipVertical,
+                },
+          ),
+        },
+      )
+        .then((result) => {
+          if (!controller.signal.aborted) {
+            setDraftRecognition({
+              context: draftContext,
+              profile,
+              preview: result,
+              regions: result.regions,
+              error: false,
+            });
+            if (alignedDraft) setPreview(result);
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted)
+            setDraftRecognition(
+              (previous) => previous && { ...previous, error: true },
+            );
+        });
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    activeCapture,
+    api,
+    alignedDraft,
+    canRecognizeDraft,
+    draftContext,
+    flipHorizontal,
+    flipVertical,
+    meter?.id,
+    profile,
+    rotation,
+  ]);
+  useEffect(() => {
+    if (!job || ["failed", "succeeded"].includes(job.state)) return;
+    const meterId = job.meter_id;
+    let active = true;
+    let polling = false;
+    const timer = window.setInterval(async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        const j = await api<Job>(`/jobs/${job.id}`);
+        if (!active || activeMeterRef.current !== meterId) return;
+        if (j.state === "failed") {
+          referenceJob.current = null;
+          setJob(j);
+          setNotice("");
+          setError(captureFailure(j.error_code));
+          return;
+        }
+        if (j.state === "succeeded") {
+          try {
+            const { items } = await api<{ items: Capture[] }>(
+              `/meters/${meterId}/captures?limit=50`,
+            );
+            if (!active || activeMeterRef.current !== meterId) return;
+            const currentCaptures = items.filter(
+              (c) => c.current_camera !== false,
+            );
+            const photo = currentCaptures.find(
+              (item) => item.id === j.capture_id,
+            );
+            const basis = referenceJob.current;
+            if (!photo)
+              throw new Error(t("Could not load the new reference photo."));
+            setCaptures(currentCaptures);
+            if (
+              basis?.id === j.id &&
+              (dirtyRef.current || regionDraftRef.current) &&
+              (basis.width !== photo.width || basis.height !== photo.height)
+            ) {
+              setNotice("");
+              setError(
+                "The new photo has different dimensions. The current reference was kept.",
+              );
+            } else {
+              // Keep unsaved orientation and areas while the draft reference changes.
+              if (
+                (basis &&
+                  !basis.canRegister &&
+                  basis.width === photo.width &&
+                  basis.height === photo.height &&
+                  !hasLandmarks) ||
+                dirtyRef.current ||
+                regionDraftRef.current
+              ) {
+                dirtyRef.current = true;
+                setProfileDirty(true);
+              }
+              setPreview(null);
+              if (activeCaptureRef.current !== photo.id) {
+                activeCaptureRef.current = photo.id;
+                setExpectedPhoto(photo.id);
+                setImage("");
+                setActiveCapture(photo.id);
+              }
+            }
+            void refresh();
+          } catch (e) {
+            if (!active || activeMeterRef.current !== meterId) return;
+            setNotice("");
+            setError((e as Error).message);
+          }
+          referenceJob.current = null;
+        }
+        setJob(j);
+      } catch (e) {
+        if (active) {
+          setError((e as Error).message);
+          if ((e as { status?: number }).status === 404) {
+            setJob(null);
+            referenceJob.current = null;
+          }
+        }
+      } finally {
+        polling = false;
+      }
+    }, 1400);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [job, api, refresh, hasLandmarks]);
+  useEffect(() => {
+    if (!connected) return;
+    if (
+      tab !== "overview" &&
+      tab !== "device" &&
+      !editingMeterId &&
+      !meter?.enabled &&
+      meter?.publication !== "pending"
+    )
+      return;
+    const timer = window.setInterval(() => {
+      if (
+        document.hidden ||
+        busy ||
+        showBaseline ||
+        profileDirty ||
+        regionDraft ||
+        digitPlace !== null ||
+        capturing
+      )
+        return;
+      void refresh();
+      if (meter) void loadMeter(meter.id, !!editingMeterId);
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [
+    connected,
+    tab,
+    api,
+    meter?.enabled,
+    meter?.id,
+    meter?.publication,
+    editingMeterId,
+    revision,
+    busy,
+    showBaseline,
+    regionDraft,
+    profileDirty,
+    digitPlace,
+    capturing,
+    refresh,
+    loadMeter,
+  ]);
+  async function createWizard(data: SetupData) {
+    setBusy(true);
+    try {
+      const created = data.deviceId
+        ? await api<Meter>("/meters", {
+            method: "POST",
+            body: JSON.stringify({
+              device_id: data.deviceId,
+              name: data.meterName,
+              quantity: data.quantity,
+              unit: data.unit,
+              interval_seconds: 300,
+              require_unassigned: true,
+            }),
+          })
+        : await api<Meter>("/setup", {
+            method: "POST",
+            body: JSON.stringify({
+              device: {
+                snapshot_url: data.url,
+                board: data.board,
+              },
+              name: data.meterName || undefined,
+              language: locale === "de-DE" ? "de" : "en",
+              draft: data.usb,
+              quantity: data.quantity,
+              unit: data.unit,
+            }),
+          });
+
+      await refresh();
+      setSelected(created.id);
+      configure(true);
+      setCalibration(true);
+      setShowWizard(false);
+      setTab(data.usb ? "device" : "meter");
+      setNewSetupDeviceId(data.usb ? created.device_id : "");
+      setUsbSetup(undefined);
+      setNotice(
+        data.usb
+          ? "After installation, the camera will take a test photo."
+          : data.deviceId
+            ? "Camera assigned. Take a photo to check the view."
+            : "Camera added. Take a photo to check the view.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function registerCamera(choice: CameraChoice) {
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      if (cameraRegistration && cameraRegistration !== "create") {
+        const updated = await api<Meter>(
+          `/meters/${cameraRegistration.meterId}/camera`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              expected_device_id: cameraRegistration.deviceId,
+              ...choice,
+            }),
+          },
+        );
+        const assigned =
+          "device_id" in choice
+            ? devices.find((d) => d.id === choice.device_id)
+            : choice.device;
+        loadSequence.current++;
+        cancelAreaRequest();
+        pendingPhoto.current = null;
+        setProfileDirty(false);
+        dirtyRef.current = false;
+        setMeters((current) =>
+          current.map((m) => (m.id === updated.id ? updated : m)),
+        );
+        setCameraRegistration(null);
+        setNotice("Camera replaced. Set up the reading areas on a new photo.");
+        await refresh();
+        if (
+          assigned &&
+          assigned.board !== "external-camera" &&
+          !("native_host" in assigned && assigned.native_host)
+        ) {
+          setNewSetupDeviceId(updated.device_id);
+          setTab("device");
+        }
+      } else if ("device" in choice) {
+        const created = await api<Device>("/devices", {
+          method: "POST",
+          body: JSON.stringify(choice.device),
+        });
+        setCameraRegistration(null);
+        await refresh();
+        if (created.board !== "external-camera")
+          setNewSetupDeviceId(created.id);
+        setTab("device");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function renameCamera(device: Device, name: string) {
+    setError("");
+    setNotice("");
+    try {
+      await api(`/devices/${device.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name }),
+      });
+      setDevices((current) =>
+        current.map((item) =>
+          item.id === device.id ? { ...item, name } : item,
+        ),
+      );
+      setNotice("Camera name saved.");
+    } catch (e) {
+      setError((e as Error).message);
+      throw e;
+    }
+  }
+  async function renameMeter(meter: Meter, name: string) {
+    setError("");
+    setNotice("");
+    try {
+      const updated = await api<Meter>(`/meters/${meter.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name }),
+      });
+      setMeters((current) =>
+        current.map((item) => (item.id === meter.id ? updated : item)),
+      );
+      setNotice("Meter name saved.");
+    } catch (e) {
+      setError((e as Error).message);
+      throw e;
+    }
+  }
+  async function removeMeter(target: Meter) {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/meters/${target.id}`, { method: "DELETE" });
+      setMeterToDelete(null);
+      setTab("overview");
+      setSelected(meters.find((entry) => entry.id !== target.id)?.id ?? "");
+      await refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function removeCamera(device: Device, draftOnly: boolean) {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/devices/${device.id}${draftOnly ? "?draft_only=true" : ""}`, {
+        method: "DELETE",
+      });
+      if (camera?.id === device.id) {
+        setSelected(
+          meters.find((entry) => entry.device_id !== device.id)?.id ?? "",
+        );
+      }
+      setDeleteTarget(null);
+      setLink(null);
+      setNotice(draftOnly ? "Camera setup discarded." : "Camera deleted.");
+      await refresh();
+      return true;
+    } catch (e) {
+      setError((e as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function keepCamera(device: Device) {
+    setError("");
+    try {
+      await api(`/devices/${device.id}/finish-setup`, { method: "POST" });
+      await refresh();
+      return true;
+    } catch (e) {
+      setError((e as Error).message);
+      return false;
+    }
+  }
+  const capture = async () => {
+    if (!meter || busy || capturing || cameraUnavailable) return;
+    cancelAreaRequest();
+    const discarded = proposal && !proposal.manuallyOriented ? proposal : null;
+    if (discarded) discardProposal();
+    dismissLastFailure(false);
+    setError("");
+    setNotice("");
+    const meterId = meter.id;
+    setCaptureRequested(true);
+    setBusy(true);
+    try {
+      const j = await api<Job>(`/meters/${meter.id}/capture`, {
+        method: "POST",
+        headers: { "Idempotency-Key": randomId() },
+        body: "{}",
+      });
+      if (activeMeterRef.current !== meterId) return;
+      const basis = (discarded ? discarded.dirty : profileDirty)
+        ? selectedCapture
+        : (reference ?? selectedCapture);
+      referenceJob.current =
+        basis &&
+        ((discarded ? discarded.previous : profile).length ||
+          (!discarded && regionDraft))
+          ? {
+              id: j.id,
+              width: basis.width,
+              height: basis.height,
+              canRegister: !!profileReference && allowRegistration,
+            }
+          : null;
+      // Poll even if a quick camera already returned a terminal state.
+      setJob({ ...j, state: "queued" });
+    } catch (e) {
+      if (activeMeterRef.current === meterId) setError((e as Error).message);
+    } finally {
+      if (activeMeterRef.current === meterId) setCaptureRequested(false);
+      setBusy(false);
+    }
+  };
+  const saveProfile = async () => {
+    if (!meter || !activeCapture) return;
+    const p = await api<Schema["ProfileOut"]>(`/meters/${meter.id}/profiles`, {
+      method: "POST",
+      body: JSON.stringify({
+        expected_revision: revision,
+        confirmed_initial_reading: initialReading ?? undefined,
+        auto_register: !!proposal || autoRegister,
+        reference_capture_id: activeCapture,
+        regions: profile,
+        rotation,
+        flip_horizontal: flipHorizontal,
+        flip_vertical: flipVertical,
+      }),
+    });
+    if (activeMeterRef.current !== meter.id) return;
+    setRevision(p.revision);
+    setSavedHasRegions(!!p.regions.length);
+    setSavedOrientation(
+      `${p.rotation ?? 0}/${p.flip_horizontal ?? false}/${p.flip_vertical ?? false}`,
+    );
+    setAutoRegister(!!proposal || autoRegister);
+    setProposal(null);
+    setProfileDirty(profileRef.current !== profile);
+    setRemovedDigits(null);
+    setReference(p.reference);
+    setProfileReference(activeCapture);
+    projectedPhotoRef.current = null;
+    setProjectedPhoto(null);
+    if (proposal)
+      document.querySelector<HTMLElement>(".automatic-reading h2")?.focus();
+  };
+  const offset =
+    !projectedCurrent &&
+    preview?.capture_id === activeCapture &&
+    preview.profile_revision === revision &&
+    !profileDirty
+      ? preview
+      : null;
+  const readingAreas = profile.filter((area) => area.kind !== "anchor");
+  const selectedRegion = readingAreas.find(
+    (r) => r.decimal_place === digitPlace,
+  );
+  const resultDigit = draftDigits.find(
+    (r) => r.id === selectedRegion?.id,
+  )?.digit;
+  const landmarkCount = profile.length - readingAreas.length;
+  const alignedView =
+    alignmentCandidate &&
+    (!!editingMeterId || hasLandmarks || incompatiblePhoto || useRegistration);
+  const showAreas =
+    projectedCurrent && projectedPhoto?.warning && !profileDirty
+      ? !lightMode && (digitPlace !== null || !!regionDraft)
+      : !alignedView ||
+        (useRegistration
+          ? registrationReady
+          : !!offset && !offset.warnings.includes("alignment_failed"));
+  const displayAreas = regionDraft
+    ? [...profile.filter((r) => r.id !== regionDraft.id), regionDraft]
+    : profile;
+  const positions = readingAreas
+    .map((r) => r.decimal_place)
+    .sort((a, b) => a - b);
+  const gaps = positions.some((n, i) => i > 0 && n !== positions[i - 1] + 1);
+  const missingDigits = Array.from(
+    {
+      length:
+        Math.max(wholeDigits - 1, ...positions) - Math.min(0, ...positions) + 1,
+    },
+    (_, i) => Math.max(wholeDigits - 1, ...positions) - i,
+  ).filter((p) => !positions.includes(p));
+  function selectDigit(p: number | null) {
+    setDigitPlace(p);
+    const kind = readingAreas.find((a) => a.decimal_place === p)?.kind;
+    setDigitKind(
+      kind === "digit" || kind === "segments" || kind === "dial" ? kind : null,
+    );
+  }
+  useEffect(() => {
+    if (
+      profileDirty ||
+      !projectedPhoto ||
+      (editingMeterId && (projectedCurrent || alignmentCandidate))
+    )
+      return;
+    setProfile(projectedPhoto.original);
+    projectedPhotoRef.current = null;
+    setProjectedPhoto(null);
+  }, [
+    profileDirty,
+    projectedPhoto,
+    projectedCurrent,
+    alignmentCandidate,
+    editingMeterId,
+  ]);
+
+  useEffect(() => {
+    if (
+      !editingMeterId ||
+      !selectedCapture ||
+      !reference ||
+      !alignmentCandidate ||
+      loadedProfile !== editingMeterId ||
+      !profile.length ||
+      !image ||
+      loadedImage !== image
+    )
+      return;
+    const captureId = selectedCapture.id;
+    const original = projectedPhoto?.original ?? profile;
+    const controller = new AbortController();
+    const width = imageBox.width;
+    const height = imageBox.height;
+    const current = () =>
+      !controller.signal.aborted &&
+      !dirtyRef.current &&
+      activeCaptureRef.current === captureId &&
+      activeMeterRef.current === editingMeterId;
+    const project = async () => {
+      let warning = false;
+      let matrix: number[][] = [
+        [1, 0, 0],
+        [0, 1, 0],
+      ];
+      if (incompatiblePhoto) {
+        warning = true;
+        const scaleX = selectedCapture.width / reference.width;
+        const scaleY = selectedCapture.height / reference.height;
+        matrix =
+          rotation % 180 === 0
+            ? [
+                [scaleX, 0, 0],
+                [0, scaleY, 0],
+              ]
+            : [
+                [scaleY, 0, 0],
+                [0, scaleX, 0],
+              ];
+      } else if (hasLandmarks || useRegistration) {
+        try {
+          const result = await api<{ matrix: number[][] }>(
+            `/captures/${captureId}/alignment-transform?meter_id=${editingMeterId}&revision=${revision}`,
+            { signal: controller.signal },
+          );
+          matrix = result.matrix;
+        } catch {
+          warning = true;
+        }
+      }
+      if (!current()) return;
+      const [a, b, tx] = matrix[0];
+      const [c, d, ty] = matrix[1];
+      const transferred = original.map((area) => {
+        const centerX = area.x + area.width / 2;
+        const centerY = area.y + area.height / 2;
+        const areaWidth = Math.min(
+          width,
+          Math.max(1, Math.round(area.width * Math.hypot(a, c))),
+        );
+        const areaHeight = Math.min(
+          height,
+          Math.max(1, Math.round(area.height * Math.hypot(b, d))),
+        );
+        return squareRegion(
+          {
+            ...area,
+            x: Math.max(
+              0,
+              Math.min(
+                width - areaWidth,
+                Math.round(a * centerX + b * centerY + tx - areaWidth / 2),
+              ),
+            ),
+            y: Math.max(
+              0,
+              Math.min(
+                height - areaHeight,
+                Math.round(c * centerX + d * centerY + ty - areaHeight / 2),
+              ),
+            ),
+            width: areaWidth,
+            height: areaHeight,
+            zero_degrees:
+              area.kind === "dial"
+                ? Math.round(
+                    (area.zero_degrees ?? 0) +
+                      (Math.atan2(c, a) * 180) / Math.PI +
+                      360,
+                  ) % 360
+                : area.zero_degrees,
+          },
+          width,
+          height,
+        );
+      });
+      const projected = {
+        meterId: editingMeterId,
+        captureId,
+        revision,
+        original,
+        warning,
+      };
+      projectedPhotoRef.current = projected;
+      setProjectedPhoto(projected);
+      setProfile(transferred);
+      setPreview(null);
+      setDraftRecognition(null);
+    };
+    void project();
+    return () => controller.abort();
+  }, [
+    editingMeterId,
+    activeCapture,
+    revision,
+    profile,
+    loadedProfile,
+    image,
+    loadedImage,
+    imageSize.width,
+    imageSize.height,
+    selectedCapture?.width,
+    selectedCapture?.height,
+    reference?.width,
+    reference?.height,
+    rotation,
+    api,
+    alignmentCandidate,
+    incompatiblePhoto,
+    hasLandmarks,
+    useRegistration,
+    projectedPhoto,
+  ]);
+
+  function activateRegion(region: Region) {
+    if (alignedView) return;
+    setLightMode(false);
+    if (region.kind === "anchor") {
+      selectDigit(null);
+      setRegionDraft(region);
+    } else selectDigit(region.decimal_place);
+  }
+  useEffect(() => {
+    if (!settings || digitPlace === null) return;
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setDigitPlace(null);
+        setDigitKind(null);
+      }
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [settings, digitPlace]);
+  function chooseDigitKind(kind: "digit" | "segments" | "dial") {
+    setDigitKind(kind);
+    const current = readingAreas.find((a) => a.decimal_place === digitPlace);
+    if (current && current.kind !== kind) {
+      setProfile(
+        profile.map((a) =>
+          a.id === current.id
+            ? squareRegion({ ...a, kind }, imageBox.width, imageBox.height)
+            : a,
+        ),
+      );
+      setProfileDirty(true);
+      setPreview(null);
+    }
+  }
+  function removeDigit(position: number) {
+    if (alignedView || regionDraft) return;
+    const after = profile
+      .filter((a) => a.kind === "anchor" || a.decimal_place !== position)
+      .map((a) => {
+        if (a.kind === "anchor") return a;
+        const p = a.decimal_place;
+        return {
+          ...a,
+          decimal_place:
+            position >= 0 && p > position
+              ? p - 1
+              : position < 0 && p < position
+                ? p + 1
+                : p,
+        };
+      });
+    setRemovedDigits({ before: profile, after, dirty: profileDirty });
+    setProfile(after);
+    setProfileDirty(true);
+    setPreview(null);
+    selectDigit(null);
+  }
+  function clearDigit(position: number) {
+    if (alignedView || regionDraft) return;
+    setProfile(
+      profile.filter(
+        (a) => a.kind === "anchor" || a.decimal_place !== position,
+      ),
+    );
+    setProfileDirty(true);
+    setPreview(null);
+    setDigitKind(null);
+  }
+  function undoDigitRemoval() {
+    if (!removedDigits || profile !== removedDigits.after) return;
+    setProfile(removedDigits.before);
+    setProfileDirty(removedDigits.dirty || activeCapture !== profileReference);
+    setRemovedDigits(null);
+    setPreview(null);
+  }
+  function openSettings() {
+    setCalibration(true);
+    setTab("meter");
+    configure(true);
+  }
+  function moveDigit(from: number, to: number) {
+    if (from === to || alignedView || regionDraft) return;
+    setProfile(
+      profile.map((area) => {
+        if (area.kind === "anchor") return area;
+        return {
+          ...area,
+          decimal_place: insertedPosition(area.decimal_place, from, to),
+        };
+      }),
+    );
+    setDigitPlace(to);
+    const kind = readingAreas.find((a) => a.decimal_place === from)?.kind;
+    setDigitKind(
+      kind === "digit" || kind === "segments" || kind === "dial" ? kind : null,
+    );
+    setPreview(null);
+    setProfileDirty(true);
+  }
+
+  function applyRotation(angle: number) {
+    angle = ((angle + 540) % 360) - 180;
+    if (regionDraft || alignedView || busy) return false;
+    const delta = (((angle - rotation) % 360) + 360) % 360;
+    if (!delta) return true;
+    if (proposal) setProposal({ ...proposal, manuallyOriented: true });
+    if (delta % 90 === 0) {
+      const turns = delta / 90;
+      setProfile(
+        profile.map((region) => {
+          let next = { ...region };
+          let w = imageBox.width,
+            h = imageBox.height;
+          for (let i = 0; i < turns; i++) {
+            next = {
+              ...next,
+              x: h - next.y - next.height,
+              y: next.x,
+              width: next.height,
+              height: next.width,
+              zero_degrees:
+                next.kind === "dial"
+                  ? ((next.zero_degrees ?? 0) + 90) % 360
+                  : next.zero_degrees,
+            };
+            [w, h] = [h, w];
+          }
+          return next;
+        }),
+      );
+    } else if (selectedCapture) {
+      // The server rotates the raw image on an expanded canvas, then mirrors it.
+      const rawWidth = selectedCapture.width,
+        rawHeight = selectedCapture.height;
+      const theta = (angle * Math.PI) / 180;
+      const spanX =
+        Math.abs(rawWidth * Math.cos(theta)) +
+        Math.abs(rawHeight * Math.sin(theta));
+      const spanY =
+        Math.abs(rawWidth * Math.sin(theta)) +
+        Math.abs(rawHeight * Math.cos(theta));
+      const expanded = (span: number, raw: number) =>
+        Math.ceil((raw + span) / 2) - Math.floor((raw - span) / 2);
+      const width =
+        angle % 90 === 0
+          ? angle % 180
+            ? rawHeight
+            : rawWidth
+          : expanded(spanX, rawWidth);
+      const height =
+        angle % 90 === 0
+          ? angle % 180
+            ? rawWidth
+            : rawHeight
+          : expanded(spanY, rawHeight);
+      const signedDelta = delta * (flipHorizontal !== flipVertical ? -1 : 1);
+      const rad = (signedDelta * Math.PI) / 180;
+      setProfile(
+        profile.map((region) => {
+          const x = region.x + region.width / 2 - imageBox.width / 2;
+          const y = region.y + region.height / 2 - imageBox.height / 2;
+          const cx = width / 2 + x * Math.cos(rad) - y * Math.sin(rad);
+          const cy = height / 2 + x * Math.sin(rad) + y * Math.cos(rad);
+          return {
+            ...region,
+            x: Math.max(
+              0,
+              Math.min(width - region.width, Math.round(cx - region.width / 2)),
+            ),
+            y: Math.max(
+              0,
+              Math.min(
+                height - region.height,
+                Math.round(cy - region.height / 2),
+              ),
+            ),
+            zero_degrees:
+              region.kind === "dial"
+                ? ((region.zero_degrees ?? 0) + signedDelta + 360) % 360
+                : region.zero_degrees,
+          };
+        }),
+      );
+      setImageSize({ width, height });
+    }
+    if (delta % 180 === 90) {
+      setImageSize({ width: imageBox.height, height: imageBox.width });
+      setFlipHorizontal(flipVertical);
+      setFlipVertical(flipHorizontal);
+    }
+    setImage("");
+    setRotation(angle);
+    setProfileDirty(true);
+    setPreview(null);
+    selectDigit(null);
+    setOrientationPreview(0);
+    return true;
+  }
+
+  function flipPhoto(horizontal: boolean) {
+    if (proposal) setProposal({ ...proposal, manuallyOriented: true });
+    setProfile(
+      profile.map((region) => ({
+        ...region,
+        x: horizontal ? imageBox.width - region.x - region.width : region.x,
+        y: horizontal ? region.y : imageBox.height - region.y - region.height,
+        zero_degrees:
+          region.kind === "dial"
+            ? ((horizontal ? 360 : 540) - (region.zero_degrees ?? 0)) % 360
+            : region.zero_degrees,
+        clockwise:
+          region.kind === "dial" ? !region.clockwise : region.clockwise,
+      })),
+    );
+    if (horizontal) setFlipHorizontal(!flipHorizontal);
+    else setFlipVertical(!flipVertical);
+    setProfileDirty(true);
+    setPreview(null);
+    setImage("");
+  }
+
+  const addRegion = (box?: Pick<Region, "x" | "y" | "width" | "height">) => {
+    if (regionDraft || alignedView) return;
+    if (drawingLandmark && box) {
+      setMarkingCapture("");
+      setRegionDraft({
+        ...box,
+        width: Math.min(96, Math.max(12, box.width), imageBox.width - box.x),
+        height: Math.min(96, Math.max(12, box.height), imageBox.height - box.y),
+        id: randomId(),
+        label: t("Fixed landmark") + " " + (landmarkCount + 1),
+        kind: "anchor",
+        decimal_place: 0,
+        clockwise: true,
+        zero_degrees: 0,
+      });
+      return;
+    }
+    const existing =
+      box && digitPlace !== null
+        ? readingAreas.find((area) => area.decimal_place === digitPlace)
+        : undefined;
+    if (!existing && profile.length >= 16) return;
+    const next =
+      digitPlace ??
+      Array.from({ length: 16 }, (_, i) => (i <= 6 ? -i : i - 6)).find(
+        (place) => !readingAreas.some((area) => area.decimal_place === place),
+      );
+    if (next === undefined) return;
+    const raw: Region = {
+      id: randomId(),
+      label: t("Region {value}", { value: profile.length + 1 }),
+      x: 0,
+      y: 0,
+      width: Math.max(1, Math.round((imageSize.width || 100) / 5)),
+      height: Math.max(1, Math.round((imageSize.height || 100) / 5)),
+      kind: digitKind ?? "digit",
+      decimal_place: next,
+      zero_degrees: 0,
+      clockwise: true,
+      ...existing,
+      ...box,
+    };
+    const r = squareRegion(raw, imageBox.width, imageBox.height);
+
+    if (box && digitPlace !== null) {
+      setProfile(
+        existing
+          ? profile.map((area) => (area.id === r.id ? r : area))
+          : [...profile, r],
+      );
+      setProfileDirty(true);
+      setPreview(null);
+    } else {
+      setRegionDraft(r);
+    }
+  };
+  const imageBox = rotation
+    ? imageSize
+    : {
+        width: selectedCapture?.width || 1,
+        height: selectedCapture?.height || 1,
+      };
+  function openReadingCorrection(meter: Meter) {
+    setCorrection({
+      id: meter.baseline_id ?? null,
+      value: meter.baseline_value,
+    });
+    setError("");
+    setShowBaseline(true);
+  }
+
+  const submitBaseline = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!meter) return;
+    const f = new FormData(e.currentTarget);
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/meters/${meter.id}/baseline-events`, {
+        method: "POST",
+        body: JSON.stringify({
+          value: String(f.get("value")).replace(",", "."),
+          reason: String(f.get("reason") ?? "").trim(),
+          reset_series: true,
+          expected_baseline_id: correction.id,
+        }),
+      });
+      setShowBaseline(false);
+      setNotice("Reading saved.");
+      await refresh();
+      await loadMeter(meter.id);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const fmt = (s: string | null) =>
+    s ? new Date(s).toLocaleString(locale) : t("No activity yet");
+  const detail = tab === "meter";
+  const editing = tab === "meter" && settings;
+
+  const displayedValue = draftPreview?.candidate_value;
+  const selectMeter = (m: Meter) => {
+    if (
+      m.id !== selected &&
+      (profileDirty || regionDraft) &&
+      !window.confirm(t("Discard unsaved reading areas?"))
+    )
+      return;
+    configure(false);
+    setCalibration(false);
+    setSelected(m.id);
+    setTab("meter");
+    if (m.id === selected && !profileDirty) {
+      setActiveCapture(m.last_capture_id ?? "");
+      setPreview(null);
+      void loadMeter(m.id);
+    }
+  };
+  const language = (
+    <label className="language">
+      <Languages size={17} aria-hidden="true" />
+      <select
+        aria-label={t("Language")}
+        value={preference}
+        onChange={(event) => changeLanguage(event.target.value)}
+      >
+        <option value="auto">{t("Automatic")}</option>
+        <option value="de" lang="de">
+          Deutsch
+        </option>
+        <option value="en" lang="en">
+          English
+        </option>
+      </select>
+    </label>
+  );
+  if (!connected)
+    return (
+      <LocalAccess
+        language={language}
+        access={access}
+        unlock={(key = token) => {
+          setAccess("checking");
+          if (key === token) void refresh();
+          else setToken(key);
+        }}
+      />
+    );
+  const readingWarning =
+    meter?.latest_analysis === "invalid"
+      ? "Plausibility check failed."
+      : meter?.latest_analysis === "unreadable" ||
+          meter?.latest_analysis === "incompatible"
+        ? "The last photo could not be read."
+        : "";
+  const readingWarningId = `${meter?.id}/${meter?.last_capture_id}/${meter?.latest_analysis}`;
+  const ancestors: Breadcrumb[] = detail
+    ? [{ label: t("Overview"), open: () => setTab("overview") }]
+    : [];
+  if (editing) {
+    ancestors.push({
+      label: meter?.name ?? t("METER DETAIL"),
+      open: () => {
+        configure(false);
+        setCalibration(false);
+      },
+    });
+  }
+  const currentPage =
+    tab === "overview"
+      ? t("Overview")
+      : tab === "device"
+        ? t("Cameras")
+        : tab === "settings"
+          ? t("Settings")
+          : !editing
+            ? (meter?.name ?? t("METER DETAIL"))
+            : t("Meter settings");
+  const topActions = (
+    <div className="top-actions">
+      <div className="connection online">
+        <span className="status-dot" />
+        {t("Connected")}
+      </div>
+      <button
+        className="icon-btn"
+        title={t("Refresh data")}
+        onClick={() => {
+          void refresh();
+          setStatusRefresh((value) => value + 1);
+          if (meter) void loadMeter(meter.id, !!editingMeterId);
+        }}
+      >
+        <RefreshCw size={17} />
+      </button>
+      {language}
+    </div>
+  );
+  const orientationControls = (
+    <div className="mirror-toggles" role="group" aria-label={t("Orientation")}>
+      <RotatePhoto
+        angle={rotation}
+        change={applyRotation}
+        disabled={!image || alignedView || !!regionDraft}
+      />
+      <ToggleButton
+        className="mirror-toggle"
+        isSelected={flipHorizontal}
+        aria-label={t("Mirror horizontally")}
+        render={(props) => (
+          <button {...props} title={t("Mirror horizontally")} />
+        )}
+        isDisabled={!image || alignedView || !!regionDraft}
+        onChange={() => flipPhoto(true)}
+      >
+        <FlipHorizontal2 size={21} aria-hidden="true" />
+      </ToggleButton>
+      <ToggleButton
+        className="mirror-toggle"
+        isSelected={flipVertical}
+        aria-label={t("Mirror vertically")}
+        render={(props) => <button {...props} title={t("Mirror vertically")} />}
+        isDisabled={!image || alignedView || !!regionDraft}
+        onChange={() => flipPhoto(false)}
+      >
+        <FlipVertical2 size={21} aria-hidden="true" />
+      </ToggleButton>
+    </div>
+  );
+  const pendingUncertain =
+    proposal?.uncertain.filter(
+      (id) =>
+        profile.some((r) => r.id === id) && !proposal.confirmed.includes(id),
+    ) ?? [];
+  const initialReading =
+    !lightMode &&
+    meter?.baseline_value === null &&
+    draftPreview?.capture_id === activeCapture
+      ? displayedValue
+      : null;
+  const canSaveProfile =
+    (profileDirty || !!initialReading) &&
+    !!selectedCapture &&
+    pendingUncertain.length === 0 &&
+    proposalStatus !== "loading" &&
+    orientationPreview === 0 &&
+    !regionDraft &&
+    (!proposal || !lightMode) &&
+    ((!profile.length &&
+      !savedHasRegions &&
+      !proposal &&
+      savedOrientation !== `${rotation}/${flipHorizontal}/${flipVertical}`) ||
+      (!gaps &&
+        missingDigits.length === 0 &&
+        landmarkCount !== 1 &&
+        landmarkCount <= 2 &&
+        !!readingAreas.length));
+  const saveInterval = async (seconds: number) => {
+    if (!meter) throw new Error(t("Select a meter"));
+
+    const updated = await api<Meter>(`/meters/${meter.id}`, {
+      method: "PATCH",
+      body: JSON.stringify(
+        seconds
+          ? {
+              interval_seconds: seconds,
+              enabled: true,
+            }
+          : { enabled: false },
+      ),
+    });
+    setMeters((current) =>
+      current.map((item) =>
+        item.id === meter.id
+          ? {
+              ...item,
+              enabled: updated.enabled,
+              interval_seconds: updated.interval_seconds,
+            }
+          : item,
+      ),
+    );
+  };
+  const saveSettings = async () => {
+    if (
+      savingSettingsRef.current ||
+      photoSettingsPendingRef.current ||
+      busy ||
+      capturing
+    )
+      return;
+    savingSettingsRef.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const errors: string[] = [];
+    try {
+      if (photoSettingsDirty) {
+        try {
+          await photoSettingsRef.current?.save();
+        } catch (e) {
+          errors.push((e as Error).message);
+        }
+      }
+      if (canSaveProfile) {
+        try {
+          await saveProfile();
+          await refresh();
+        } catch (e) {
+          errors.push((e as Error).message);
+        }
+      }
+      if (errors.length) setError(errors.join(" "));
+      else
+        setNotice(
+          canSaveProfile && !photoSettingsDirty && profile.length
+            ? "Reading areas saved."
+            : "Settings saved.",
+          Boolean(
+            canSaveProfile &&
+              displayedValue &&
+              readingAreas.length &&
+              !meter?.enabled,
+          ),
+        );
+    } finally {
+      savingSettingsRef.current = false;
+      setBusy(false);
+    }
+  };
+  const saveButton = (
+    <button
+      className="button primary"
+      onClick={() => void saveSettings()}
+      disabled={
+        !connectedCamera ||
+        busy ||
+        capturing ||
+        photoSettingsPending ||
+        (proposal && !lightMode
+          ? !canSaveProfile
+          : !canSaveProfile && !photoSettingsDirty)
+      }
+    >
+      {t(proposal && !lightMode ? "Accept and continue" : "Save settings")}
+    </button>
+  );
+  const captureProgress = showCaptureProgress && (
+    <span className="capture-progress" role="status">
+      <LoaderCircle size={16} aria-hidden="true" />
+      {t(expectedPhoto ? "Loading new photo…" : "Taking photo…")}
+    </span>
+  );
+  const photoAction = connectedCamera && (
+    <button
+      type="button"
+      className="button secondary small"
+      disabled={busy || capturing || photoSettingsPending || cameraUnavailable}
+      onClick={async () => {
+        try {
+          if (photoSettingsRef.current)
+            await photoSettingsRef.current.takePhoto();
+          else await capture();
+        } catch (e) {
+          setError((e as Error).message);
+        }
+      }}
+    >
+      <Camera size={16} aria-hidden="true" />
+      {t(photoSettingsDirty ? "Save and take photo" : "Take new photo")}
+    </button>
+  );
+  return (
+    <div className="app-shell">
+      {
+        <aside className="sidebar">
+          <div className="brand">
+            <img
+              className="brand-mark"
+              src={logo}
+              alt=""
+              width={82}
+              height={82}
+            />
+            <div>
+              <b>AI on the HA</b>
+              <span>{t("METER READER")}</span>
+            </div>
+          </div>
+          <button
+            aria-current={tab === "overview" ? "page" : undefined}
+            className={`nav-item ${tab === "overview" || tab === "meter" ? "active" : ""}`}
+            onClick={() => setTab("overview")}
+          >
+            <LayoutDashboard size={17} />
+            {t("Overview")}{" "}
+          </button>
+          <button
+            aria-current={tab === "device" ? "page" : undefined}
+            className={`nav-item ${tab === "device" ? "active" : ""}`}
+            onClick={() => setTab("device")}
+          >
+            <Radio size={17} />
+            {t("Cameras")}{" "}
+            {devices.some((d) => d.update_available) && (
+              <span
+                className="nav-count"
+                title={t("Update firmware")}
+                aria-hidden="true"
+              >
+                ↑
+              </span>
+            )}
+          </button>
+          <button
+            aria-current={tab === "settings" ? "page" : undefined}
+            className={`nav-item ${tab === "settings" ? "active" : ""}`}
+            onClick={() => setTab("settings")}
+          >
+            <Settings size={17} />
+            {t("Settings")}
+          </button>
+          <div className="sidebar-bottom">
+            <div className="sidebar-note">
+              <span className="tiny-dot" />
+              {t("LOCAL WORKSPACE")}
+              <p>{t("Images and meter settings stay on this server.")}</p>
+            </div>
+            <div className="sidebar-version">
+              {t("WORKBENCH")} <span>{system?.version || "0.1.0-dev"}</span>
+            </div>
+          </div>
+        </aside>
+      }
+      <main className="main">
+        <header className="topbar">
+          <Breadcrumbs ancestors={ancestors} current={currentPage} />
+          {topActions}
+        </header>
+        <div className="content">
+          {
+            <PageHeader
+              title={
+                detail && meter ? (
+                  <MeterTitle
+                    key={meter.id}
+                    name={meter.name}
+                    save={(name) => renameMeter(meter, name)}
+                  />
+                ) : (
+                  <h1>
+                    {tab === "device"
+                      ? t("Cameras")
+                      : tab === "settings"
+                        ? t("Settings")
+                        : t("Overview")}
+                  </h1>
+                )
+              }
+              description={
+                editing
+                  ? undefined
+                  : detail
+                    ? meter?.quantity === "generic"
+                      ? t("Reading history")
+                      : t("Consumption and readings")
+                    : tab === "device"
+                      ? devices.some((d) => d.update_available)
+                        ? t("A camera update is available.")
+                        : t("Manage connections and camera software.")
+                      : undefined
+              }
+              actions={
+                tab !== "settings" &&
+                (detail || meters.length > 0 || tab === "device") ? (
+                  <>
+                    {detail && meter && !editing && (
+                      <>
+                        <OverflowMenu
+                          header
+                          label={t("More meter actions")}
+                          actions={[
+                            {
+                              label: t("Delete meter"),
+                              destructive: true,
+                              run: () => {
+                                setError("");
+                                setMeterToDelete(meter);
+                              },
+                            },
+                          ]}
+                        />
+                        <button
+                          className="button secondary"
+                          onClick={openSettings}
+                        >
+                          <Settings size={17} /> {t("Meter settings")}
+                        </button>
+                      </>
+                    )}
+                    {!detail && (meters.length > 0 || tab === "device") && (
+                      <button
+                        className="button primary"
+                        onClick={() =>
+                          tab === "device"
+                            ? setCameraRegistration("create")
+                            : setShowWizard(true)
+                        }
+                      >
+                        <Plus size={17} />
+                        {t(tab === "device" ? "Add camera" : "Add meter")}
+                      </button>
+                    )}
+                  </>
+                ) : undefined
+              }
+            />
+          }
+          {error && !showBaseline ? (
+            <AlertBanner
+              kind="danger"
+              message={error}
+              dismiss={() => {
+                setError("");
+                dismissLastFailure(true);
+              }}
+            />
+          ) : editing &&
+            meter?.last_job_state === "failed" &&
+            !capturing &&
+            !dismissedLastFailure &&
+            !notice ? (
+            <AlertBanner
+              kind="warning"
+              message={captureFailure(meter.last_job_error ?? null)}
+              dismiss={() => dismissLastFailure(true)}
+            />
+          ) : detail &&
+            !editing &&
+            readingWarning &&
+            dismissedReadingWarning !== readingWarningId ? (
+            <AlertBanner
+              kind="warning"
+              message={readingWarning}
+              detail={
+                meter?.latest_analysis === "invalid" &&
+                meter.latest_analysis_reason
+                  ? t(meter.latest_analysis_reason)
+                  : undefined
+              }
+              dismiss={() => dismissReadingWarning(readingWarningId)}
+            />
+          ) : detail && !editing && meter && !meter.enabled && !notice ? (
+            <AlertBanner
+              kind="warning"
+              message="Automatic reading is turned off."
+            >
+              <a
+                href={workspaceHash("meter", meter.id, true, true)}
+                onClick={(event) => {
+                  if (
+                    event.ctrlKey ||
+                    event.metaKey ||
+                    event.altKey ||
+                    event.shiftKey
+                  )
+                    return;
+                  event.preventDefault();
+                  jumpToInterval.current = true;
+                  openSettings();
+                }}
+              >
+                {t("Set capture interval")}
+              </a>
+            </AlertBanner>
+          ) : !error ? (
+            <AlertBanner message={notice} dismiss={() => setNotice("")} />
+          ) : null}
+          {tab === "settings" ? (
+            <WorkspaceSettings api={api} />
+          ) : !meters.length && tab !== "device" ? (
+            <section className="empty-card">
+              <div className="empty-art">
+                <div className="art-ring r1" />
+                <div className="art-ring r2" />
+                <div className="meter-illustration">
+                  <Gauge size={44} />
+                  <span />
+                </div>
+              </div>
+              <div className="eyebrow">{t("GET STARTED")}</div>
+              <h2>{t("Start with your first meter")}</h2>
+              <p>
+                {t(
+                  "Choose your meter, connect its camera and mark the digits on the first photo.",
+                )}{" "}
+              </p>
+              <div className="empty-actions">
+                <button
+                  className="button primary"
+                  onClick={() => setShowWizard(true)}
+                >
+                  <Plus size={16} />
+                  {t("Add meter")}{" "}
+                </button>
+              </div>
+              <div className="empty-hint">
+                {t("Your photos stay on this server.")}
+              </div>
+            </section>
+          ) : tab === "overview" ? (
+            <UsageOverview
+              meters={meters}
+              devices={devices}
+              load={api}
+              select={selectMeter}
+              rename={renameMeter}
+            />
+          ) : tab === "device" ? (
+            <section className="camera-list" aria-label={t("Your cameras")}>
+              <CameraCards>
+                {devices.map((d) => {
+                  const assigned = meters.filter((m) => m.device_id === d.id);
+                  const latestMeter = assigned
+                    .filter((m) => m.last_capture_id)
+                    .sort((a, b) =>
+                      (b.last_capture_at ?? "").localeCompare(
+                        a.last_capture_at ?? "",
+                      ),
+                    )[0];
+                  const openNewFirmware = newSetupDeviceId === d.id;
+                  const isNewSetup = d.setup_draft && openNewFirmware;
+                  const draftMeter = isNewSetup
+                    ? meters.find((entry) => entry.device_id === d.id)
+                    : undefined;
+                  const draftBoard = d.board;
+                  const draftQuantity = draftMeter?.quantity;
+                  const canResumeSetup =
+                    draftMeter &&
+                    (draftBoard === "esp32cam-ai-thinker" ||
+                      draftBoard === "xiao-esp32s3-sense") &&
+                    (draftQuantity === "water" ||
+                      draftQuantity === "gas" ||
+                      draftQuantity === "energy" ||
+                      draftQuantity === "generic");
+                  return (
+                    <article
+                      className="panel device-row"
+                      key={d.id}
+                      id={"camera-" + d.id}
+                    >
+                      <header className="camera-identity">
+                        <div className="camera-list-preview">
+                          {latestMeter ? (
+                            <button
+                              type="button"
+                              className="camera-photo-open"
+                              aria-label={t("Enlarge photo of {name}", {
+                                name: d.name,
+                              })}
+                              onClick={() =>
+                                setCameraPhoto({
+                                  path: `/captures/${latestMeter.last_capture_id}/image?revision=${latestMeter.profile_revision}`,
+                                  title: t("Latest photo of {name}", {
+                                    name: d.name,
+                                  }),
+                                })
+                              }
+                            >
+                              <Photo
+                                load={api}
+                                path={`/captures/${latestMeter.last_capture_id}/thumbnail?revision=${latestMeter.profile_revision}`}
+                                alt={t("Latest photo of {name}", {
+                                  name: d.name,
+                                })}
+                              />
+                            </button>
+                          ) : (
+                            <div
+                              className="camera-preview-placeholder"
+                              role="img"
+                              aria-label={t("No camera photo yet")}
+                            >
+                              <Camera size={24} aria-hidden="true" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="camera-identity-copy">
+                          <MeterTitle
+                            name={d.name}
+                            heading="h2"
+                            entity="camera"
+                            save={(name) => renameCamera(d, name)}
+                          />
+                        </div>
+                        <div className="camera-card-actions">
+                          <CameraStatus
+                            state={reachability[d.id]}
+                            usb={
+                              usbDevices.has(d.id)
+                                ? usbPorts.includes(usbDevices.get(d.id)!)
+                                : undefined
+                            }
+                          />
+                          <OverflowMenu
+                            label={t("More camera actions")}
+                            actions={[
+                              {
+                                label: d.native_host
+                                  ? t("Check connection")
+                                  : t("Connect camera"),
+                                run: () =>
+                                  setLink({
+                                    device: d,
+                                    auto:
+                                      !d.native_host && assigned.length === 1,
+                                  }),
+                              },
+                              ...(d.board === "external-camera"
+                                ? []
+                                : [
+                                    {
+                                      label: t("Prepare USB firmware"),
+                                      run: () =>
+                                        setUsbRequests((current) => ({
+                                          ...current,
+                                          [d.id]: (current[d.id] ?? 0) + 1,
+                                        })),
+                                    },
+                                  ]),
+                              {
+                                label: t("Device details"),
+                                run: () => setDeviceDetails(d),
+                              },
+                              {
+                                label: t("Delete camera"),
+                                destructive: true,
+                                run: () => {
+                                  setError("");
+                                  setDeleteTarget(d);
+                                },
+                              },
+                            ]}
+                          />
+                        </div>
+                        <div className="camera-metadata">
+                          <div className="camera-assigned-meters">
+                            {assigned.length ? (
+                              <>
+                                {t("Assigned to")}{" "}
+                                {assigned.map((m, index) => (
+                                  <span key={m.id}>
+                                    {index > 0 && ", "}
+                                    <a
+                                      href={workspaceHash(
+                                        "meter",
+                                        m.id,
+                                        false,
+                                        false,
+                                      )}
+                                      onClick={(e) => {
+                                        if (
+                                          e.metaKey ||
+                                          e.ctrlKey ||
+                                          e.shiftKey ||
+                                          e.altKey
+                                        )
+                                          return;
+                                        e.preventDefault();
+                                        selectMeter(m);
+                                      }}
+                                    >
+                                      {m.name}
+                                    </a>
+                                  </span>
+                                ))}
+                              </>
+                            ) : (
+                              t("No meter assigned")
+                            )}
+                          </div>
+                          {latestMeter?.last_capture_at && (
+                            <small className="camera-capture-date">
+                              {t("Last capture")} ·{" "}
+                              <PhotoTimestamp
+                                inline
+                                at={latestMeter.last_capture_at}
+                              />
+                            </small>
+                          )}
+                          {d.setup_draft && (
+                            <small>{t("Setup incomplete")}</small>
+                          )}
+                        </div>
+                      </header>
+                      {d.board !== "external-camera" && (
+                        <Firmware
+                          onConnect={(host) =>
+                            setLink({
+                              device: d,
+                              host,
+                              auto: true,
+                              newSetup: isNewSetup,
+                            })
+                          }
+                          deviceId={d.id}
+                          name={d.name}
+                          api={api}
+                          usbRequest={usbRequests[d.id] ?? 0}
+                          currentVersion={d.firmware_version}
+                          initiallyOpen={openNewFirmware}
+                          paired={!!d.native_host}
+                          updateAvailable={d.update_available}
+                          onPrevious={
+                            canResumeSetup
+                              ? async () => {
+                                  if (!(await removeCamera(d, true)))
+                                    return false;
+                                  setUsbSetup({
+                                    meterName: draftMeter.name,
+                                    quantity: draftQuantity,
+                                    unit: draftMeter.unit,
+                                    board: draftBoard,
+                                    url: null,
+                                    usb: true,
+                                  });
+                                  setNewSetupDeviceId("");
+                                  setNotice("");
+                                  setShowWizard(true);
+                                  return true;
+                                }
+                              : undefined
+                          }
+                          onDiscardSetup={
+                            isNewSetup ? () => removeCamera(d, true) : undefined
+                          }
+                          onKeepSetup={
+                            d.setup_draft ? () => keepCamera(d) : undefined
+                          }
+                          onClose={() => {
+                            setNewSetupDeviceId("");
+                            setUsbSetup(undefined);
+                            void refresh();
+                          }}
+                        />
+                      )}
+                    </article>
+                  );
+                })}
+              </CameraCards>
+              {!devices.length && <p>{t("No devices registered yet.")}</p>}
+              <aside className="panel camera-resources">
+                <div className="resource-row">
+                  <IconHeading
+                    icon={<FileText size={20} />}
+                    title={<h2>{t("Diagnostics")}</h2>}
+                    subtitle={t(
+                      "Versions, storage and activity counts only. No photos, addresses or meter readings.",
+                    )}
+                  />
+                  <button
+                    className="text-button"
+                    onClick={async () => {
+                      try {
+                        const report = await api<object>("/diagnostics");
+                        const href = URL.createObjectURL(
+                          new Blob([JSON.stringify(report, null, 2)], {
+                            type: "application/json",
+                          }),
+                        );
+                        const a = document.createElement("a");
+                        a.href = href;
+                        a.download = "meter-diagnostics.json";
+                        a.click();
+                        window.setTimeout(
+                          () => URL.revokeObjectURL(href),
+                          1000,
+                        );
+                      } catch (e) {
+                        setError((e as Error).message);
+                      }
+                    }}
+                  >
+                    {t("Download diagnostics")}{" "}
+                  </button>
+                </div>{" "}
+              </aside>
+            </section>
+          ) : !editing && meter ? (
+            <Consumption
+              key={meter.id}
+              meter={meter}
+              refresh={refresh}
+              api={api}
+              record={
+                connectedCamera ? () => openReadingCorrection(meter) : undefined
+              }
+            />
+          ) : (
+            <>
+              <div className="camera-setup meter-editor">
+                {camera && (
+                  <section className="panel meter-camera-assignment">
+                    <div>
+                      <h2>{t("Current camera")}</h2>
+                      <div className="camera-name-status">
+                        <strong>{camera.name}</strong>
+                        <CameraStatus state={reachability[camera.id]} />
+                      </div>
+                      {!connectedCamera && (
+                        <p role="status">{t("Connect a camera first")}</p>
+                      )}
+                      {meter?.camera_calibration_required && (
+                        <p role="status">
+                          {t(
+                            "Set up the reading areas on a new photo before enabling automatic reading again.",
+                          )}
+                        </p>
+                      )}
+                    </div>
+                    {!connectedCamera && (
+                      <button
+                        className="button secondary"
+                        disabled={busy}
+                        onClick={() => setLink({ device: camera, auto: true })}
+                      >
+                        {t("Connect camera")}
+                      </button>
+                    )}
+                    <button
+                      className="button secondary"
+                      disabled={busy || capturing}
+                      onClick={() =>
+                        meter &&
+                        setCameraRegistration({
+                          meterId: meter.id,
+                          deviceId: camera.id,
+                          name: camera.name,
+                        })
+                      }
+                    >
+                      {t("Replace camera")}
+                    </button>
+                  </section>
+                )}
+                <fieldset
+                  className="calibration-lock"
+                  disabled={busy || photoSettingsPending || !connectedCamera}
+                >
+                  <div className="workspace-grid calibration-grid">
+                    <section className="panel image-panel">
+                      <div
+                        className="reference-head"
+                        data-capture-id={activeCapture}
+                      >
+                        <div className="reference-summary">
+                          <strong>{t("Photo")}</strong>
+                          {selectedCapture && (
+                            <span>{fmt(selectedCapture.created_at)}</span>
+                          )}
+                        </div>
+                        {selectedCapture && photoAction}
+                      </div>
+                      {selectedCapture && connectedCamera ? (
+                        <>
+                          <Frame
+                            key={activeCapture}
+                            {...imageBox}
+                            previewAngle={orientationPreview}
+                            overlay={captureProgress}
+                            dial={digitKind === "dial"}
+                            onDraw={addRegion}
+                            drawing={
+                              drawingLandmark ||
+                              (!lightMode &&
+                                digitPlace !== null &&
+                                digitKind !== null &&
+                                orientationPreview === 0 &&
+                                !readingAreas.some(
+                                  (a) => a.decimal_place === digitPlace,
+                                ) &&
+                                !alignedView &&
+                                !regionDraft)
+                            }
+                            onBlank={() => {
+                              if (!lightMode) selectDigit(null);
+                            }}
+                          >
+                            {image ? (
+                              <>
+                                <img
+                                  src={image}
+                                  onLoad={(event) => {
+                                    setImageSize({
+                                      width: event.currentTarget.naturalWidth,
+                                      height: event.currentTarget.naturalHeight,
+                                    });
+                                    setLoadedImage(image);
+                                    setExpectedPhoto((id) =>
+                                      id === selectedCapture.id ? "" : id,
+                                    );
+                                  }}
+                                  alt={t("Meter photo taken {value}", {
+                                    value: fmt(selectedCapture.created_at),
+                                  })}
+                                  onError={() => {
+                                    setExpectedPhoto((id) =>
+                                      id === selectedCapture.id ? "" : id,
+                                    );
+                                    setError(
+                                      t(
+                                        "Could not load the new reference photo.",
+                                      ),
+                                    );
+                                  }}
+                                  draggable={false}
+                                />
+                                {showAreas &&
+                                  displayAreas.map((r) => (
+                                    <RegionFrame
+                                      key={r.id}
+                                      region={r}
+                                      unit={meter?.unit ?? ""}
+                                      width={imageBox.width}
+                                      height={imageBox.height}
+                                      dx={
+                                        useRegistration ? 0 : (offset?.dx ?? 0)
+                                      }
+                                      dy={
+                                        useRegistration ? 0 : (offset?.dy ?? 0)
+                                      }
+                                      current={
+                                        !lightMode &&
+                                        (regionDraft?.id === r.id ||
+                                          (digitPlace !== null &&
+                                            r.kind !== "anchor" &&
+                                            r.decimal_place === digitPlace))
+                                      }
+                                      readOnly={lightMode || alignedView}
+                                      overview={lightMode}
+                                      disabled={
+                                        !!regionDraft ||
+                                        busy ||
+                                        orientationPreview !== 0
+                                      }
+                                      edit={() => activateRegion(r)}
+                                      change={(next) => {
+                                        setProfile(
+                                          profile.map((a) =>
+                                            a.id === next.id ? next : a,
+                                          ),
+                                        );
+                                        setProfileDirty(true);
+                                        setPreview(null);
+                                      }}
+                                    />
+                                  ))}
+                              </>
+                            ) : (
+                              <div className="image-loading">
+                                {t("Loading secured image…")}{" "}
+                              </div>
+                            )}
+                          </Frame>
+                          <div className="photo-adjustment-row">
+                            {orientationControls}
+                            {!!image && !alignedView && (
+                              <PhotoOrientation
+                                key={activeCapture + ":" + rotation}
+                                angle={rotation}
+                                preview={setOrientationPreview}
+                                change={applyRotation}
+                              />
+                            )}
+                          </div>
+                          {!!image && !alignedView && (
+                            <div className="photo-caption">
+                              <span>
+                                {lightMode
+                                  ? t("Test photo") +
+                                    " · " +
+                                    imageBox.width +
+                                    " × " +
+                                    imageBox.height +
+                                    " px"
+                                  : digitPlace !== null &&
+                                      readingAreas.some(
+                                        (a) => a.decimal_place === digitPlace,
+                                      )
+                                    ? t("Drag to move. Resize with the handle.")
+                                    : digitPlace !== null && digitKind
+                                      ? t("Draw the frame on the photo.") +
+                                        " · " +
+                                        placeValue(digitPlace) +
+                                        " " +
+                                        meter?.unit
+                                      : ""}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={!!regionDraft}
+                                onClick={() => applyRotation(0)}
+                              >
+                                {t("Reset")}
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <div className="image-placeholder">
+                          <div className="placeholder-icon">
+                            <ImagePlus size={24} />
+                          </div>
+                          <b>
+                            {t(
+                              connectedCamera
+                                ? "No camera photo yet"
+                                : "Connect a camera first",
+                            )}
+                          </b>
+                          <span>
+                            {t(
+                              "Take a photo with your camera, then mark the digits or dials.",
+                            )}{" "}
+                          </span>
+                          {captureProgress}
+                          {photoAction}
+                        </div>
+                      )}
+                      {((projectedCurrent && projectedPhoto?.warning) ||
+                        landmarkCount === 1 ||
+                        drawingLandmark) &&
+                        !regionDraft && (
+                          <div className="photo-alignment-hint">
+                            <p role="status">
+                              {t(
+                                drawingLandmark
+                                  ? "Draw a frame around a fixed mark on the meter face, such as a logo or unit symbol. Place the two marks far apart."
+                                  : landmarkCount === 1
+                                    ? "Add a second fixed landmark before saving."
+                                    : incompatiblePhoto
+                                      ? "This photo has different dimensions. Check the reading areas."
+                                      : "This photo could not be aligned. Check the reading areas.",
+                              )}
+                            </p>
+                            <button
+                              type="button"
+                              className="button secondary small"
+                              disabled={
+                                !image ||
+                                alignedView ||
+                                (landmarkCount < 2 && profile.length >= 16)
+                              }
+                              onClick={() => {
+                                setLightMode(false);
+                                selectDigit(null);
+                                if (drawingLandmark) setMarkingCapture("");
+                                else if (landmarkCount === 2)
+                                  setRegionDraft(
+                                    profile.find((r) => r.kind === "anchor")!,
+                                  );
+                                else setMarkingCapture(activeCapture);
+                              }}
+                            >
+                              {t(
+                                drawingLandmark
+                                  ? "Cancel"
+                                  : landmarkCount === 2
+                                    ? "Check alignment marks"
+                                    : "Add fixed landmark",
+                              )}
+                            </button>
+                          </div>
+                        )}
+                    </section>
+                    <aside
+                      className="camera-inspector"
+                      onClick={(e) => {
+                        if (
+                          e.target instanceof Element &&
+                          e.target.closest(
+                            "button,input,label,select,summary,option,[role=button]",
+                          )
+                        )
+                          return;
+                        selectDigit(null);
+                      }}
+                    >
+                      <div
+                        className="camera-tabs"
+                        role="group"
+                        aria-label={t("Switch view")}
+                      >
+                        <button
+                          aria-pressed={lightMode}
+                          disabled={!!regionDraft}
+                          onClick={() => setLightMode(true)}
+                        >
+                          {t("Light and picture")}
+                        </button>
+                        <h2>
+                          <button
+                            aria-pressed={!lightMode}
+                            onClick={() => setLightMode(false)}
+                          >
+                            {t("Reading areas")}
+                          </button>
+                        </h2>
+                      </div>
+                      <div hidden={!lightMode}>
+                        {camera?.native_host ? (
+                          <PhotoControls
+                            key={camera.id}
+                            api={api}
+                            deviceId={camera.id}
+                            settingsRef={photoSettingsRef}
+                            onDirtyChange={setPhotoSettingsDirty}
+                            onPendingChange={onPhotoSettingsPending}
+                            onPreparingPhoto={setPreparingPhoto}
+                            dim={camera.dimmable}
+                            autonomous={camera.autonomous_capture}
+                            light={camera.board === "esp32cam-ai-thinker"}
+                            disabled={busy || capturing}
+                            capture={() => capture()}
+                          />
+                        ) : (
+                          <>
+                            <p>
+                              {t(
+                                "Adjust lighting and image settings on the camera itself.",
+                              )}
+                            </p>
+                          </>
+                        )}
+                      </div>
+                      {selectedCapture && proposalStatus && (
+                        <p role="status" className="area-detection-status">
+                          {t(
+                            proposalStatus === "loading"
+                              ? "Detecting reading areas…"
+                              : proposalStatus === "empty"
+                                ? "No reading areas found. Try a new photo or mark areas manually."
+                                : "Reading area detection failed. Try a new photo or mark areas manually.",
+                          )}
+                        </p>
+                      )}
+                      <div hidden={lightMode}>
+                        <DigitLayout
+                          headerAction={
+                            selectedCapture && (
+                              <button
+                                type="button"
+                                className="button secondary small digit-detection"
+                                disabled={
+                                  capturing ||
+                                  !!regionDraft ||
+                                  !!proposal ||
+                                  proposalStatus === "loading" ||
+                                  loadedProfile !== meter?.id ||
+                                  orientationPreview !== 0
+                                }
+                                onClick={requestAreas}
+                              >
+                                {t("Detect reading areas again")}
+                              </button>
+                            )
+                          }
+                          review={
+                            proposal && (
+                              <section className="area-suggestion-review">
+                                <h3>{t("Review suggested reading areas")}</h3>
+                                <ol>
+                                  <li>
+                                    {t(
+                                      "Check the frames on the photo and their assigned digit positions. Adjust the frames if needed.",
+                                    )}
+                                  </li>
+                                  <li>
+                                    {t(
+                                      "Check the order of the meter digits and the decimal point. Move the digits if needed.",
+                                    )}
+                                    {pendingUncertain.length === 0 && (
+                                      <p
+                                        role="status"
+                                        className="area-suggestion-next"
+                                      >
+                                        {t(
+                                          proposal.uncertain.length
+                                            ? "Positions confirmed. Review the frames before accepting."
+                                            : "When everything looks right, accept the suggestions.",
+                                        )}
+                                      </p>
+                                    )}
+                                    <div className="proposal-actions">
+                                      {pendingUncertain.length > 0 && (
+                                        <button
+                                          type="button"
+                                          className="button secondary small"
+                                          onClick={() =>
+                                            setProposal(
+                                              (current) =>
+                                                current && {
+                                                  ...current,
+                                                  confirmed: [
+                                                    ...current.uncertain,
+                                                  ],
+                                                },
+                                            )
+                                          }
+                                        >
+                                          {t(
+                                            pendingUncertain.length === 1
+                                              ? "Confirm position"
+                                              : "Confirm positions",
+                                          )}
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        className="button secondary small"
+                                        onClick={discardProposal}
+                                      >
+                                        {t("Discard suggestions")}
+                                      </button>
+                                    </div>
+                                  </li>
+                                </ol>
+                              </section>
+                            )
+                          }
+                          result={
+                            selectedRegion &&
+                            showAreas &&
+                            image && (
+                              <div className="digit-result" aria-live="polite">
+                                <strong>
+                                  {draftError
+                                    ? t("Recognition unavailable")
+                                    : resultDigit != null
+                                      ? t("Detected · {value}", {
+                                          value: resultDigit,
+                                        })
+                                      : !draftPreview
+                                        ? t("Recognizing…")
+                                        : t("Unclear · adjust the frame")}
+                                </strong>
+                                <svg
+                                  width={Math.min(
+                                    112,
+                                    (74 * selectedRegion.width) /
+                                      selectedRegion.height,
+                                  )}
+                                  height={Math.min(
+                                    74,
+                                    (112 * selectedRegion.height) /
+                                      selectedRegion.width,
+                                  )}
+                                  aria-label={t("Selected crop")}
+                                  role="img"
+                                  viewBox={[
+                                    selectedRegion.x +
+                                      (alignedView && !useRegistration
+                                        ? (offset?.dx ?? 0)
+                                        : 0),
+                                    selectedRegion.y +
+                                      (alignedView && !useRegistration
+                                        ? (offset?.dy ?? 0)
+                                        : 0),
+                                    selectedRegion.width,
+                                    selectedRegion.height,
+                                  ].join(" ")}
+                                >
+                                  <image
+                                    href={image}
+                                    width={imageBox.width}
+                                    height={imageBox.height}
+                                  />
+                                </svg>
+                              </div>
+                            )
+                          }
+                          readingValue={draftPreview?.candidate_value}
+                          regionDigits={draftDigits}
+                          key={meter?.id}
+                          areas={readingAreas}
+                          place={digitPlace}
+                          select={(position) => {
+                            const area = readingAreas.find(
+                              (r) => r.decimal_place === position,
+                            );
+                            if (alignedView && area) activateRegion(area);
+                            else selectDigit(position);
+                          }}
+                          selectReadOnly={
+                            alignedView && showAreas && !regionDraft
+                          }
+                          move={moveDigit}
+                          remove={removeDigit}
+                          clear={clearDigit}
+                          whole={wholeDigits}
+                          setWhole={(count) => {
+                            setWholeDigits(count);
+                            if (count > wholeDigits) setRemovedDigits(null);
+                          }}
+                          undo={undoDigitRemoval}
+                          canUndo={
+                            !!removedDigits && profile === removedDigits.after
+                          }
+                          kind={digitKind}
+                          chooseKind={chooseDigitKind}
+                          disabled={!!regionDraft || alignedView}
+                          canDraw={!!image && !alignedView}
+                        />
+                        <section className="camera-extras">
+                          {selectedRegion && !regionDraft && (
+                            <button
+                              className="button secondary"
+                              disabled={alignedView}
+                              onClick={() => setRegionDraft(selectedRegion)}
+                            >
+                              {t("Adjust the frame")}
+                            </button>
+                          )}
+                          {regionDraft && (
+                            <RegionEditor
+                              draft={regionDraft}
+                              remove={
+                                regionDraft.kind === "anchor" &&
+                                profile.some((r) => r.id === regionDraft.id)
+                                  ? () => {
+                                      setProfile(
+                                        profile.filter(
+                                          (r) => r.id !== regionDraft.id,
+                                        ),
+                                      );
+                                      setProfileDirty(true);
+                                      setRegionDraft(null);
+                                      setPreview(null);
+                                    }
+                                  : undefined
+                              }
+                              profile={profile}
+                              change={setRegionDraft}
+                              cancel={() => setRegionDraft(null)}
+                              unit={meter?.unit ?? ""}
+                              {...imageBox}
+                              apply={() => {
+                                const next = squareRegion(
+                                  regionDraft,
+                                  imageBox.width,
+                                  imageBox.height,
+                                );
+                                setProfile(
+                                  profile.some((r) => r.id === regionDraft.id)
+                                    ? profile.map((r) =>
+                                        r.id === regionDraft.id ? next : r,
+                                      )
+                                    : [...profile, next],
+                                );
+                                setProfileDirty(true);
+                                setPreview(null);
+                                setRegionDraft(null);
+                              }}
+                            />
+                          )}
+                        </section>
+                      </div>
+                    </aside>
+                    <div className="calibration-footer">
+                      {lightMode ? (
+                        saveButton
+                      ) : (
+                        <>
+                          <div
+                            className={
+                              "digit-status " +
+                              (missingDigits.length ||
+                              landmarkCount === 1 ||
+                              pendingUncertain.length ||
+                              !displayedValue
+                                ? "warning"
+                                : "ready")
+                            }
+                            role="status"
+                          >
+                            {missingDigits.length
+                              ? missingDigits.length === 1
+                                ? t("Mark the missing positions: {values}.", {
+                                    values:
+                                      placeValue(missingDigits[0]) +
+                                      " " +
+                                      meter?.unit,
+                                  })
+                                : t("Mark the missing positions: {values}.", {
+                                    values: new Intl.ListFormat(locale).format(
+                                      missingDigits.map(
+                                        (p) =>
+                                          placeValue(p) + " " + meter?.unit,
+                                      ),
+                                    ),
+                                  })
+                              : landmarkCount === 1
+                                ? t(
+                                    "Add a second fixed landmark before saving.",
+                                  )
+                                : pendingUncertain.length
+                                  ? t(
+                                      "Confirm the suggested positions before accepting.",
+                                    )
+                                  : displayedValue
+                                    ? t("Preview · {value}", {
+                                        value:
+                                          reading(displayedValue) +
+                                          " " +
+                                          meter?.unit,
+                                      })
+                                    : draftError
+                                      ? t("Recognition unavailable")
+                                      : !draftPreview
+                                        ? t("Recognizing…")
+                                        : t(
+                                            "Check the unclear digits in the photo.",
+                                          )}
+                          </div>
+                          {saveButton}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </fieldset>
+                {meter && (
+                  <section className="automatic-reading">
+                    <h2 tabIndex={-1}>{t("Automatic reading")}</h2>
+                    <CaptureInterval
+                      key={meter.id}
+                      enabled={meter.enabled}
+                      seconds={meter.interval_seconds}
+                      connected={connectedCamera}
+                      calibrationRequired={meter.camera_calibration_required}
+                      save={saveInterval}
+                    />
+                    <ReadingLimit
+                      key={meter.id + "/" + meter.max_increase_per_hour}
+                      meter={meter}
+                      save={async (value) => {
+                        const updated = await api<Meter>(
+                          `/meters/${meter.id}`,
+                          {
+                            method: "PATCH",
+                            body: JSON.stringify({
+                              max_increase_per_hour: value,
+                            }),
+                          },
+                        );
+                        setMeters((current) =>
+                          current.map((item) =>
+                            item.id === meter.id
+                              ? {
+                                  ...item,
+                                  max_increase_per_hour:
+                                    updated.max_increase_per_hour,
+                                }
+                              : item,
+                          ),
+                        );
+                      }}
+                    />
+                  </section>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+      {cameraRegistration && (
+        <CameraRegistration
+          current={
+            cameraRegistration === "create"
+              ? undefined
+              : cameraRegistration.name
+          }
+          cameras={unassignedCameras}
+          close={() => setCameraRegistration(null)}
+          submit={registerCamera}
+        />
+      )}
+      {showWizard && (
+        <Suspense fallback={null}>
+          <Setup
+            close={() => {
+              setUsbSetup(undefined);
+              setShowWizard(false);
+            }}
+            resume={usbSetup}
+            busy={busy}
+            save={createWizard}
+            meterNames={meters.map((meter) => meter.name)}
+            httpCameraAvailable={!!system?.camera_networks_configured}
+            registeredCameras={unassignedCameras}
+          />
+        </Suspense>
+      )}
+      {feedback.offerInterval && editing && meter && !meter.enabled && (
+        <IntervalOffer
+          seconds={meter.interval_seconds}
+          save={saveInterval}
+          close={() => setNotice(notice)}
+        />
+      )}
+      {cameraPhoto && (
+        <Modal
+          title={cameraPhoto.title}
+          className="camera-photo-lightbox"
+          onClose={() => setCameraPhoto(null)}
+        >
+          <Photo
+            load={api}
+            path={cameraPhoto.path}
+            alt={cameraPhoto.title}
+            showStatus
+          />
+        </Modal>
+      )}
+      {showBaseline && meter && (
+        <Modal
+          title={
+            correction.value === null
+              ? t("Set initial reading")
+              : t("Correct current reading")
+          }
+          busy={busy}
+          onClose={() => setShowBaseline(false)}
+        >
+          <div className="warning-box">
+            <CircleAlert size={18} />
+            <p>
+              {t("You are saving the new meter reading for")}{" "}
+              <b>{meter.name}</b>
+              {t(". This entry stays in your history.")}{" "}
+            </p>
+          </div>
+          {error && (
+            <AlertBanner
+              kind="danger"
+              message={error}
+              dismiss={() => setError("")}
+            />
+          )}
+          <form className="form-stack" onSubmit={submitBaseline}>
+            <label>
+              {t("Confirmed meter value")}
+              {meter.unit && ` (${meter.unit})`}
+              <input
+                name="value"
+                defaultValue={reading(correction.value ?? "")}
+                inputMode="decimal"
+                pattern="[0-9]+([.,][0-9]+)?"
+                placeholder={reading("0.000")}
+                required
+              />
+            </label>
+            <label>
+              {t("Note (optional)")}{" "}
+              <textarea name="reason" rows={3} maxLength={500} />
+            </label>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => setShowBaseline(false)}
+              >
+                {t("Cancel")}{" "}
+              </button>
+              <button disabled={busy} className="button primary">
+                {t("Save reading")}{" "}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      {deviceDetails && (
+        <Modal
+          title={t("Device details")}
+          onClose={() => setDeviceDetails(null)}
+        >
+          <strong>{deviceDetails.name}</strong>
+          <p>
+            {[
+              deviceDetails.board,
+              deviceDetails.native_host ?? deviceDetails.snapshot_url,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {deviceDetails.checked_at && (
+            <p>
+              {t("Last checked")} · {fmt(deviceDetails.checked_at)}
+            </p>
+          )}
+        </Modal>
+      )}
+      {meterToDelete && (
+        <Modal
+          title={t("Delete {name}?", { name: meterToDelete.name })}
+          busy={busy}
+          onClose={() => setMeterToDelete(null)}
+        >
+          <p>
+            {t(
+              "This permanently deletes this meter, its readings, photos and settings. The camera stays available for other meters.",
+            )}
+          </p>
+          {error && (
+            <AlertBanner
+              kind="danger"
+              message={error}
+              dismiss={() => setError("")}
+            />
+          )}
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="button secondary"
+              disabled={busy}
+              onClick={() => setMeterToDelete(null)}
+            >
+              {t("Cancel")}
+            </button>
+            <button
+              type="button"
+              className="button delete-confirm"
+              disabled={busy}
+              onClick={() => void removeMeter(meterToDelete)}
+            >
+              {t("Delete meter")}
+            </button>
+          </div>
+        </Modal>
+      )}
+      {deleteTarget && (
+        <Modal
+          title={t("Delete {name}?", { name: deleteTarget.name })}
+          busy={busy}
+          onClose={() => setDeleteTarget(null)}
+        >
+          <p>
+            {t(
+              "This permanently removes the camera, its linked meters, their photos and readings, and the camera’s saved Wi-Fi details from this app.",
+            )}
+          </p>
+          {meters.some((entry) => entry.device_id === deleteTarget.id) && (
+            <ul>
+              {meters
+                .filter((entry) => entry.device_id === deleteTarget.id)
+                .map((entry) => (
+                  <li key={entry.id}>{entry.name}</li>
+                ))}
+            </ul>
+          )}
+          {error && (
+            <AlertBanner
+              kind="danger"
+              message={error}
+              dismiss={() => setError("")}
+            />
+          )}
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="button secondary"
+              disabled={busy}
+              onClick={() => setDeleteTarget(null)}
+            >
+              {t("Cancel")}
+            </button>
+            <button
+              type="button"
+              className="button delete-confirm"
+              disabled={busy}
+              onClick={() => void removeCamera(deleteTarget, false)}
+            >
+              {t("Delete camera")}
+            </button>
+          </div>
+        </Modal>
+      )}
+      {link && (
+        <Connection
+          device={link.device}
+          auto={link.auto}
+          bootHost={link.host}
+          meters={meters}
+          selected={selected}
+          configured={
+            !!system?.camera_networks_configured ||
+            !!system?.features.local_camera_pairing
+          }
+          api={api}
+          refresh={refresh}
+          onUsbVerified={(port) => {
+            setUsbDevices((previous) => {
+              const next = new Map(
+                [...previous].filter(
+                  ([, assignedPort]) => assignedPort !== port,
+                ),
+              );
+              next.set(link.device.id, port);
+              return next;
+            });
+            setStatusRefresh((value) => value + 1);
+          }}
+          close={() => setLink(null)}
+          discard={
+            link.newSetup && link.device.setup_draft
+              ? () => removeCamera(link.device, true)
+              : undefined
+          }
+          keep={
+            link.device.setup_draft ? () => keepCamera(link.device) : undefined
+          }
+          open={async (capture) => {
+            if (
+              profileDirty &&
+              !window.confirm(t("Discard unsaved reading areas?"))
+            )
+              return;
+            if (link.device.setup_draft && !(await keepCamera(link.device)))
+              return;
+            setLink(null);
+            if (proposal) discardProposal();
+            dirtyRef.current = false;
+            setProfileDirty(false);
+            setPreview(null);
+            configure(true);
+            setCalibration(true);
+            setSelected(capture.meter_id);
+            setTab("meter");
+            if (selected === capture.meter_id) {
+              activeCaptureRef.current = capture.id;
+              setActiveCapture(capture.id);
+              void loadMeter(capture.meter_id);
+            } else pendingPhoto.current = capture;
+            requestAnimationFrame(() =>
+              document
+                .querySelector(".image-stage, .workspace-grid")
+                ?.scrollIntoView({ block: "start" }),
+            );
+          }}
+        />
+      )}
+    </div>
+  );
+}
+function captureFailure(code: string | null) {
+  switch (code) {
+    case "camera_unreachable":
+      return "The camera did not respond to the encrypted connection. Restart the camera and try again.";
+    case "camera_identity_mismatch":
+      return "This address belongs to a different camera setup.";
+    case "camera_key_rejected":
+      return "The camera rejected the saved key. Install firmware from this setup.";
+    case "camera_invalid_jpeg":
+      return "The camera connected but sent an invalid JPEG.";
+    case "capture_deadline":
+      return "The camera did not finish the photo request in time. Check its connection and try again.";
+    case "photo_disconnected":
+      return "The camera connection closed before a complete photo arrived. Check Wi-Fi and retry.";
+    case "photo_timeout":
+      return "The camera connected but did not send a complete photo.";
+    case "lit_photo_timeout":
+      return "The camera did not send a complete lit photo before its light switched off.";
+    case "light_capture_failed":
+      return "The camera light could not be controlled. Check the installed firmware and light settings.";
+    case "camera_network_denied":
+      return "Allow the camera network in app settings.";
+    default:
+      return "Capture failed. Check camera power and Wi-Fi.";
+  }
+}
+
+export default App;

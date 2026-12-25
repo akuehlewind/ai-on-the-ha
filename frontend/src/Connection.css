@@ -1,0 +1,45 @@
+.connection-flow {
+  display: grid;
+  gap: 20px;
+}
+.connection-flow .setup-step-title,
+.connection-flow .task-progress,
+.connection-flow .alert {
+  margin: 0;
+}
+.connection-flow .guided-setup {
+  gap: 16px;
+}
+.connection-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.connection-modes .connection-mode {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 6px 3px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+.connection-mode[data-selected] {
+  border-color: var(--accent);
+  background: white;
+  color: var(--accent);
+}
+.connection-mode[data-focus-visible] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.connection-flow .connection-keep {
+  margin-inline-end: auto;
+}

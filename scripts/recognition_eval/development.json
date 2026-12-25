@@ -1,0 +1,354 @@
+[
+  {
+    "file": "Water_meter_(aka)_clip.jpg",
+    "sha256": "d3c437aed59b054b5f6b7782224c04614916642d047e352ba750e30ec1263524",
+    "source": "https://commons.wikimedia.org/wiki/File:Water_meter_%28aka%29_clip.jpg",
+    "reader": "wheel",
+    "rotation": 0,
+    "unit": "digits",
+    "expected": "00070812",
+    "boxes": [
+      [
+        74,
+        183,
+        104,
+        242
+      ],
+      [
+        122,
+        183,
+        152,
+        242
+      ],
+      [
+        170,
+        183,
+        202,
+        242
+      ],
+      [
+        218,
+        183,
+        250,
+        242
+      ],
+      [
+        266,
+        183,
+        296,
+        242
+      ],
+      [
+        316,
+        183,
+        348,
+        242
+      ],
+      [
+        362,
+        183,
+        394,
+        242
+      ],
+      [
+        412,
+        183,
+        442,
+        242
+      ]
+    ]
+  },
+  {
+    "file": "Water_meter_(aka)_clip.jpg",
+    "sha256": "d3c437aed59b054b5f6b7782224c04614916642d047e352ba750e30ec1263524",
+    "source": "https://commons.wikimedia.org/wiki/File:Water_meter_%28aka%29_clip.jpg",
+    "reader": "dial",
+    "rotation": 0,
+    "unit": "degrees",
+    "expected": [
+      12
+    ],
+    "boxes": [
+      [
+        379,
+        292,
+        499,
+        412
+      ]
+    ]
+  },
+  {
+    "file": "Water_clock_of_a_house.jpg",
+    "sha256": "a0fac3aa70a1a1bfe20116f4319efa5693ce3d6f0ad9868c0c2281fb00b49723",
+    "source": "https://commons.wikimedia.org/wiki/File:Water_clock_of_a_house.jpg",
+    "reader": "dial",
+    "rotation": 90,
+    "unit": "degrees",
+    "expected": [
+      285,
+      202,
+      265
+    ],
+    "boxes": [
+      [
+        858,
+        2402,
+        1238,
+        2782
+      ],
+      [
+        1250,
+        2615,
+        1653,
+        3018
+      ],
+      [
+        1653,
+        2448,
+        2056,
+        2851
+      ]
+    ]
+  },
+  {
+    "file": "Kromschröder_BK6-4554.jpg",
+    "sha256": "2f05b2828818768e9a2e3b44722d5e36b2c1afcb5dd07f25ad2807525f051451",
+    "source": "https://commons.wikimedia.org/wiki/File:Kromschr%C3%B6der_BK6-4554.jpg",
+    "reader": "wheel",
+    "rotation": 0,
+    "unit": "digits",
+    "expected": "0941286?",
+    "boxes": [
+      [
+        1026,
+        1311,
+        1079,
+        1399
+      ],
+      [
+        1108,
+        1311,
+        1161,
+        1399
+      ],
+      [
+        1191,
+        1311,
+        1244,
+        1399
+      ],
+      [
+        1273,
+        1311,
+        1326,
+        1399
+      ],
+      [
+        1355,
+        1311,
+        1408,
+        1399
+      ],
+      [
+        1438,
+        1311,
+        1491,
+        1399
+      ],
+      [
+        1520,
+        1311,
+        1573,
+        1399
+      ],
+      [
+        1614,
+        1311,
+        1667,
+        1399
+      ]
+    ]
+  },
+  {
+    "file": "StromzaehlerH2a.jpg",
+    "sha256": "df2a1c3dd48a3e42816e6e9be28fd1aa75faff53847efdd24b0eb1f1cc5a4af7",
+    "source": "https://commons.wikimedia.org/wiki/File:StromzaehlerH2a.jpg",
+    "reader": "wheel",
+    "rotation": 0,
+    "unit": "digits",
+    "expected": "0715837",
+    "boxes": [
+      [
+        383,
+        272,
+        446,
+        355
+      ],
+      [
+        453,
+        272,
+        516,
+        355
+      ],
+      [
+        523,
+        272,
+        586,
+        355
+      ],
+      [
+        596,
+        272,
+        658,
+        355
+      ],
+      [
+        668,
+        272,
+        731,
+        355
+      ],
+      [
+        741,
+        272,
+        803,
+        355
+      ],
+      [
+        816,
+        272,
+        878,
+        355
+      ]
+    ]
+  },
+  {
+    "file": "Digitaler_Wasserzaehler.jpg",
+    "sha256": "7d09c04e0e4762e5725cecbc0051ad26aa62cf70094f68320e11661d8fee8d39",
+    "source": "https://commons.wikimedia.org/wiki/File:Digitaler_Wasserzaehler.jpg",
+    "reader": "lcd",
+    "rotation": 0,
+    "unit": "digits",
+    "expected": "000880518",
+    "boxes": [
+      [
+        320,
+        730,
+        393,
+        870
+      ],
+      [
+        404,
+        730,
+        477,
+        870
+      ],
+      [
+        488,
+        730,
+        561,
+        870
+      ],
+      [
+        570,
+        730,
+        643,
+        870
+      ],
+      [
+        651,
+        730,
+        724,
+        870
+      ],
+      [
+        735,
+        730,
+        808,
+        870
+      ],
+      [
+        814,
+        730,
+        887,
+        870
+      ],
+      [
+        898,
+        730,
+        971,
+        870
+      ],
+      [
+        980,
+        730,
+        1052,
+        870
+      ]
+    ]
+  },
+  {
+    "file": "Digitalzähler.jpg",
+    "sha256": "09e1ee32b8a896964d648fc08153fa25b7d3e5861b4d8c91f385e81dc7c03ee3",
+    "source": "https://commons.wikimedia.org/wiki/File:Digitalz%C3%A4hler.jpg",
+    "reader": "lcd",
+    "rotation": 0,
+    "unit": "digits",
+    "expected": "000000",
+    "boxes": [
+      [
+        1265,
+        647,
+        1289,
+        688
+      ],
+      [
+        1289,
+        647,
+        1312,
+        688
+      ],
+      [
+        1312,
+        647,
+        1336,
+        688
+      ],
+      [
+        1336,
+        647,
+        1359,
+        688
+      ],
+      [
+        1359,
+        647,
+        1382,
+        688
+      ],
+      [
+        1382,
+        647,
+        1406,
+        688
+      ]
+    ]
+  },
+  {
+    "file": "Energiezaehler_mit_MID-Kennzeichnung.png",
+    "sha256": "86a8284049d557aee546ade628c59627a299a1c9b59dfc7b8ab4f4fbe0ccd937",
+    "source": "https://commons.wikimedia.org/wiki/File:Energiezaehler_mit_MID-Kennzeichnung.png",
+    "reader": "blank",
+    "rotation": 0,
+    "unit": "digits",
+    "expected": "",
+    "boxes": [
+      [
+        303,
+        143,
+        612,
+        227
+      ]
+    ]
+  }
+]

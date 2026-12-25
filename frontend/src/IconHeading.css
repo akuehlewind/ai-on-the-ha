@@ -1,0 +1,23 @@
+.meter-symbol {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #e8f4fd;
+  color: #227aba;
+}
+.meter-symbol.gas {
+  background: #fff1e0;
+  color: #b24c16;
+}
+.meter-symbol.energy {
+  background: #eeebff;
+  color: #6053bb;
+}
+
+.meter-symbol.generic {
+  background: #e9edf3;
+  color: #53647b;
+}

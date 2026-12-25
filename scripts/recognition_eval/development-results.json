@@ -1,0 +1,274 @@
+[
+  {
+    "file": "Water_meter_(aka)_clip.jpg",
+    "reader": "wheel",
+    "expected": "00070812",
+    "baseline": [
+      null,
+      null,
+      null,
+      7,
+      null,
+      null,
+      1,
+      7
+    ],
+    "experimental": [
+      0,
+      0,
+      0,
+      null,
+      0,
+      8,
+      null,
+      null
+    ],
+    "baseline_score": {
+      "correct": 2,
+      "wrong": 1,
+      "abstain": 5,
+      "region_group": "abstain"
+    },
+    "synthetic_nearest_score": {
+      "correct": 4,
+      "wrong": 4,
+      "abstain": 0,
+      "region_group": "wrong"
+    },
+    "experimental_score": {
+      "correct": 5,
+      "wrong": 0,
+      "abstain": 3,
+      "region_group": "abstain"
+    }
+  },
+  {
+    "file": "Water_meter_(aka)_clip.jpg",
+    "reader": "dial",
+    "expected": [
+      12
+    ],
+    "baseline": [
+      null
+    ],
+    "experimental": [
+      11
+    ],
+    "baseline_score": {
+      "correct": 0,
+      "wrong": 0,
+      "abstain": 1,
+      "region_group": "abstain"
+    },
+    "experimental_score": {
+      "correct": 1,
+      "wrong": 0,
+      "abstain": 0,
+      "region_group": "correct"
+    }
+  },
+  {
+    "file": "Water_clock_of_a_house.jpg",
+    "reader": "dial",
+    "expected": [
+      285,
+      202,
+      265
+    ],
+    "baseline": [
+      null,
+      null,
+      null
+    ],
+    "experimental": [
+      null,
+      null,
+      266
+    ],
+    "baseline_score": {
+      "correct": 0,
+      "wrong": 0,
+      "abstain": 3,
+      "region_group": "abstain"
+    },
+    "experimental_score": {
+      "correct": 1,
+      "wrong": 0,
+      "abstain": 2,
+      "region_group": "abstain"
+    }
+  },
+  {
+    "file": "Kromschr\u00f6der_BK6-4554.jpg",
+    "reader": "wheel",
+    "expected": "0941286?",
+    "baseline": [
+      null,
+      null,
+      4,
+      1,
+      2,
+      null,
+      null,
+      null
+    ],
+    "experimental": [
+      null,
+      null,
+      4,
+      null,
+      2,
+      8,
+      null,
+      null
+    ],
+    "baseline_score": {
+      "correct": 3,
+      "wrong": 0,
+      "abstain": 4,
+      "region_group": "unscored"
+    },
+    "synthetic_nearest_score": {
+      "correct": 5,
+      "wrong": 2,
+      "abstain": 0,
+      "region_group": "unscored"
+    },
+    "experimental_score": {
+      "correct": 3,
+      "wrong": 0,
+      "abstain": 4,
+      "region_group": "unscored"
+    }
+  },
+  {
+    "file": "StromzaehlerH2a.jpg",
+    "reader": "wheel",
+    "expected": "0715837",
+    "baseline": [
+      1,
+      7,
+      1,
+      1,
+      null,
+      null,
+      7
+    ],
+    "experimental": [
+      null,
+      7,
+      1,
+      null,
+      8,
+      null,
+      7
+    ],
+    "baseline_score": {
+      "correct": 3,
+      "wrong": 2,
+      "abstain": 2,
+      "region_group": "abstain"
+    },
+    "synthetic_nearest_score": {
+      "correct": 4,
+      "wrong": 3,
+      "abstain": 0,
+      "region_group": "wrong"
+    },
+    "experimental_score": {
+      "correct": 4,
+      "wrong": 0,
+      "abstain": 3,
+      "region_group": "abstain"
+    }
+  },
+  {
+    "file": "Digitaler_Wasserzaehler.jpg",
+    "reader": "lcd",
+    "expected": "000880518",
+    "baseline": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "experimental": [
+      0,
+      0,
+      0,
+      8,
+      8,
+      0,
+      5,
+      null,
+      8
+    ],
+    "baseline_score": {
+      "correct": 0,
+      "wrong": 0,
+      "abstain": 9,
+      "region_group": "abstain"
+    },
+    "experimental_score": {
+      "correct": 8,
+      "wrong": 0,
+      "abstain": 1,
+      "region_group": "abstain"
+    }
+  },
+  {
+    "file": "Digitalz\u00e4hler.jpg",
+    "reader": "lcd",
+    "expected": "000000",
+    "baseline": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "experimental": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "baseline_score": {
+      "correct": 0,
+      "wrong": 0,
+      "abstain": 6,
+      "region_group": "abstain"
+    },
+    "experimental_score": {
+      "correct": 0,
+      "wrong": 0,
+      "abstain": 6,
+      "region_group": "abstain"
+    }
+  },
+  {
+    "file": "Energiezaehler_mit_MID-Kennzeichnung.png",
+    "reader": "blank",
+    "expected": "",
+    "baseline": [
+      null
+    ],
+    "experimental": [
+      null
+    ],
+    "baseline_score": {
+      "negative": "rejected"
+    },
+    "experimental_score": {
+      "negative": "rejected"
+    }
+  }
+]

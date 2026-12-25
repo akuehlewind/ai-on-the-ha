@@ -1,0 +1,197 @@
+name: Candidate release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      owner: ${{ steps.version.outputs.owner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: version
+        shell: bash
+        run: |
+          candidate="$(tr -d '\r\n' < VERSION)"
+          tag="$candidate"
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then tag="${GITHUB_REF_NAME#v}"; fi
+          python scripts/prepare_release.py --repository "$GITHUB_REPOSITORY" --version "$tag" --output "$RUNNER_TEMP/check-release"
+          if [[ "$tag" != "$candidate" ]]; then
+            echo "Tag v$tag does not match VERSION $candidate" >&2
+            exit 1
+          fi
+          echo "version=$candidate" >> "$GITHUB_OUTPUT"
+          owner="${GITHUB_REPOSITORY%%/*}"
+          owner="$(printf '%s' "$owner" | tr '[:upper:]' '[:lower:]')"
+          echo "owner=$owner" >> "$GITHUB_OUTPUT"
+
+  checks:
+    uses: ./.github/workflows/check.yml
+
+  container:
+    permissions:
+      contents: read
+      packages: write
+    needs: [verify-version, checks]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+          - arch: aarch64
+            platform: linux/arm64
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - if: github.event_name == 'push'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: ${{ matrix.platform }}
+          load: true
+          tags: ghcr.io/${{ needs.verify-version.outputs.owner }}/ai-on-the-ha-${{ matrix.arch }}:${{ needs.verify-version.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.verify-version.outputs.version }}
+      - name: Smoke-test image before publishing
+        env:
+          IMAGE: ghcr.io/${{ needs.verify-version.outputs.owner }}/ai-on-the-ha-${{ matrix.arch }}:${{ needs.verify-version.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          docker run --rm --network none --platform "$PLATFORM" \
+            -e METER_DATA_DIR=/tmp/meter-smoke --entrypoint python \
+            --mount "type=bind,src=$PWD/scripts/smoke_container.py,dst=/tmp/smoke_container.py,readonly" \
+            "$IMAGE" /tmp/smoke_container.py
+      - name: Inventory the tested image
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        with:
+          image: ghcr.io/${{ needs.verify-version.outputs.owner }}/ai-on-the-ha-${{ matrix.arch }}:${{ needs.verify-version.outputs.version }}
+          format: spdx-json
+          artifact-name: ai-on-the-ha-${{ matrix.arch }}-${{ needs.verify-version.outputs.version }}.spdx.json
+          upload-release-assets: false
+      - name: Publish tested image
+        if: github.event_name == 'push'
+        run: docker push "ghcr.io/${{ needs.verify-version.outputs.owner }}/ai-on-the-ha-${{ matrix.arch }}:${{ needs.verify-version.outputs.version }}"
+
+  metadata:
+    needs: [verify-version, container, verify-pull]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: Generate reviewable add-on repository metadata
+        run: >-
+          python scripts/prepare_release.py
+          --repository "${GITHUB_REPOSITORY}"
+          --version "${{ needs.verify-version.outputs.version }}"
+          --output release-repository
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: home-assistant-addon-repository-${{ needs.verify-version.outputs.version }}
+          path: release-repository/
+          if-no-files-found: error
+          retention-days: 30
+
+  verify-pull:
+    if: github.event_name == 'push'
+    needs: [verify-version, container]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+          - arch: aarch64
+            platform: linux/arm64
+    steps:
+      - name: Verify anonymous pull for ${{ matrix.arch }}
+        env:
+          IMAGE: ghcr.io/${{ needs.verify-version.outputs.owner }}/ai-on-the-ha-${{ matrix.arch }}:${{ needs.verify-version.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          docker logout ghcr.io || true
+          docker pull --platform "$PLATFORM" "$IMAGE"
+          actual="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$IMAGE")"
+          test "$actual" = "$PLATFORM"
+
+  update-addon-pr:
+    needs: [verify-version, verify-pull, metadata]
+    if: ${{ vars.CREATE_HA_UPDATE_PR == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      packages: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: true
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.ref }}
+          path: release-source
+          persist-credentials: false
+      - name: Ensure default branch still targets this version
+        env:
+          RELEASE_VERSION: ${{ needs.verify-version.outputs.version }}
+        run: |
+          current="$(tr -d '\r\n' < VERSION)"
+          if [[ "$current" != "$RELEASE_VERSION" ]]; then
+            echo "Default branch VERSION ($current) does not match candidate ($RELEASE_VERSION); refusing stale metadata PR." >&2
+            exit 1
+          fi
+      - name: Generate metadata with default-branch changelog
+        env:
+          GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ needs.verify-version.outputs.version }}
+        run: |
+          python release-source/scripts/prepare_release.py \
+            --repository "$GH_REPO" \
+            --version "$RELEASE_VERSION" \
+            --previous-changelog ai_on_the_ha/CHANGELOG.md \
+            --output /tmp/release-repository
+          cp /tmp/release-repository/repository.yaml repository.yaml
+          cp -R /tmp/release-repository/ai_on_the_ha .
+      - name: Create review pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ needs.verify-version.outputs.version }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          branch="ha-addon-metadata-$RELEASE_VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$branch"
+          git add repository.yaml ai_on_the_ha
+          if git diff --cached --quiet; then
+            echo "No metadata changes to propose."
+            exit 0
+          fi
+          git commit -m "Prepare Home Assistant metadata for $RELEASE_TAG"
+          git push origin "$branch"
+          gh pr create --repo "$GH_REPO" --base "$DEFAULT_BRANCH" \
+            --head "$branch" --title "Prepare Home Assistant metadata for $RELEASE_TAG" \
+            --body "Review generated add-on metadata for $RELEASE_TAG. Container pulls were verified anonymously. This PR requires normal review and will not be auto-merged."

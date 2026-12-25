@@ -1,0 +1,81 @@
+.firmware-modal {
+  width: min(520px, calc(100vw - 28px));
+}
+.firmware-notice {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #edf6f5;
+  color: #31635d;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.firmware-defer {
+  margin-inline-end: auto;
+}
+
+.camera-firmware-footer {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 20px 20px;
+  background: var(--soft);
+  color: var(--navy);
+  font-size: 13px;
+}
+.camera-firmware-footer.has-update {
+  border-color: #f1d4a9;
+  background: #fff3e1;
+  color: #825110;
+}
+.firmware-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 16px;
+  white-space: nowrap;
+}
+.firmware-strip-version {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.firmware-update-button {
+  justify-self: end;
+  border: 1px solid #d7ae74;
+  background: #fffaf2;
+  color: inherit;
+  border-radius: 20px;
+  padding: 6px 12px;
+  min-height: 32px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.firmware-update-button[data-hovered] {
+  background: #fff;
+}
+.firmware-strip-schedule .setting-switch {
+  min-height: 28px;
+  font-size: inherit;
+}
+.firmware-schedule-details {
+  padding: 2px 0;
+  min-height: 24px;
+  font-size: 12px;
+  text-decoration: underline;
+}
+.firmware-footer-details {
+  padding: 0 24px 12px;
+}
+.firmware-footer-details p {
+  margin: 0 0 8px;
+}
+.firmware-footer-details .update-settings {
+  padding: 4px 0 12px;
+  max-width: 420px;
+}
+@container (max-width: 560px) {
+  .firmware-footer-details {
+    padding-inline: 16px;
+  }
+}
