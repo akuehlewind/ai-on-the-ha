@@ -47,6 +47,9 @@ function browserLanguage() {
       const requested = new Intl.Locale(tag);
       const full = requested.maximize();
       if (codes.has(requested.baseName)) return requested.baseName;
+      // Some browsers report the Norwegian macrolanguage for Bokmål.
+      if (requested.language === "no" && !codes.has("no") && codes.has("nb"))
+        return "nb";
       // Prefer the generic catalog over a different regional variant.
       if (
         codes.has(requested.language) &&

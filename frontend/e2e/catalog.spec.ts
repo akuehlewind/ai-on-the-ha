@@ -62,6 +62,11 @@ for (const file of catalogFiles) {
       return (
         typeof value !== "string" ||
         !value.trim() ||
+        // Filenames, protocol headers and example addresses are copied verbatim.
+        (
+          source.match(/api-token|Idempotency-Key|https?:\/\/[^\s]+?\.jpg/g) ??
+          []
+        ).some((literal) => !value.includes(literal)) ||
         // Several messages are fragments joined to dynamic text in the UI.
         value.match(/^\s*/)?.[0] !== source.match(/^\s*/)?.[0] ||
         value.match(/\s*$/)?.[0] !== source.match(/\s*$/)?.[0] ||
@@ -183,6 +188,19 @@ test("automatic selection uses the browser language list and preserves Chinese s
   );
   await expect(page.locator("select").first()).toHaveValue("auto");
 });
+
+if (catalogFiles.includes("nb.json") && !catalogFiles.includes("no.json")) {
+  test("Norwegian browser preferences select the available Bokmål catalog", async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "languages", { value: ["no-NO", "en"] }),
+    );
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "nb");
+    await expect(page.locator("select").first()).toHaveValue("auto");
+  });
+}
 
 test("language picker shows a focus ring for keyboard navigation and clears it on click", async ({
   page,
