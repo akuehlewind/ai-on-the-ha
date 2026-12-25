@@ -21,4 +21,5 @@ aioesphomeapi==46.34.0
 paho-mqtt==2.1.0
 packaging==26.4
 opencv-python-headless==5.1.0.95
-numpy==2.5.5
+numpy==2.3.5; sys_platform == 'linux' and platform_machine == 'x86_64'
+numpy==2.5.5; sys_platform != 'linux' or platform_machine != 'x86_64'

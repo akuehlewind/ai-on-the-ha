@@ -80,6 +80,8 @@ def _metadata(version: str, root: Path, serial_device: str | None) -> dict[str, 
         raise ValueError("unexpanded changelog placeholder")
     return {
         "config.yaml": config.encode(),
+        "README.md": (root / "addon/README.md").read_bytes(),
+        "logo.png": (root / "addon/icon.png").read_bytes(),
         "DOCS.md": (root / "addon/DOCS.md").read_bytes(),
         "CHANGELOG.md": changelog.encode(),
         "icon.png": (root / "addon/icon.png").read_bytes(),

@@ -80,6 +80,18 @@ jobs:
             -e METER_DATA_DIR=/tmp/meter-smoke --entrypoint python \
             --mount "type=bind,src=$PWD/scripts/smoke_container.py,dst=/tmp/smoke_container.py,readonly" \
             "$IMAGE" /tmp/smoke_container.py
+      - name: Read a meter photo on baseline x86-64
+        if: matrix.arch == 'amd64'
+        env:
+          IMAGE: ghcr.io/${{ needs.verify-version.outputs.owner }}/ai-on-the-ha-amd64:${{ needs.verify-version.outputs.version }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y qemu-user-static
+          docker run --rm --network none --entrypoint /qemu -e OPENBLAS_NUM_THREADS=1 \
+            --mount "type=bind,src=/usr/bin/qemu-x86_64-static,dst=/qemu,readonly" \
+            --mount "type=bind,src=$PWD/tests,dst=/app/tests,readonly" \
+            "$IMAGE" -cpu qemu64 /usr/local/bin/python -c \
+            'from backend.app.main import create_app; from tests.test_meter_photo import test_printed_meter_under_two_lighting_conditions as read; read()'
       - name: Compile camera firmware with the packaged toolchain
         timeout-minutes: 65
         env:

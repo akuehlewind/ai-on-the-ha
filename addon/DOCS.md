@@ -1,4 +1,6 @@
-# AI on the HA
+# Set up AI on the HA
+
+## First reading
 
 Open the app through Home Assistant. Use **Add meter** to start with a JPEG or choose experimental USB installation. Check your ESP32-CAM pin layout first. Installing over USB erases the camera. Connect the USB base to the browser computer. The first build downloads compiler tools. Keep downloaded firmware private because it contains Wi-Fi credentials.
 

@@ -1,4 +1,5 @@
 import io
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
@@ -331,7 +332,7 @@ def test_openapi_is_authenticated_and_has_concrete_response_models(tmp_path):
         )
         assert (
             client.get("/api/v1/system", headers={"Authorization": "Bearer x"}).json()["version"]
-            == "0.1.0-alpha.1"
+            == (Path(__file__).resolve().parents[1] / "VERSION").read_text().strip()
         )
 
 

@@ -1,7 +1,7 @@
 name: "AI on the HA"
 slug: ai_on_the_ha
 version: "{{ version }}"
-description: "Local meter image workbench for Home Assistant"
+description: "Read water, gas and electricity meters from camera photos and track consumption in Home Assistant."
 url: "https://github.com/{{ repository }}"
 image: "ghcr.io/{{ owner }}/ai-on-the-ha-{arch}"
 arch:

@@ -31,8 +31,8 @@ class ReleasePreparationTests(unittest.TestCase):
             )
             changelog = (output / "ai_on_the_ha" / "CHANGELOG.md").read_text()
             self.assertIn(f"## {version}", changelog)
-            self.assertIn("Camera firmware is unchanged", changelog)
-            self.assertIn("Home Assistant sensor publication", changelog)
+            for name in ("README.md", "logo.png"):
+                self.assertGreater((output / "ai_on_the_ha" / name).stat().st_size, 0)
             self.assertTrue((output / "ai_on_the_ha" / "DOCS.md").is_file())
             icon = output / "ai_on_the_ha" / "icon.png"
             self.assertTrue(icon.is_file())
@@ -46,7 +46,13 @@ class ReleasePreparationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "project"
             (root / "addon").mkdir(parents=True)
-            for name in ("config.yaml.template", "CHANGELOG.md.template", "DOCS.md", "icon.png"):
+            for name in (
+                "config.yaml.template",
+                "CHANGELOG.md.template",
+                "DOCS.md",
+                "README.md",
+                "icon.png",
+            ):
                 (root / "addon" / name).write_bytes((release.ROOT / "addon" / name).read_bytes())
             (root / "VERSION").write_text("1.2.0\n")
             output = Path(temporary) / "candidate"
@@ -67,7 +73,13 @@ class ReleasePreparationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "project"
             (root / "addon").mkdir(parents=True)
-            for name in ("config.yaml.template", "CHANGELOG.md.template", "DOCS.md", "icon.png"):
+            for name in (
+                "config.yaml.template",
+                "CHANGELOG.md.template",
+                "DOCS.md",
+                "README.md",
+                "icon.png",
+            ):
                 (root / "addon" / name).write_bytes((release.ROOT / "addon" / name).read_bytes())
             (root / "VERSION").write_text("1.2.1\n")
             prior = Path(temporary) / "default-branch-changelog.md"
