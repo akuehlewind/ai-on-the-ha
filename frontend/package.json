@@ -15,7 +15,7 @@
   "dependencies": {
     "@internationalized/date": "3.12.4",
     "esptool-js": "0.5.4",
-    "lucide-react": "0.468.0",
+    "lucide-react": "1.95.0",
     "react": "18.3.1",
     "react-aria-components": "1.23.0",
     "react-dom": "18.3.1"
