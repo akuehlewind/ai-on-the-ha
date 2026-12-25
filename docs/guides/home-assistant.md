@@ -5,7 +5,7 @@ The local alpha uses its own slug and storage. It can be installed before a dist
 1. Run the following command at the project root or use the local test package from a successful checks workflow.
 2. Extract the archive into the Home Assistant local apps directory. Check for a single folder level at `local_apps/ai_on_the_ha_local/config.yaml`. See the [local app guide](https://contributors.home-assistant.io/apps/first-app/).
 3. Refresh the app store, find **AI on the HA (Local)** under local apps and install it. Allow time and network access to build the container. Start it and open its web interface.
-4. Choose **Add camera** and begin with a JPEG. Mark reading areas and check the estimate before configuring a physical camera. See [camera setup](camera.md).
+4. Choose **Add meter** and connect a camera. On its first clear photo, mark the reading areas and compare the preview with the physical register. See [camera setup](camera.md).
 5. Verify the readings and settings after restart. Before replacing a local package, back up the installation. Restore a backup if an upgrade fails.
 
 ```sh

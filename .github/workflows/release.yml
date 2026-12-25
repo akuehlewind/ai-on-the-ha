@@ -84,6 +84,7 @@ jobs:
         with:
           image: ghcr.io/${{ needs.verify-version.outputs.owner }}/ai-on-the-ha-${{ matrix.arch }}:${{ needs.verify-version.outputs.version }}
           format: spdx-json
+          output-file: ai-on-the-ha-${{ matrix.arch }}-${{ needs.verify-version.outputs.version }}.spdx.json
           artifact-name: ai-on-the-ha-${{ matrix.arch }}-${{ needs.verify-version.outputs.version }}.spdx.json
           upload-release-assets: false
       - name: Publish tested image
@@ -195,3 +196,31 @@ jobs:
           gh pr create --repo "$GH_REPO" --base "$DEFAULT_BRANCH" \
             --head "$branch" --title "Prepare Home Assistant metadata for $RELEASE_TAG" \
             --body "Review generated add-on metadata for $RELEASE_TAG. Container pulls were verified anonymously. This PR requires normal review and will not be auto-merged."
+
+  draft-release:
+    if: github.event_name == 'push'
+    needs: [metadata, verify-pull]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: '*.spdx.json'
+          merge-multiple: true
+          path: sboms
+      - name: Prepare reviewable GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd sboms
+          test "$(find . -type f -name '*.spdx.json' | wc -l)" -eq 2
+          sha256sum *.spdx.json > SHA256SUMS
+          if gh release view "$TAG" --json isDraft --jq .isDraft > "$RUNNER_TEMP/draft-status"; then
+            test "$(cat "$RUNNER_TEMP/draft-status")" = true
+            gh release upload "$TAG" *.spdx.json SHA256SUMS --clobber
+          else
+            gh release create "$TAG" --verify-tag --draft --generate-notes *.spdx.json SHA256SUMS
+          fi
