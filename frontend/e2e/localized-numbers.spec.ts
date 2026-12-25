@@ -33,4 +33,14 @@ test("meter readings retain exact digits through localized entry and display", (
   expect(formatReading("01.200", "de")).toBe("01,200");
   expect(normalizeReading("۰۵۳۰۱٫۶۱۵۰", "fa")).toBe("05301.6150");
   expect(normalizeReading("٥٣٠١٫٦١٥٠", "ar")).toBe("5301.6150");
+  for (const [locale, input] of [
+    ["hi", "१२.३४"],
+    ["ta", "௧௨.௩௪"],
+    ["th", "๑๒.๓๔"],
+  ]) {
+    expect(normalizeReading(input, locale)).toBe("12.34");
+    expect(
+      new RegExp("^" + readingPattern(locale, pattern) + "$", "u").test(input),
+    ).toBe(true);
+  }
 });

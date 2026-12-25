@@ -9,15 +9,20 @@ function numberSymbols(locale: string) {
     ".";
   const digits = Array.from({ length: 10 }, (_, digit) => format.format(digit));
   const inputs = new Map<string, string>();
-  // Arabic and Persian keyboards can enter these even when a locale uses Latin digits.
+  // Keyboards may use a script's own digits even if Intl defaults to Latin.
+  const keyboardDigits = [
+    "0123456789",
+    "٠١٢٣٤٥٦٧٨٩",
+    "۰۱۲۳۴۵۶۷۸۹",
+    "०१२३४५६७८९",
+    "০১২৩৪৫৬৭৮৯",
+    "௦௧௨௩௪௫௬௭௮௯",
+    "๐๑๒๓๔๕๖๗๘๙",
+  ];
   for (const [index, digit] of digits.entries()) {
-    for (const glyph of [
-      String(index),
-      "٠١٢٣٤٥٦٧٨٩"[index],
-      "۰۱۲۳۴۵۶۷۸۹"[index],
-      digit,
-    ])
-      inputs.set(glyph, String(index));
+    inputs.set(digit, String(index));
+    for (const keyboard of keyboardDigits)
+      inputs.set(keyboard[index], String(index));
   }
   const inputSeparators = [...new Set([".", ",", "٫", decimal])];
   const digitClass = (include: (digit: string) => boolean) =>

@@ -74,23 +74,41 @@ for (const file of catalogFiles) {
 }
 
 test("translated messages avoid unexpected script fragments", () => {
-  const eastAsianText =
-    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
-  const eastAsianScripts = new Set(["Hans", "Hant", "Jpan", "Kore"]);
+  // CLDR groups Japanese and Korean writing systems into composite scripts.
+  const componentScripts: Record<string, string[]> = {
+    Hans: ["Han"],
+    Hant: ["Han"],
+    Jpan: ["Han", "Hiragana", "Katakana"],
+    Kore: ["Hangul", "Han"],
+  };
   // Latin technical names are valid in every catalog, but Russian and
   // Ukrainian words don't join directly to a Latin technical term.
   const mixedCyrillic = /[a-z]\p{Script=Cyrillic}|\p{Script=Cyrillic}[a-z]/iu;
   for (const file of catalogFiles) {
     const code = file.slice(0, -5);
     const script = new Intl.Locale(code).maximize().script!;
+    const supportedLetters = new RegExp(
+      [
+        "Latin",
+        "Common",
+        "Inherited",
+        ...(componentScripts[script] ?? [script]),
+      ]
+        .map((part) => `\\p{Script_Extensions=${part}}`)
+        .join("|"),
+      "u",
+    );
     const messages: Record<string, string> = JSON.parse(
       readFileSync(localeDirectory + "/" + file, "utf8"),
     );
     const unexpected = Object.entries(messages).filter(
       ([source, value]) =>
-        (!eastAsianScripts.has(script) &&
-          !eastAsianText.test(source) &&
-          eastAsianText.test(value)) ||
+        [...value].some(
+          (letter) =>
+            /\p{L}/u.test(letter) &&
+            !supportedLetters.test(letter) &&
+            !source.includes(letter),
+        ) ||
         (["ru", "uk"].includes(code) && mixedCyrillic.test(value)),
     );
     expect(unexpected, file).toEqual([]);
