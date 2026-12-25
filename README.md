@@ -4,7 +4,7 @@
   <p>Camera-based readings for water, gas, electricity and other numeric displays in Home Assistant.</p>
   <p>
     <a href="https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fakuehlewind%2Fai-on-the-ha"><img src="https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg" alt="Add this app repository to Home Assistant"></a><br>
-    <small>Repository installation opens with the first public release. For the private alpha, use the <a href="docs/guides/home-assistant.md">local installation guide</a>.</small>
+    <small>Repository installation requires a published add-on release. To install from source, follow the <a href="docs/guides/home-assistant.md">local installation guide</a>.</small>
   </p>
 </div>
 
@@ -34,9 +34,9 @@ In **AI on the HA**, the camera’s job is to light the meter, take a photo and 
 
 ## Install in Home Assistant
 
-**Private alpha.** To try the app today, follow the [local installation guide](docs/guides/home-assistant.md). It covers building the package, installing it on Home Assistant OS and opening the web interface.
+**Install from source.** Follow the [local installation guide](docs/guides/home-assistant.md). It covers building the package, installing it on Home Assistant OS and opening the web interface.
 
-**Repository installation** becomes available when the first public candidate and its container images are published. At that point, use the Home Assistant button at the top of this page, confirm the repository in Home Assistant, then select **AI on the HA → Install → Start → Open web UI**. Repository installs receive versioned app updates through Home Assistant. The local test package has its own update procedure.
+**Install a published release.** Once a version is listed in the add-on repository, use the Home Assistant button at the top of this page, confirm the repository in Home Assistant, then select **AI on the HA → Install → Start → Open web UI**. Repository installs receive versioned app updates through Home Assistant. The local test package has its own update procedure.
 
 ## From a photo to the first reading
 
@@ -66,7 +66,7 @@ The calibration view uses the same photographed test target. Both screenshots sh
 | Home Assistant | Add-on images target 64-bit ARM (`aarch64`) and x86 (`amd64`). Installation, update and restore on real HA OS hosts are release qualification steps. |
 | Camera | Firmware profiles for the AI Thinker-style ESP32-CAM with OV2640 and the Seeed Studio XIAO ESP32S3 Sense. Verify your board and pinout before flashing. |
 | USB setup | Browser-based flashing requires a browser with Web Serial and a trusted connection or localhost. The first flash erases the board. Firmware preparation needs internet access for the toolchain. |
-| Meter qualification | Experimental. The long-running installed water-meter trial is pending. See the [release criteria](docs/guides/releasing.md) for what is measured. |
+| Meter qualification | Experimental. Long-term accuracy on installed meters has yet to be verified. See the [release criteria](docs/guides/releasing.md) for what is measured. |
 
 ## Development and support
 

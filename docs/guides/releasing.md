@@ -13,14 +13,14 @@ Require the `checks` status check on the default branch when repository settings
 
 The registry images and add-on repository metadata must be available to the user's Home Assistant instance. A local installation package uses separate storage and a separate slug. See [local installation and recovery](home-assistant.md).
 
-## First public alpha update trial
+## Verify Home Assistant updates
 
-Use the same repository URL and app slug throughout the trial. A Home Assistant OS test instance on a private network is sufficient. A JPEG fixture and a meter with a saved reading are enough to check installation and data retention before moving a camera to a physical meter.
+Use one repository URL and app slug across three consecutive versions. A private Home Assistant OS test instance, a sample JPEG and a synthetic meter reading are sufficient for this check.
 
-| Release | Test on Home Assistant OS | Evidence to record |
+| Stage | Procedure | Passing result |
 | --- | --- | --- |
-| `0.1.0-alpha.1` | Install the first public alpha through the README button. Open the app and save a meter, a reading and a reference photo. Make a backup. | Host architecture, installed version, meter name and reading, and whether the reference photo opens. |
-| `0.1.0-alpha.2` | With automatic updates off, publish the next image and manifest. Check that Home Assistant offers the update, then install it from the app page. | Offered and installed versions, successful restart, and whether the same reading, photo and settings are present. |
-| `0.1.0-alpha.3` | Enable **Auto update** on the installed app before releasing this compatible version. Leave it available for at least one full day and allow time for the Supervisor's update check. | Whether the installed version advances without intervention, when it happens, and whether the saved data can still be opened. |
+| Initial installation | Install through the README button, save a sample reading and reference photo, then create a backup. | The installed version matches the manifest. The reading and photo are available after restart. |
+| Manual update | Turn off automatic updates. Publish the next compatible version and install the update offered by Home Assistant. | Home Assistant offers the expected version. The reading, photo and settings survive the update. |
+| Automatic update | Enable **Auto update**, publish a subsequent compatible version and allow for the Supervisor update schedule. | The installed version advances without intervention. The saved reading, photo and settings are still available. |
 
-Publish the next test release after recording the result of the preceding step. The app version in the repository manifest and the image tag must match. These releases exercise the Home Assistant app update path. Camera firmware has its own update controls. [Home Assistant update behaviour](https://www.home-assistant.io/common-tasks/general/updating/)
+Record the host architecture, versions and result at each stage. The app version in the repository manifest must match the published image tag. Camera firmware has a separate update mechanism. [Home Assistant update behaviour](https://www.home-assistant.io/common-tasks/general/updating/)
