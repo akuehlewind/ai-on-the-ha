@@ -1,7 +1,7 @@
-name: "Water, Gas & Electricity Meter Reader · AI on the HA"
+name: "AI on the HA"
 slug: ai_on_the_ha
 version: "{{ version }}"
-description: "Turn camera photos into meter readings and track your consumption in Home Assistant."
+description: "Water, Gas & Electricity Meter Reader · Turn camera photos into meter readings and track your consumption in Home Assistant."
 url: "https://github.com/{{ repository }}"
 image: "ghcr.io/{{ owner }}/ai-on-the-ha-{arch}"
 arch:
