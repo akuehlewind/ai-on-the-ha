@@ -25,7 +25,7 @@ pydantic-core==2.50.5
 pygments==2.21.0
 pytest==9.2.0
 ruff==0.17.7
-starlette==1.10.0
+starlette==1.11.2
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 uvicorn==0.56.0
