@@ -62,7 +62,7 @@ def _files(root: Path, folder: str, *, recursive: bool = True) -> list[tuple[str
 
 def _metadata(version: str, root: Path, serial_device: str | None) -> dict[str, bytes]:
     template = (root / "addon/config.yaml.template").read_text(encoding="utf-8")
-    config = template.replace('name: "AI on the HA"', 'name: "AI on the HA (Local)"')
+    config = re.sub(r'(?m)^name: "([^"]+)"$', r'name: "\1 (Local)"', template)
     config = config.replace("slug: ai_on_the_ha", f"slug: {SLUG}").replace("{{ version }}", version)
     config = re.sub(r"(?m)^url:.*\n|^image:.*\n", "", config)
     if serial_device:
