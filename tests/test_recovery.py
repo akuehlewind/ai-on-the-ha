@@ -71,6 +71,29 @@ def test_private_snapshot_restores_photos_keys_profiles_and_ids(tmp_path):
     assert not (tmp_path / "bad").exists()
 
 
+def test_interrupted_restore_can_be_retried(tmp_path, monkeypatch):
+    root = tmp_path / "source"
+    Store(root / "meter.sqlite3").close()
+    BrokerSettings(root, addon=False).save(
+        BrokerInput(host="broker.local", port=1883, username="", tls=False)
+    )
+    backup = tmp_path / "backup"
+    copy_snapshot(root, backup, restore=False)
+    restored = tmp_path / "restored"
+
+    def interrupt_copy(source, destination):
+        destination.write_bytes(b"partial")
+        raise OSError("copy interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("backend.app.recovery.shutil.copyfile", interrupt_copy)
+        with pytest.raises(OSError, match="copy interrupted"):
+            copy_snapshot(backup, restored, restore=True)
+    assert not restored.exists()
+    copy_snapshot(backup, restored, restore=True)
+    assert (restored / SETTINGS_FILENAME).read_bytes() == (root / SETTINGS_FILENAME).read_bytes()
+
+
 def test_upgrade_preserves_prior_database_and_refuses_newer_schema(tmp_path):
     path = tmp_path / "meter.sqlite3"
     old = Store(path)
