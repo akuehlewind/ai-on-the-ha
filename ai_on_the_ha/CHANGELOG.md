@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.2
+
+- Fix startup on AMD64 virtual CPUs that do not expose x86-64-v2 instructions.
+- Show the project logo, mounted camera, reading-area editor and setup steps on the Home Assistant Info tab.
+
 ## 0.1.0-alpha.1
 
 First experimental release for Home Assistant OS on 64-bit ARM and x86.

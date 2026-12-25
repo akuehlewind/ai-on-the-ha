@@ -1,6 +1,6 @@
 services:
   meter:
-    image: ghcr.io/akuehlewind/ai-on-the-ha-${METER_ARCH:-amd64}:0.1.0-alpha.1
+    image: ghcr.io/akuehlewind/ai-on-the-ha-${METER_ARCH:-amd64}:0.1.0-alpha.2
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8099/health', timeout=3).close()"]

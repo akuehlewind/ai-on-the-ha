@@ -12,7 +12,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Release status: experimental alpha](https://img.shields.io/badge/status-experimental%20alpha-orange)](docs/guides/releasing.md)
 
-**Alpha 1 (0.1.0-alpha.1)** is intended for testing. Both add-on images and camera firmware builds have passed automated checks. Installation and upgrades on real Home Assistant OS hardware and long-term reading accuracy are still being verified.
+**Alpha 2 (0.1.0-alpha.2)** is intended for testing. Both add-on images and camera firmware builds have passed automated checks. Installation and upgrades on real Home Assistant OS hardware and long-term reading accuracy are still being verified.
 
 **Other installation options:** [Docker Compose and Proxmox VE](#start-with-docker-compose).
 

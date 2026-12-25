@@ -1,7 +1,7 @@
 name: "AI on the HA"
 slug: ai_on_the_ha
-version: "0.1.0-alpha.1"
-description: "Local meter image workbench for Home Assistant"
+version: "0.1.0-alpha.2"
+description: "Water, Gas & Electricity Meter Reader · Turn camera photos into meter readings and track your consumption in Home Assistant."
 url: "https://github.com/akuehlewind/ai-on-the-ha"
 image: "ghcr.io/akuehlewind/ai-on-the-ha-{arch}"
 arch:
@@ -12,7 +12,7 @@ boot: auto
 init: false
 ingress: true
 ingress_port: 8099
-panel_icon: mdi:counter
+panel_icon: mdi:infinity
 panel_title: AI on the HA
 panel_admin: true
 ports: {}
