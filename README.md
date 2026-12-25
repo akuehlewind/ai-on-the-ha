@@ -12,7 +12,11 @@ Water and gas meters are the primary use cases. A water meter might show whole c
 
 The same editor works with electricity meters showing a kWh total and with other numeric displays that use digit wheels, seven-segment digits or pointer dials. For example, choose **Generic meter** for a machine's cycle counter and select **No unit**. You can also enter a custom unit.
 
-AI on the HA processes later photos on your server, keeps a history of accepted readings and can publish the latest value through MQTT Discovery. The screenshots below illustrate the water-meter workflow, the focus of the first field trial.
+## Why “AI on the HA”?
+
+The name is a nod to [AI on the Edge Device](https://github.com/jomjol/AI-on-the-edge-device), which showed how an ESP32-CAM can photograph a meter and read its digits on the device itself.
+
+In **AI on the HA**, the camera’s job is to light the meter, take a photo and deliver it. The Home Assistant add-on (or the same app on your own server) suggests reading areas during setup, then reads the digits and dials in subsequent photos. The host keeps the reading history and can publish accepted readings over MQTT.
 
 ![Water meter detail showing consumption, accepted readings and a photographed meter face with its reading regions](docs/screenshots/meter-history.png)
 
