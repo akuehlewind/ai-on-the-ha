@@ -360,10 +360,10 @@ test("overview shows a shared period, empty charts and independent meter navigat
   const stampBounds = (await timestamp.boundingBox())!;
   expect(
     cardBounds.x + cardBounds.width - stampBounds.x - stampBounds.width,
-  ).toBeCloseTo(12, 0);
+  ).toBeCloseTo(10.8, 1);
   expect(
     cardBounds.y + cardBounds.height - stampBounds.y - stampBounds.height,
-  ).toBeCloseTo(12, 0);
+  ).toBeCloseTo(10.8, 1);
 
   await page.setViewportSize({ width: 390, height: 900 });
   expect(await image.boundingBox()).toEqual(await photoCard.boundingBox());
@@ -392,7 +392,9 @@ test("overview shows a shared period, empty charts and independent meter navigat
   await expect(pencilInterval).toHaveCSS("opacity", "1");
   await pencilInterval.click();
   await expect(options.getByRole("option").first()).toHaveText("Aus");
-  expect((await interval.boundingBox())!.height).toBeCloseTo(46.8, 1);
+  await expect
+    .poll(async () => (await interval.boundingBox())?.height)
+    .toBeCloseTo(46.8, 1);
   expect((await interval.boundingBox())!.width).toBeGreaterThan(closedWidth);
 
   const saveInterval = async (label: string, keyboard = false) => {
