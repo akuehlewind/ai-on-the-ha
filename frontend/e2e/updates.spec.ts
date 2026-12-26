@@ -193,6 +193,8 @@ test("manage a global update schedule and opt cameras in without exposing stored
   await expect(
     page.getByRole("heading", { name: "Firmware updates" }),
   ).toBeVisible();
+  // Native iOS time controls grow past their column unless this is disabled.
+  await expect(page.getByLabel("Daily at")).toHaveCSS("appearance", "none");
   await page.getByLabel("Daily at").fill("01:45");
   const picker = page.getByRole("combobox", { name: "Time zone" });
   for (const width of [1280, 390, 320]) {
@@ -200,8 +202,14 @@ test("manage a global update schedule and opt cameras in without exposing stored
     await expect(picker).toBeVisible();
     const clock = (await page.getByLabel("Daily at").boundingBox())!;
     const zoneBox = (await picker.boundingBox())!;
-    expect(Math.abs(clock.y - zoneBox.y)).toBeLessThan(1);
-    expect(zoneBox.x - clock.x - clock.width).toBeGreaterThanOrEqual(12);
+    if (width <= 550) {
+      expect(zoneBox.y - clock.y - clock.height).toBeGreaterThanOrEqual(12);
+      expect(Math.abs(clock.x - zoneBox.x)).toBeLessThan(1);
+      expect(Math.abs(clock.width - zoneBox.width)).toBeLessThan(1);
+    } else {
+      expect(Math.abs(clock.y - zoneBox.y)).toBeLessThan(1);
+      expect(zoneBox.x - clock.x - clock.width).toBeGreaterThanOrEqual(12);
+    }
     expect(zoneBox.x + zoneBox.width).toBeLessThanOrEqual(width);
   }
   await page.setViewportSize({ width: 1280, height: 900 });

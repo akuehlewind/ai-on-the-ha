@@ -107,6 +107,7 @@
 }
 
 @media (max-width: 550px) {
+  .workspace-settings .firmware-schedule-fields,
   .workspace-settings .firmware-network-fields {
     grid-template-columns: minmax(0, 1fr);
   }

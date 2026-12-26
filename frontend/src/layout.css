@@ -1161,6 +1161,16 @@ button.card-action:focus-visible,
   font-family: inherit;
   font-size: 15px;
 }
+/* The native iOS time control ignores the field width and overlaps its neighbors. */
+:is(.app-shell, .modal, .access) form input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+:is(.app-shell, .modal, .access)
+  form
+  input[type="time"]::-webkit-date-and-time-value {
+  text-align: start;
+}
 :is(.app-shell, .modal, .access) form .form-field {
   display: grid;
   gap: var(--label-gap);
