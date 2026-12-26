@@ -37,7 +37,7 @@ class BoardProfile:
 ESPHOME_MIN_VERSION = "2026.11.3"
 SETTLED_CAPTURE_VERSION = "0.1.0-alpha.3"
 AUTONOMOUS_CAPTURE_VERSION = "0.1.0-alpha.6"
-FIRMWARE_VERSION = AUTONOMOUS_CAPTURE_VERSION
+FIRMWARE_VERSION = "0.1.0-alpha.7"
 CAPTURE_HEADER = Path(__file__).with_name("capture_cache.h")
 LIT_CAPTURE_ACTION = "capture_with_light"
 

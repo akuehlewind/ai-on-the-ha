@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <driver/ledc.h>
 #include <esp_heap_caps.h>
 #include <esp_random.h>
 #include <mbedtls/base64.h>
@@ -14,6 +15,16 @@
 namespace esphome::meter_capture {
 
 using CaptureSettings = std::array<int, 6>;
+
+// Harmonics of the sensor clock fall into the 2.4 GHz band and can slow Wi-Fi to about 1 KB/s.
+// The camera component drives the clock with this timer; only run it while a frame is needed.
+inline void run_sensor_clock(bool run) {
+  if (run) {
+    ledc_timer_resume(LEDC_LOW_SPEED_MODE, LEDC_TIMER_0);
+  } else {
+    ledc_timer_pause(LEDC_LOW_SPEED_MODE, LEDC_TIMER_0);
+  }
+}
 
 // The sensor owns its working framebuffer. This is the only retained JPEG.
 class CaptureCache : public camera::CameraListener {
@@ -26,6 +37,8 @@ class CaptureCache : public camera::CameraListener {
     jpeg_ = static_cast<uint8_t *>(heap_caps_malloc(CAPACITY, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     boot_id_ = esp_random();
     camera->add_listener(this);
+    if (!camera->is_failed())
+      run_sensor_clock(false);
   }
 
   void tick(esp32_camera::ESP32Camera *camera, int interval_seconds) {
@@ -46,6 +59,10 @@ class CaptureCache : public camera::CameraListener {
   }
 
   void on_camera_image(const std::shared_ptr<camera::CameraImage> &image) override {
+    // Stop here rather than when the capture ends: after a capture timeout the camera
+    // component still needs a running sensor to deliver the next frame.
+    if (!streaming_)
+      run_sensor_clock(false);
     if (!pending_ || !image->was_requested_by(camera::WEB_REQUESTER))
       return;
     pending_ = false;
@@ -61,7 +78,17 @@ class CaptureCache : public camera::CameraListener {
              static_cast<unsigned long>(++sequence_));
   }
 
+  void on_stream_start() override {
+    streaming_ = true;
+    run_sensor_clock(true);
+  }
+  void on_stream_stop() override {
+    streaming_ = false;
+    run_sensor_clock(false);
+  }
+
   void exposure_started() {
+    run_sensor_clock(true);
     exposure_at_ = millis();
     exposure_valid_ = false;
   }
@@ -93,7 +120,7 @@ class CaptureCache : public camera::CameraListener {
   uint32_t sequence_{0}, boot_id_{0};
   uint32_t exposure_at_{0};
   int interval_{0};
-  bool pending_{false}, exposure_valid_{false};
+  bool pending_{false}, exposure_valid_{false}, streaming_{false};
   char id_[18]{};
 };
 

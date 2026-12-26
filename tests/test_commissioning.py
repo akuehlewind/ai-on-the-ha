@@ -305,6 +305,32 @@ def test_wireless_update_must_verify_before_and_after_upload(tmp_path, monkeypat
     asyncio.run(run())
 
 
+def test_installed_alpha_6_camera_keeps_its_features_and_is_offered_the_update(
+    tmp_path, monkeypatch
+):
+    image = io.BytesIO()
+    Image.new("RGB", (80, 64), "gray").save(image, "JPEG")
+    frame = native_camera.CameraFrame(image.getvalue(), "0.1.0-alpha.6", "abc")
+    monkeypatch.setattr(native_camera, "snapshot", lambda *args, **kwargs: frame)
+    app = create_app(
+        Settings(
+            data_dir=tmp_path,
+            api_token="secret",
+            local_camera=True,
+            worker_enabled=False,
+        )
+    )
+    app.state.builds.cli = "mock"
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        device, _ = setup(client)
+        app.state.builds.identity(device.rsplit("/", 1)[-1], create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        camera = client.get("/api/v1/devices").json()["items"][0]
+        assert camera["firmware_version"] == "0.1.0-alpha.6"
+        assert camera["update_available"]
+        assert camera["autonomous_capture"]
+
+
 def test_pairing_photo_checks_ownership_and_keeps_exact_frame(tmp_path, monkeypatch):
     app = create_app(
         Settings(data_dir=tmp_path, api_token="secret", camera_networks=["192.168.10.4/32"])
