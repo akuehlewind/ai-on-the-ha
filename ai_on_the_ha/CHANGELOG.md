@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.6
+
+- After a new photo in **Meter settings**, the app suggests reading areas when the saved ones no longer fit, for example because the camera moved. Your saved areas stay in use until you accept the suggestions. A rotated photo without reading areas is now also checked again after each new photo.
+- The dialog for wireless camera updates closes by itself when the update has succeeded, and the page shows a confirmation.
+- The camera firmware is unchanged at 0.1.0-alpha.7. If a camera still runs an older version, install it as described in the notes for 0.1.0-alpha.5.
+- Known limitation: The app cannot suggest a digit or dial that is cut off in the photo. Move the camera so that the whole register is visible, then check the assigned positions before accepting.
+
 ## 0.1.0-alpha.5
 
 - **Install the new camera firmware over USB once.** Camera firmware 0.1.0-alpha.7 fixes slow and failed photos on the ESP32-CAM. The sensor's clock disturbed the camera's own Wi-Fi and now only runs while a photo is taken. Under **Cameras**, open **More camera actions** and choose **Prepare USB firmware**. Meters, readings, photos, settings and pairing are kept.
