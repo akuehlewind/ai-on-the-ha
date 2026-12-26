@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.4
+
+- New cameras with a supported light illuminate the first setup photo. Existing cameras retain their light settings.
+- Photo requests take priority over background connection checks. Setup retries a connection that drops immediately and can reuse a previously paired camera address across routed networks.
+- Slow or incomplete photos produce transfer timings in the add-on log. Reading area suggestions refresh after rotating or mirroring the image.
+
 ## 0.1.0-alpha.3
 
 - Camera firmware builds now use one compiler worker to leave more CPU time for Home Assistant. The first build still downloads tools and compiles the camera software.
