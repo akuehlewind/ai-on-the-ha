@@ -28,6 +28,19 @@ App and camera firmware have separate versions. After an app update that include
 
 The wireless transfer stops after 180 seconds. If it fails, check the camera's connection before retrying. A camera that no longer responds needs installation over USB.
 
+### Update firmware older than 0.1.0-alpha.7 over USB
+
+Older firmware can slow the camera's own Wi-Fi to about one kilobyte per second, because the clock of the camera sensor causes interference in the 2.4 GHz band. A wireless update can therefore fail. Install the newer firmware over USB once:
+
+1. Under **Cameras**, open **More camera actions** and choose **Prepare USB firmware**.
+2. Choose **This computer**, then your Wi-Fi network, and choose **Build firmware**.
+3. Connect the camera with a USB data cable, choose **Flash via USB**, select the serial port and confirm. This requires Chrome or Edge on a desktop and a trusted HTTPS connection or localhost.
+4. Keep the cable connected until the app shows a new test photo.
+
+If the browser cannot access USB, for example because Home Assistant is opened over plain HTTP, choose **Download firmware**. Write the file at offset zero with a trusted local installer such as `esptool write-flash 0x0 <file>`, then choose **Check connection** in the camera's menu. Delete the file afterwards, because it contains your Wi-Fi credentials.
+
+The server keeps the camera's key, meters, readings, photos and settings. From 0.1.0-alpha.7, the sensor clock only runs while the camera takes a photo. The first photos after a restart can be darker or tinted until the exposure has adapted.
+
 ## Generic counters
 
 Choose **Generic meter** for a cumulative numeric display, such as a machine’s operating hours or completed cycles. Give it a name and select its displayed unit, select **No unit** for a plain count, or select **Custom** to enter a unit. The selected unit labels the readings and chart directly. Reading areas support the same digit wheels, digital digits and pointer dials as the other meter types.
