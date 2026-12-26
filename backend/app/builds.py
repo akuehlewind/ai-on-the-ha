@@ -17,6 +17,7 @@ from typing import Literal
 from packaging.version import InvalidVersion, Version
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
+from firmware.compiler import compiler_environment
 from firmware.generator import (
     BOARD_PROFILES,
     CAPTURE_HEADER,
@@ -108,6 +109,7 @@ class Builds:
         self.keys.mkdir(mode=0o700, exist_ok=True)
         self.progress: BuildProgress | None = None
         self.duration = 180
+        self.sdk_cache = (data / "compiler-cache").resolve()
         self.cli = shutil.which("esphome")
         port = os.getenv("METER_SERIAL_DEVICE", "")
         self.port = port if re.fullmatch(r"/dev/tty(?:USB|ACM)[0-9]{1,3}", port) else None
@@ -259,13 +261,10 @@ class Builds:
                     )
                 )
                 self.progress = BuildProgress(ident, self.duration)
-                watcher = asyncio.create_task(self.progress.watch(root))
                 try:
                     image = await self.compile(root)
                     self.duration = max(10, round(time.monotonic() - self.progress.start))
                 finally:
-                    watcher.cancel()
-                    await asyncio.gather(watcher, return_exceptions=True)
                     self.progress = None
                 if target:
                     phase("checking", "Verifying the target camera before uploading.")
@@ -335,7 +334,7 @@ class Builds:
                 )
 
     async def compile(self, root: Path) -> bytes:
-        await self.execute(root, "compile", "camera.yaml", timeout=1800)
+        await self.execute(root, "compile", "camera.yaml", timeout=5400)
         (image,) = root.rglob("firmware.factory.bin")
         return image.read_bytes()
 
@@ -400,6 +399,8 @@ class Builds:
             if k in os.environ
         }
         compiling = args[:1] == ("compile",)
+        if compiling:
+            env.update(compiler_environment(self.sdk_cache))
         progress = self.progress if compiling else None
         outdated = False
 
@@ -433,7 +434,7 @@ class Builds:
                 if compiling and process.stdout:
                     pending = b""
                     while chunk := await process.stdout.read(4096):
-                        *lines, pending = (pending + chunk).split(b"\n")
+                        *lines, pending = (pending + chunk.replace(b"\r", b"\n")).split(b"\n")
                         pending = pending[-4096:]
                         for line in lines:
                             observe(line)

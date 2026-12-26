@@ -1,0 +1,28 @@
+#!/bin/sh
+# ESPHome invokes this launcher for every translation unit. Only SDK source
+# files may enter the reusable cache; device-specific generated code bypasses it.
+case "$1" in
+    -*) exec /usr/bin/ccache "$@" ;;
+esac
+source_file=
+previous=
+for arg do
+    if [ "$previous" = -c ]; then source_file=$arg; fi
+    previous=$arg
+done
+# Anchor the allowlist. The temporary directory itself can have any name,
+# including "managed_components", and may contain private generated sources.
+case "$source_file" in
+    */../*) exec "$@" ;;
+esac
+if [ -n "${IDF_PATH:-}" ]; then
+    case "$source_file" in
+        "$IDF_PATH"/components/*) exec /usr/bin/ccache "$@" ;;
+    esac
+fi
+if [ -n "${CCACHE_BASEDIR:-}" ]; then
+    case "$source_file" in
+        "$CCACHE_BASEDIR"/managed_components/*) exec /usr/bin/ccache "$@" ;;
+    esac
+fi
+exec "$@"

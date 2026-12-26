@@ -31,6 +31,8 @@ The SPDX inventories attached to releases describe each architecture. A scanner 
 
 The exact Debian source descriptors, original archives and Debian patches for libxcrypt and unzip are provided in the same sources directory. Use `dpkg-source -x` on a descriptor to unpack its patched source tree.
 
+The container uses Debian bookworm's ccache (GPL-3.0-or-later) for local compiler output. Its copyright notices are installed under `/usr/share/doc/ccache` and the matching Debian source package is in `/usr/share/ai-on-the-ha/sources`. The public image excludes precompiled firmware and SDK objects.
+
 ### Windows launcher notice
 
 Copyright (C) 2011-2022 Vinay Sajip. All rights reserved.

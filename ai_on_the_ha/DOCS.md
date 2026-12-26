@@ -6,10 +6,10 @@ Open the app through Home Assistant. Use **Add meter** to start with a JPEG or c
 
 ## Configuration
 
-- Set **Camera networks** to the allowed private IPv4 networks, separated by commas. Prefer a single reserved camera address such as `192.168.10.42/32`. Leave empty to block network capture.
+- Before building camera firmware, open the app configuration in Home Assistant. Set **Camera networks** (`camera_networks`) to the allowed private IPv4 networks, separated by commas. Prefer a single reserved camera address such as `192.168.10.42/32`. For a camera at `192.168.10.42` on a network with mask `255.255.255.0`, use `192.168.10.0/24` to allow that whole network. Save and restart the app. An empty field blocks network capture. If you already flashed the camera, choose **Keep setup for later** before restarting, then use **Cameras → ⋯ → Connect camera** on the existing camera.
 - Wait for automatic discovery after installation. If it fails, choose **Connect camera** and enter the address. Check a photo before enabling scheduled capture. New photos are evaluated after you save a profile. Check estimates manually.
 - **keep_per_meter** defaults to 3. Choose 1, 3 or 10 photos per meter. Cleanup runs after captures, on startup and hourly. The active reference and latest successfully read photo remain available. Older JPEGs are removed while readings and teaching features are retained. Change this limit in the add-on options.
-- For MQTT Discovery the app can use the broker registered with Supervisor. To override it set `mqtt_host`, `mqtt_port`, `mqtt_user` and `mqtt_password`. Enable `mqtt_tls` for a TLS broker. Use a trusted private network for plain MQTT.
+- For MQTT Discovery, leave `mqtt_host`, `mqtt_user` and `mqtt_password` empty to use the broker registered with Supervisor, including its port and TLS settings. MQTT is optional for camera setup and local readings. To override it set `mqtt_host`, `mqtt_port`, `mqtt_user` and `mqtt_password`. Enable `mqtt_tls` for a TLS broker. Use a trusted private network for plain MQTT.
 
 In **Meter settings**, review the digit and dial frames on the reference photo. Compare the preview with the meter face, save the reading areas, then choose a capture interval for automatic readings. With MQTT configured, the latest accepted value is sent automatically. If the broker is unavailable, the server retries with increasing delays up to five minutes. A newer accepted reading takes precedence.
 

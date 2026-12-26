@@ -1,9 +1,8 @@
 """Translate local compiler milestones into estimates without retaining raw output."""
 
-import asyncio
+import re
 import time
 from dataclasses import dataclass, field
-from pathlib import Path
 
 # Fractions of a typical cold build. Only a validated image can reach 100%.
 STAGES = (
@@ -27,24 +26,17 @@ class BuildProgress:
     total: int = 0
     compiling_at: float | None = None
 
-    @staticmethod
-    def measure(root: Path) -> tuple[int, int]:
-        planned = 0
-        finished = 0
-        for path in root.rglob("*"):
-            if path.suffix in {".obj", ".o"}:
-                finished += 1
-            elif path.name == "build.ninja":
-                try:
-                    with path.open("rb") as plan:
-                        planned += sum(
-                            1 for line in plan if line.startswith(b"build ") and b".obj:" in line
-                        )
-                except OSError:
-                    continue
-        return finished, planned
-
     def observe(self, line: bytes) -> None:
+        # ESP-IDF forwards Ninja's [completed/total] records on stdout. Nested
+        # bootloader builds have their own counters; prefer the larger plan.
+        step = re.match(rb"^\[(\d{1,7})/(\d{1,7})\]", line)
+        if step:
+            completed, total = map(int, step.groups())
+            if 0 < completed <= total and total >= max(2, self.total):
+                self.compiling_at = self.compiling_at or time.monotonic()
+                self.total = total
+                self.units = max(self.units, completed)
+                self.stage = max(self.stage, 3)
         for index, (marker, _, _) in enumerate(STAGES[1:], 1):
             if marker in line:
                 if index == 3 and b".o" not in line:
@@ -56,19 +48,6 @@ class BuildProgress:
                     self.commands += 1
                     self.units = max(self.units, self.commands)
                 break
-
-    async def watch(self, root: Path) -> None:
-        # Quiet builds do not print compilation commands. Count finished objects
-        # inside this job’s private directory without reading their contents.
-        while True:
-            await asyncio.sleep(2)
-            count, planned = await asyncio.to_thread(self.measure, root)
-            self.total = max(self.total, planned)
-            if count:
-                if self.compiling_at is None:
-                    self.compiling_at = time.monotonic()
-                self.units = max(count, self.units)
-                self.stage = max(3, self.stage)
 
     def status(self) -> dict[str, int | str]:
         elapsed = int(time.monotonic() - self.start)

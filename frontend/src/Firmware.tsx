@@ -25,6 +25,7 @@ import type { components } from "./generated-api";
 type FirmwareState = components["schemas"]["BuildStatus"];
 type SavedNetwork = components["schemas"]["SavedNetworkOption"];
 type Props = {
+  cameraNetworkMissing: boolean;
   paired: boolean;
   initiallyOpen: boolean;
   updateAvailable: boolean;
@@ -46,6 +47,7 @@ export function Firmware({
   api,
   paired,
   initiallyOpen,
+  cameraNetworkMissing,
   updateAvailable,
   currentVersion,
   usbRequest,
@@ -607,6 +609,19 @@ export function Firmware({
             <h2 className="setup-step-title" ref={titleRef} tabIndex={-1}>
               {stepTitle}
             </h2>
+            {cameraNetworkMissing &&
+              !paired &&
+              !wireless &&
+              !operating &&
+              (step === "destination" || showNetwork) && (
+                <AlertBanner
+                  kind="warning"
+                  message={t(
+                    "Allow the camera network in the app settings before connecting.",
+                  )}
+                  detail="camera_networks"
+                />
+              )}
             {!wireless && step === "destination" && !operating && (
               <RadioGroup
                 className="choice-cards choice-list"
