@@ -266,6 +266,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const [proposalStatus, setProposalStatus] = useState<
     "loading" | "empty" | "error" | null
   >(null);
+  const orientationChanged = useRef(false);
+  const orientationTimer = useRef<number>();
   const attemptedProposal = useRef("");
   const proposalRequest = useRef<AbortController | null>(null);
   const [preview, setPreview] = useState<Schema["PreviewOut"] | null>(null);
@@ -576,6 +578,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           setActiveCapture(activeCaptureRef.current);
         }
         try {
+          cancelAreaRequest();
           const p = await api<Schema["ProfileOut"]>(`/meters/${id}/profile`);
           if (!current()) return;
           if (!dirtyRef.current) {
@@ -686,14 +689,15 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   ].join("/");
   const proposalContextRef = useRef(proposalContext);
   proposalContextRef.current = proposalContext;
-  const requestAreas = () => {
+  const requestAreas = (afterOrientation = false) => {
+    window.clearTimeout(orientationTimer.current);
     if (
       !editingMeterId ||
-      !connectedCamera ||
+      (!afterOrientation && !connectedCamera) ||
       !activeCapture ||
       !selectedCapture ||
       loadedProfile !== editingMeterId ||
-      proposal ||
+      (!afterOrientation && proposal) ||
       regionDraft
     )
       return;
@@ -701,7 +705,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     const controller = new AbortController();
     proposalRequest.current = controller;
     attemptedProposal.current = proposalContext;
-    setProposalStatus("loading");
+    setProposalStatus(afterOrientation ? null : "loading");
     const previous = profile;
     const dirty = profileDirty;
     const current = () =>
@@ -712,7 +716,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       dirtyRef.current === dirty &&
       !regionDraftRef.current;
     void api<Schema["AreaSuggestions"]>(
-      `/meters/${editingMeterId}/area-suggestions${revision === 0 && !dirty && !previous.length ? "?auto_orient=true" : ""}`,
+      `/meters/${editingMeterId}/area-suggestions${!afterOrientation && revision === 0 && !dirty && !previous.length ? "?auto_orient=true" : ""}`,
       {
         method: "POST",
         signal: controller.signal,
@@ -731,17 +735,17 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           return;
         }
         setProposal({
-          manuallyOriented: false,
-          previous,
-          dirty,
-          whole: wholeDigits,
+          manuallyOriented: afterOrientation,
+          previous: proposal?.previous ?? previous,
+          dirty: proposal?.dirty ?? dirty,
+          whole: proposal?.whole ?? wholeDigits,
           uncertain: result.uncertain_places,
           confirmed: [],
-          rotation,
-          flipHorizontal,
-          flipVertical,
+          rotation: proposal?.rotation ?? rotation,
+          flipHorizontal: proposal?.flipHorizontal ?? flipHorizontal,
+          flipVertical: proposal?.flipVertical ?? flipVertical,
         });
-        if (result.orientation) {
+        if (!afterOrientation && result.orientation) {
           setImage("");
           setRotation(result.orientation.rotation ?? 0);
           setFlipHorizontal(result.orientation.flip_horizontal ?? false);
@@ -749,7 +753,14 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         }
         dirtyRef.current = true;
         setProfileDirty(true);
-        setProfile(result.regions);
+        setProfile(
+          afterOrientation
+            ? [
+                ...previous.filter((r) => r.kind === "anchor"),
+                ...result.regions.filter((r) => r.kind !== "anchor"),
+              ]
+            : result.regions,
+        );
         setPreview(null);
         setRemovedDigits(null);
         setWholeDigits(
@@ -762,8 +773,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         );
         setDigitPlace(null);
         setDigitKind(null);
-        setLightMode(false);
-        setCalibration(true);
+        if (!afterOrientation) {
+          setLightMode(false);
+          setCalibration(true);
+        }
         setProposalStatus(null);
       })
       .catch(() => {
@@ -814,7 +827,35 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     regionDraft,
     proposal,
   ]);
+  useEffect(() => {
+    if (!orientationChanged.current) return;
+    orientationChanged.current = false;
+    if (!editingMeterId || !activeCapture || regionDraft) return;
+    orientationTimer.current = window.setTimeout(
+      () => requestAreas(true),
+      1000,
+    );
+    return () => {
+      window.clearTimeout(orientationTimer.current);
+      cancelAreaRequest();
+    };
+  }, [
+    proposalContext,
+    profile,
+    proposal,
+    regionDraft,
+    wholeDigits,
+    revision,
+    orientationPreview,
+    capturing,
+  ]);
+
+  function queueOrientationDetection() {
+    cancelAreaRequest();
+    orientationChanged.current = true;
+  }
   function cancelAreaRequest() {
+    window.clearTimeout(orientationTimer.current);
     if (!proposalRequest.current) return;
     proposalRequest.current.abort();
     proposalRequest.current = null;
@@ -1138,7 +1179,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       } finally {
         polling = false;
       }
-    }, 1400);
+    }, 350);
     return () => {
       active = false;
       window.clearInterval(timer);
@@ -1754,6 +1795,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     if (regionDraft || alignedView || busy) return false;
     const delta = (((angle - rotation) % 360) + 360) % 360;
     if (!delta) return true;
+    queueOrientationDetection();
     if (proposal) setProposal({ ...proposal, manuallyOriented: true });
     if (delta % 90 === 0) {
       const turns = delta / 90;
@@ -1849,6 +1891,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   }
 
   function flipPhoto(horizontal: boolean) {
+    queueOrientationDetection();
     if (proposal) setProposal({ ...proposal, manuallyOriented: true });
     setProfile(
       profile.map((region) => ({
@@ -3137,7 +3180,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                   loadedProfile !== meter?.id ||
                                   orientationPreview !== 0
                                 }
-                                onClick={requestAreas}
+                                onClick={() => requestAreas()}
                               >
                                 {t("Detect reading areas again")}
                               </button>

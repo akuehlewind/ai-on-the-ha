@@ -273,9 +273,10 @@ def test_current_firmware_controls_flash_and_exposure_in_one_request(monkeypatch
 
 
 @pytest.mark.parametrize("first_chunk", [False, True])
-def test_closed_connection_ends_photo_wait_before_packet_timeout(monkeypatch, first_chunk):
+def test_closed_connection_ends_photo_wait_before_packet_timeout(monkeypatch, first_chunk, caplog):
     import asyncio
 
+    caplog.set_level("INFO", logger="uvicorn.error")
     clients = install_fake(monkeypatch)
 
     def capture(self):
@@ -292,6 +293,9 @@ def test_closed_connection_ends_photo_wait_before_packet_timeout(monkeypatch, fi
         native_camera.snapshot("192.0.2.10", KEY, "camera-node")
     assert clients[0].disconnected
     assert clients[0].connection_closed is None
+    assert f"jpeg_bytes={7 if first_chunk else 0} complete=False disconnected=True" in caplog.text
+    assert "192.0.2.10" not in caplog.text
+    assert KEY not in caplog.text
 
 
 def test_complete_photo_remains_valid_when_connection_closes(monkeypatch):
