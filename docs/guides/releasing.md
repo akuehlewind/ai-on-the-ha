@@ -6,14 +6,26 @@ For a private standalone deployment, `docker build --target with-firmware-seed -
 
 Require the `checks` status check on the default branch when repository settings support it. Verify the run for the release commit before tagging.
 
-1. Update `VERSION` and the user-facing changes in `addon/CHANGELOG.md.template`. Camera firmware and application versions are independent. Verify tests on the candidate commit.
+1. Update `VERSION` and the user-facing changes in `addon/CHANGELOG.md.template`. Regenerate `frontend/openapi.json` with `python scripts/export_openapi.py`, because it contains the version. If the camera firmware changed, follow [Release a camera firmware change](#release-a-camera-firmware-change). Merge the candidate to the default branch and verify its checks.
 2. Check dependency licenses, upstream notices and the source of each shipped asset. Inspect release attachments and build logs for credentials, individual camera binaries and household data.
-3. Tag the candidate commit with `v` followed by the exact contents of `VERSION`. The tag workflow tests the app and builds versioned images for amd64 and aarch64. The distribution workflow checks that each image can be pulled anonymously and prepares a draft GitHub Release with per-architecture SPDX inventories and checksums. Review its notes and artifacts before publishing.
-4. Review the generated repository manifest, add-on configuration and changelog in the metadata artifact. The optional repository variable `CREATE_HA_UPDATE_PR=true` enables a metadata pull request. Merge the reviewed metadata to the default branch to advertise the update to Home Assistant.
+3. Tag the merged candidate commit with `v` followed by the exact contents of `VERSION`. The tag workflow tests the app and builds versioned images for amd64 and aarch64. The distribution workflow checks that each image can be pulled anonymously and prepares a draft GitHub Release with per-architecture SPDX inventories and checksums. Review its notes and artifacts and keep it as a draft until the catalog is merged.
+4. Review the generated repository manifest, add-on configuration and changelog in the metadata artifact. The optional repository variable `CREATE_HA_UPDATE_PR=true` enables a metadata pull request. Otherwise, open that pull request yourself from the artifact's `ai_on_the_ha/` directory and `repository.yaml`. In both cases, update the image tag in `compose.yaml` in the same pull request, since the generator leaves that file alone. Merge it to the default branch to advertise the update to Home Assistant, then publish the draft release. Mark alpha and beta versions as a pre-release. A tag or GitHub Release alone does not offer an update in Home Assistant.
 5. On each supported HA OS architecture, test installing through the README button, opening ingress, enabling capture, MQTT discovery, upgrading from the previous release, and restoring a backup. Compare readings, settings and camera identity after update and restore.
 6. Before marking a release stable, qualify a physical meter through day and night, rollovers, communication outages and restarts. Record the test duration, successful captures, incorrect acceptances, latency and limitations. Release notes should identify the tested boards and versions.
 
 The registry images and add-on repository metadata must be available to the user's Home Assistant instance. A local installation package uses separate storage and a separate slug. See [local installation and recovery](home-assistant.md).
+
+## Release a camera firmware change
+
+Published app images contain the firmware generator and the compiler. They contain no finished camera binaries, because each binary includes the Wi-Fi credentials and keys of one camera. The user's server compiles the firmware when a camera is set up or updated. It reuses compiled SDK components from its local cache when the board, SDK version and build options are unchanged.
+
+1. Raise `FIRMWARE_VERSION` in `firmware/generator.py` whenever the generated firmware changes. The app offers an update only when this version is higher than the version a camera last reported. Without the change, existing cameras keep the old firmware and the app shows them as up to date.
+2. Leave `SETTLED_CAPTURE_VERSION` and `AUTONOMOUS_CAPTURE_VERSION` at the versions that introduced those features. The server uses them to decide what an installed camera supports. If `FIRMWARE_VERSION` is an alias of one of them, give it its own value.
+3. Run `python scripts/check_firmware.py` in an environment with ESPHome and ccache, or rely on the candidate workflow, which runs it in both images. This confirms that the firmware compiles. It does not test a camera.
+4. On a physical board, install the previously released firmware and update it over Wi-Fi from the app. The upload has a limit of 180 seconds. Check that the camera reconnects, reports the new version and returns a photo, and that its pairing, readings and settings are unchanged. Verify USB recovery as well.
+5. State in the update notes that cameras need a firmware update, what it changes and whether USB may be required.
+
+After installing the app update, users see **Firmware update available** for each eligible paired camera and start the update there. Cameras with **Automatic updates** enabled update at their scheduled time. Installing the app update alone does not change a camera.
 
 ## Write the update notes
 

@@ -22,6 +22,12 @@ The USB process checks the chip family. Only a verified photo completes pairing.
 
 A first build downloads the ESP toolchain and compiles the software for the selected board. On a small Home Assistant VM this can take considerably longer than on a desktop. The app allows one compiler job at a time. In the packaged app, later builds can reuse compiled SDK components from a local cache of up to 512 MB in the app data directory. Changing boards, SDK versions or build options can require fresh compilation. The cache is disposable and excluded from Home Assistant backups. Wi-Fi and pairing settings are compiled separately for each camera.
 
+## Update an installed camera
+
+App and camera firmware have separate versions. After an app update that includes newer firmware, a paired camera under **Cameras** shows **Firmware update available**. Choose **Update** to build the firmware on your server and send it over Wi-Fi. The camera keeps its pairing, and your meters, readings and photos stay on the server. Keep the camera powered until the app confirms the new version and a valid photo.
+
+The wireless transfer stops after 180 seconds. If it fails, check the camera's connection before retrying. A camera that no longer responds needs installation over USB.
+
 ## Generic counters
 
 Choose **Generic meter** for a cumulative numeric display, such as a machine’s operating hours or completed cycles. Give it a name and select its displayed unit, select **No unit** for a plain count, or select **Custom** to enter a unit. The selected unit labels the readings and chart directly. Reading areas support the same digit wheels, digital digits and pointer dials as the other meter types.
