@@ -180,7 +180,7 @@ def test_disconnected_test_photo_reports_failure_and_can_be_retried(tmp_path, mo
 
     def snapshot(*args, **kwargs):
         calls.append(args[0])
-        if len(calls) == 1:
+        if len(calls) <= 2:
             raise native_camera.PhotoDisconnected("Camera disconnected")
         return native_camera.CameraFrame(image.getvalue(), "0.1.0-alpha.4", "abc")
 
@@ -208,7 +208,7 @@ def test_disconnected_test_photo_reports_failure_and_can_be_retried(tmp_path, mo
         assert client.get(meter + "/captures").json()["items"] == []
         assert client.get("/api/v1/devices").json()["items"][0]["native_host"] is None
         assert client.post(path, json=address).status_code == 201
-        assert calls == [address["host"], address["host"]]
+        assert calls == [address["host"]] * 3
         assert len(client.get(meter + "/captures").json()["items"]) == 1
 
 
@@ -1010,7 +1010,9 @@ def test_camera_reachability_checks_identity_and_configured_network(tmp_path, mo
                     },
                 ).json()["id"]
 
+            moved = create("192.168.10.2", addresses=["192.168.10.5"])
             expected = {
+                moved: "online",
                 create("192.168.10.1"): "online",
                 create("192.168.10.2"): "offline",
                 create("192.168.10.3"): "mismatch",
@@ -1033,6 +1035,13 @@ def test_camera_reachability_checks_identity_and_configured_network(tmp_path, mo
                 time.sleep(0.01)
             assert response.headers["Cache-Control"] == "private, no-store"
             assert response.json() == expected
+            assert client.get(f"/api/v1/devices/{moved}/discover").json() == {
+                "host": "192.168.10.5"
+            }
+            assert (
+                store.one("SELECT host FROM native_cameras WHERE device_id=?", (moved,))["host"]
+                == "192.168.10.5"
+            )
             assert attempted == {f"192.168.10.{index}" for index in range(1, 6)}
     finally:
         store.db.close()
@@ -1113,10 +1122,14 @@ def test_background_reachability_does_not_compete_with_photo_capture(tmp_path, m
     Image.new("RGB", (80, 64), "gray").save(image, "JPEG")
     taking_photo = Event()
     release_photo = Event()
+    slow_probe = Event()
     probes = []
 
     async def probe(host, key, name):
         probes.append(host)
+        if len(probes) == 2:
+            slow_probe.set()
+            await asyncio.sleep(10)
         return "abc"
 
     def snapshot(*args, **kwargs):
@@ -1144,6 +1157,7 @@ def test_background_reachability_does_not_compete_with_photo_capture(tmp_path, m
                     break
                 time.sleep(0.01)
             assert client.get(path).json()[device_id] == "online"
+            assert slow_probe.wait(1)
             with ThreadPoolExecutor(max_workers=1) as executor:
                 photo = executor.submit(
                     client.post,
@@ -1167,7 +1181,12 @@ def test_background_reachability_does_not_compete_with_photo_capture(tmp_path, m
         store.close()
 
 
-def test_manual_capture_retries_transient_connection_failure_before_photo(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "failure", [native_camera.CameraUnavailable, native_camera.PhotoDisconnected]
+)
+def test_manual_capture_retries_transient_connection_failure_before_photo(
+    tmp_path, monkeypatch, failure
+):
     settings = Settings(data_dir=tmp_path, api_token="secret", camera_networks=["192.168.10.0/24"])
     image = io.BytesIO()
     Image.new("RGB", (80, 64), "gray").save(image, "JPEG")
@@ -1176,7 +1195,7 @@ def test_manual_capture_retries_transient_connection_failure_before_photo(tmp_pa
     def snapshot(*args, **kwargs):
         calls.append(args[0])
         if len(calls) == 2:
-            raise native_camera.CameraUnavailable()
+            raise failure()
         return native_camera.CameraFrame(image.getvalue(), "0.1.0-alpha.2", "abc")
 
     async def probe(host, key, name):

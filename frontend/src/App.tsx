@@ -1179,7 +1179,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       } finally {
         polling = false;
       }
-    }, 1400);
+    }, 350);
     return () => {
       active = false;
       window.clearInterval(timer);

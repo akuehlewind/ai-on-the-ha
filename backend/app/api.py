@@ -15,6 +15,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from threading import Lock
+from time import monotonic
 from typing import Annotated, Literal
 from unicodedata import category
 from urllib.parse import urlsplit
@@ -66,7 +67,7 @@ APP_VERSION = (
     VERSION_FILE.read_text(encoding="utf-8").strip() if VERSION_FILE.exists() else "0.1.0-alpha.1"
 )
 logger = logging.getLogger(__name__)
-CAMERA_REACHABILITY_INTERVAL = 5.0
+CAMERA_REACHABILITY_INTERVAL = 15.0
 CAMERA_REACHABILITY_TIMEOUT = 15.0
 
 
@@ -487,6 +488,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     builds = Builds(config.data_dir)
     credentials = Credentials(builds.keys)
     camera_capture_locks = defaultdict(Lock)
+    reachability_tasks: dict[str, asyncio.Task] = {}
+    idle_synced: dict[str, tuple] = {}
     if not config.ingress:
         builds.port = None
     store = Store(config.data_dir / "meter.sqlite3")
@@ -858,6 +861,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def camera_image(device_id, host, pairing=False, verifying=False, replace_device_id=None):
         settings = photo_settings(device_id)
         options = {"flash": settings.flash} if settings.flash and not verifying else {}
+        loop = capture_loop
+        if loop and loop.is_running():
+
+            def yield_probe():
+                task = reachability_tasks.get(device_id)
+                if task:
+                    task.cancel()
+
+            loop.call_soon_threadsafe(yield_probe)
         with camera_capture_locks[device_id]:
             identity = store.one(
                 "SELECT version,mac FROM native_cameras WHERE device_id=?", (device_id,)
@@ -872,12 +884,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "parameters": settings.device_parameters(device_capture_interval(device_id)),
                     "expected_mac": identity["mac"],
                 }
-            frame = native_camera.snapshot(
-                host,
-                builds.identity(device_id)["api_encryption_key"],
-                hostname(device_id),
-                **options,
-            )
+            key = builds.identity(device_id)["api_encryption_key"]
+            name = hostname(device_id)
+            started = monotonic()
+            try:
+                frame = native_camera.snapshot(host, key, name, **options)
+            except native_camera.PhotoDisconnected:
+                # A quick dropped session can recover within the interactive latency budget.
+                if not pairing or monotonic() - started > 2:
+                    raise
+                frame = native_camera.snapshot(host, key, name, **options)
         data = frame.jpeg
         try:
             original = decode_jpeg(data)
@@ -1222,6 +1238,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         item("devices", device_id, "Device")
         if not local_pairing and not config.camera_networks:
             raise HTTPException(422, "Allow this camera network in the app settings first.")
+        saved_host = native_host(device_id)
+        if saved_host and (local_pairing or allowed(saved_host)):
+            cached = reachability_cache.get(device_id)
+            if cached and cached[0]["host"] == saved_host and cached[1] == "online":
+                return CameraAddress(host=saved_host)
         for candidate in await native_camera.discover(hostname(device_id)):
             try:
                 address = CameraAddress(host=candidate)
@@ -1229,6 +1250,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 continue
             if local_pairing or allowed(address.host):
                 return address
+        if saved_host and (local_pairing or allowed(saved_host)):
+            return CameraAddress(host=saved_host)
         raise HTTPException(404, "Camera not found. Check Wi-Fi or enter the address manually.")
 
     def pair_camera(device_id: str, body: CameraPairRequest):
@@ -1426,6 +1449,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if row["mac"] and mac != row["mac"]:
                     mismatch = True
                     return False
+                if row["mac"] and row["host"] and row["host"] != host:
+                    updated = store.execute(
+                        "UPDATE native_cameras SET host=? WHERE device_id=? AND host=? AND mac=?",
+                        (host, device_id, row["host"], mac),
+                    )
+                    if not updated.rowcount:
+                        return False
+                    row["host"] = host
                 return True
 
             if row["host"] and await responds(row["host"]):
@@ -1462,7 +1493,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             reachability_cache[row["id"]] = (row, status)
 
     async def monitor_camera_reachability() -> None:
-        pending: dict[str, asyncio.Task] = {}
+        pending = reachability_tasks
         try:
             while True:
                 rows = reachability_rows()
@@ -2645,11 +2676,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if native:
                     attempts = 3 if scheduled else 2
                     for attempt in range(attempts):
+                        started = monotonic()
                         try:
                             image_data, image, _ = await asyncio.to_thread(
                                 camera_image, device["id"], native
                             )
                             break
+                        except native_camera.PhotoDisconnected:
+                            if scheduled or attempt == attempts - 1 or monotonic() - started > 2:
+                                raise
                         except native_camera.CameraUnavailable:
                             if attempt == attempts - 1:
                                 raise
@@ -2781,16 +2816,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             known_id = meters[0]["frame_id"] if meters else None
             settings = photo_settings(device_id)
+            parameters = settings.device_parameters(meters[0]["interval_seconds"] if meters else 0)
+            signature = (
+                identity["host"],
+                identity["mac"],
+                identity["version"],
+                identity["checked_at"],
+                tuple(parameters.items()),
+            )
+            if not meters and idle_synced.get(device_id) == signature:
+                return
+            idle_synced.pop(device_id, None)
             frame = asyncio.run(
                 native_camera.latest_capture(
                     identity["host"],
                     builds.identity(device_id)["api_encryption_key"],
                     hostname(device_id),
                     identity["mac"],
-                    settings.device_parameters(meters[0]["interval_seconds"] if meters else 0),
+                    parameters,
                     known_id,
                 )
             )
+            if not meters:
+                idle_synced[device_id] = signature
             if frame is None or stop.is_set():
                 return
             original = decode_jpeg(frame.jpeg)
