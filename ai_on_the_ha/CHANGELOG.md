@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.5
+
+- **Install the new camera firmware over USB once.** Camera firmware 0.1.0-alpha.7 fixes slow and failed photos on the ESP32-CAM. The sensor's clock disturbed the camera's own Wi-Fi and now only runs while a photo is taken. Under **Cameras**, open **More camera actions** and choose **Prepare USB firmware**. Meters, readings, photos, settings and pairing are kept.
+- With older camera firmware, a wireless update can fail because of the same interference. The camera then normally keeps its previous firmware. Later updates work over Wi-Fi.
+- **Take new photo** no longer waits for a background download from the camera. With the new firmware, photos appeared within three seconds in tests on one AI Thinker ESP32-CAM on Wi-Fi channel 11.
+- Known limitations: The first photos after a camera restart can be darker or tinted. The firmware for the XIAO ESP32S3 Sense was compiled but not tested on a board.
+
 ## 0.1.0-alpha.4
 
 - New cameras with a supported light illuminate the first setup photo. Existing cameras retain their light settings.
