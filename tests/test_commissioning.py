@@ -1232,6 +1232,8 @@ def test_autonomous_camera_receives_settings_and_imports_only_new_frames(tmp_pat
     requests = []
     frame_id = "deadbeef-00000001"
 
+    captured_at = datetime.now(UTC) + timedelta(seconds=2)
+
     def snapshot(*args, **kwargs):
         requests.append(args)
         return native_camera.CameraFrame(jpeg, AUTONOMOUS_CAPTURE_VERSION, "abc")
@@ -1240,7 +1242,7 @@ def test_autonomous_camera_receives_settings_and_imports_only_new_frames(tmp_pat
         calls.append((parameters, known_id))
         if not parameters["period"] or known_id == frame_id:
             return None
-        return native_camera.CachedFrame(frame_id, datetime.now(UTC) + timedelta(seconds=2), jpeg)
+        return native_camera.CachedFrame(frame_id, captured_at, jpeg)
 
     def wait_until(condition):
         for _ in range(100):
@@ -1270,6 +1272,13 @@ def test_autonomous_camera_receives_settings_and_imports_only_new_frames(tmp_pat
         assert client.get("/api/v1/captures/" + photos()[0]["id"] + "/image").content == jpeg
         client.patch(meter, json={"interval_seconds": 60}).raise_for_status()
         wait_until(lambda: any(p["period"] == 60 and seen == frame_id for p, seen in calls))
+        # A cached image older than the last imported photo must not enter history.
+        frame_id = "deadbeef-00000002"
+        captured_at -= timedelta(minutes=5)
+        client.patch(meter, json={"interval_seconds": 120}).raise_for_status()
+        wait_until(lambda: calls[-1][0]["period"] == 120)
+        client.patch(meter, json={"interval_seconds": 180}).raise_for_status()
+        wait_until(lambda: any(p["period"] == 180 and seen == frame_id for p, seen in calls))
         client.patch(meter, json={"enabled": False}).raise_for_status()
         wait_until(lambda: calls[-1][0]["period"] == 0)
         assert len(photos()) == 1
