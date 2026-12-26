@@ -1,6 +1,6 @@
 name: "AI on the HA"
 slug: ai_on_the_ha
-version: "0.1.0-alpha.3"
+version: "0.1.0-alpha.4"
 description: "Water, Gas & Electricity Meter Reader · Turn camera photos into meter readings and track your consumption in Home Assistant."
 url: "https://github.com/akuehlewind/ai-on-the-ha"
 image: "ghcr.io/akuehlewind/ai-on-the-ha-{arch}"
