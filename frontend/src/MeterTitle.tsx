@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { InlineEditForm } from "./InlineEditForm";
 import { InlineEditValue } from "./InlineEditValue";
 import { t } from "./i18n";
@@ -22,16 +22,21 @@ export function MeterTitle({
   const [pending, setPending] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const savedHeading = useRef<HTMLHeadingElement>(null);
+  const focusAfterEdit = useRef<"button" | "heading" | null>(null);
+  useLayoutEffect(() => {
+    if (editing || !focusAfterEdit.current) return;
+    const target =
+      focusAfterEdit.current === "button" ? editButton : savedHeading;
+    focusAfterEdit.current = null;
+    target.current?.focus({ preventScroll: true });
+  }, [editing]);
   function finishEditing() {
+    focusAfterEdit.current = "button";
     setEditing(false);
-    requestAnimationFrame(() => editButton.current?.focus());
   }
   function showSavedTitle(restoreFocus: boolean) {
+    focusAfterEdit.current = restoreFocus ? "heading" : null;
     setEditing(false);
-    if (restoreFocus)
-      requestAnimationFrame(() =>
-        savedHeading.current?.focus({ preventScroll: true }),
-      );
   }
   return editing ? (
     <InlineEditForm
