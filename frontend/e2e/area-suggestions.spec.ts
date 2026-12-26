@@ -339,11 +339,7 @@ test("moves a small selected unreadable proposal without grabbing its resize han
   const initial = { ...suggested[1], width: 4, height: 5 };
   await mockSuggestions(page, path, [[initial]]);
   await openSettings(page, meter.id);
-  const upload = await page.request.post(`${path}/fixture-image`, {
-    headers: { ...headers, "Content-Type": "image/jpeg" },
-    data: await jpeg(page, false),
-  });
-  expect(upload.ok()).toBe(true);
+  await takeFixturePhoto(page, meter.id, await jpeg(page, false));
   await expect(page.locator(".roi-box")).toHaveCount(1);
   await button(page, "Position 1").click();
   const frame = page.locator(".roi-box.current");
@@ -558,4 +554,71 @@ test("keeps a late save confirmation out of the cameras view", async ({
   ).toBeVisible();
   await expect(page.locator(".alert.success")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("coalesces orientation edits and detects on the final manually oriented photo", async ({
+  page,
+}) => {
+  const meter = await createMeter(page, "Mirrored register");
+  const requests = await mockSuggestions(page, "/api/v1/meters/" + meter.id, [
+    suggested,
+  ]);
+  await openSettings(page, meter.id);
+  await takeFixturePhoto(page, meter.id, await jpeg(page, true));
+  await expect(page.locator(".roi-box")).toHaveCount(2);
+  await button(page, "Rotate photo 90° clockwise").click();
+  await button(page, "Mirror horizontally").click();
+  await button(page, "Mirror vertically").click();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests[1]).toMatchObject({
+    rotation: 90,
+    flip_horizontal: true,
+    flip_vertical: true,
+  });
+  await expect(button(page, "Mirror vertically")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("late mirrored suggestions cannot replace newer suggestions", async ({
+  page,
+}) => {
+  const meter = await createMeter(page, "Delayed suggestions");
+  const path = "/api/v1/meters/" + meter.id;
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let calls = 0;
+  await page.route("**" + path + "/area-suggestions*", async (route) => {
+    const call = ++calls;
+    if (call === 2) await delayed;
+    await route.fulfill({
+      json: {
+        regions: [
+          {
+            ...suggested[1],
+            label: call === 2 ? "Old result" : "Current result",
+          },
+        ],
+        uncertain_places: [],
+      },
+    });
+  });
+  await openSettings(page, meter.id);
+  await takeFixturePhoto(page, meter.id, await jpeg(page, true));
+  await expect(page.locator(".roi-box")).toHaveCount(1);
+  try {
+    await button(page, "Mirror horizontally").click();
+    await expect.poll(() => calls).toBe(2);
+    await button(page, "Mirror vertically").click();
+    await expect.poll(() => calls).toBe(3);
+  } finally {
+    release();
+  }
+  await expect(button(page, "Position 1")).toHaveAttribute(
+    "title",
+    "Current result",
+  );
 });
