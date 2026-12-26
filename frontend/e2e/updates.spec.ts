@@ -124,14 +124,18 @@ test("manage a global update schedule and opt cameras in without exposing stored
       },
     });
   });
-  await page.route(base + "/firmware", (r) =>
-    r.fulfill({ json: { state: "idle", version: target, available: true } }),
-  );
-  await page.route(base + "/firmware/update", (r) =>
-    r.fulfill({
-      json: { state: "checking", version: target, available: true },
-    }),
-  );
+  const success = "Camera reconnected with the new firmware and a valid photo.";
+  const firmware = {
+    state: "idle",
+    message: "",
+    version: target,
+    available: true,
+  };
+  await page.route(base + "/firmware", (r) => r.fulfill({ json: firmware }));
+  await page.route(base + "/firmware/update", (r) => {
+    Object.assign(firmware, { state: "checking", message: "Checking." });
+    return r.fulfill({ json: firmware });
+  });
   await page.goto("/");
   await page.getByLabel("Or paste the local key").fill("test-only-workspace");
   await page.getByRole("button", { name: "Connect", exact: true }).click();
@@ -312,4 +316,14 @@ test("manage a global update schedule and opt cameras in without exposing stored
   const post = page.waitForRequest("**/firmware/update");
   await page.getByRole("button", { name: "Build and update" }).click();
   expect((await post).postData()).toBeNull();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Checking.")).toBeVisible();
+  Object.assign(firmware, { state: "succeeded", message: success });
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText(success, { exact: true })).toBeVisible();
+  // The finished update stays on the server and must not close a new dialog.
+  await action.click();
+  await expect(dialog.getByText(success, { exact: true })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(dialog).toBeVisible();
 });

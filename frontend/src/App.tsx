@@ -799,15 +799,25 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       attemptedProposal.current = "";
       setProposalStatus(null);
     }
+    // Saved areas that no longer fit the photo are hidden, so suggest new ones.
+    const misaligned =
+      !profileDirty &&
+      projectedCurrent &&
+      !!projectedPhoto?.warning &&
+      digitPlace === null &&
+      !drawingLandmark;
+    // A draft without areas may already have a manually chosen orientation.
+    const emptyDraft =
+      !profile.length &&
+      (!profileDirty || (!savedHasRegions && !orientationChanged.current));
     if (
       !editingMeterId ||
       !connectedCamera ||
       loadedProfile !== editingMeterId ||
       !selectedCapture ||
-      profileDirty ||
       capturing ||
       busy ||
-      profile.length ||
+      !(emptyDraft || misaligned) ||
       regionDraft ||
       proposal ||
       attemptedProposal.current === proposalContext
@@ -826,11 +836,13 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     profile,
     regionDraft,
     proposal,
+    projectedPhoto,
   ]);
   useEffect(() => {
     if (!orientationChanged.current) return;
     orientationChanged.current = false;
     if (!editingMeterId || !activeCapture || regionDraft) return;
+    attemptedProposal.current = proposalContext;
     orientationTimer.current = window.setTimeout(
       () => requestAreas(true),
       1000,
@@ -2763,6 +2775,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                             setUsbSetup(undefined);
                             void refresh();
                           }}
+                          onUpdated={(message) => setNotice(message)}
                         />
                       )}
                     </article>
@@ -3075,6 +3088,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                               onClick={() => {
                                 setLightMode(false);
                                 selectDigit(null);
+                                cancelAreaRequest();
                                 if (drawingLandmark) setMarkingCapture("");
                                 else if (landmarkCount === 2)
                                   setRegionDraft(

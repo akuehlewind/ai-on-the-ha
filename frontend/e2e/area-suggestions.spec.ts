@@ -622,3 +622,89 @@ test("late mirrored suggestions cannot replace newer suggestions", async ({
     "Current result",
   );
 });
+
+test("suggests areas for a new photo that saved areas no longer fit", async ({
+  page,
+}) => {
+  const meter = await createMeter(page, "Moved register");
+  const path = "/api/v1/meters/" + meter.id;
+  await openSettings(page, meter.id);
+  const reference = await page.request.post(path + "/fixture-image", {
+    headers: { ...headers, "Content-Type": "image/jpeg" },
+    data: await jpeg(page, true),
+  });
+  const original = [
+    { ...suggested[1], id: "original", label: "Original", x: 90 },
+  ];
+  const saved = await page.request.post(path + "/profiles", {
+    headers,
+    data: {
+      expected_revision: 0,
+      auto_register: true,
+      reference_capture_id: (await reference.json()).id,
+      regions: original,
+    },
+  });
+  expect(saved.ok()).toBe(true);
+  let aligned = true;
+  await page.route("**/alignment-transform?*", (route) =>
+    aligned
+      ? route.fulfill({
+          json: {
+            matrix: [
+              [1, 0, 0],
+              [0, 1, 0],
+            ],
+          },
+        })
+      : route.fulfill({
+          status: 422,
+          json: {
+            error: { code: "alignment_failed", message: "Alignment failed." },
+          },
+        }),
+  );
+  const requests = await mockSuggestions(page, path, [suggested]);
+  await page.reload();
+  const frames = page.locator(".roi-box");
+  await expect(frames).toHaveCount(1);
+  await takeFixturePhoto(page, meter.id, await jpeg(page, true));
+  await expect(frames).toHaveCount(1);
+  expect(requests).toHaveLength(0);
+
+  aligned = false;
+  await takeFixturePhoto(page, meter.id, await jpeg(page, true));
+  await expect(frames).toHaveCount(2);
+  expect(requests).toHaveLength(1);
+  await expect(page.locator(".reference-head")).toHaveAttribute(
+    "data-capture-id",
+    requests[0].capture_id,
+  );
+  await button(page, "Discard suggestions").click();
+  await expect(
+    page.getByText("This photo could not be aligned.", { exact: false }),
+  ).toBeVisible();
+  const profile = await page.request.get(path + "/profile", { headers });
+  expect((await profile.json()).regions).toEqual(original);
+  expect(requests).toHaveLength(1);
+});
+
+test("suggests areas on a new photo after the empty draft was rotated", async ({
+  page,
+}) => {
+  const meter = await createMeter(page, "Rotated empty register");
+  const requests = await mockSuggestions(page, "/api/v1/meters/" + meter.id, [
+    [],
+    [],
+    suggested,
+  ]);
+  await openSettings(page, meter.id);
+  await takeFixturePhoto(page, meter.id, await jpeg(page, false));
+  await expect.poll(() => requests.length).toBe(1);
+  await button(page, "Rotate photo 90° clockwise").click();
+  await expect.poll(() => requests.length).toBe(2);
+  await takeFixturePhoto(page, meter.id, await jpeg(page, true));
+  await expect(page.locator(".roi-box")).toHaveCount(2);
+  expect(requests).toHaveLength(3);
+  expect(requests[2].rotation).toBe(90);
+});

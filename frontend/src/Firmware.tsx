@@ -33,6 +33,7 @@ type Props = {
   usbRequest?: number;
   onPrevious?: () => Promise<boolean>;
   onClose: () => void;
+  onUpdated: (message: string) => void;
   onDiscardSetup?: () => Promise<boolean>;
   onKeepSetup?: () => Promise<boolean>;
   onConnect: (host?: string) => void;
@@ -53,6 +54,7 @@ export function Firmware({
   usbRequest,
   onPrevious,
   onClose,
+  onUpdated,
   onDiscardSetup,
   onKeepSetup,
   onConnect,
@@ -100,6 +102,7 @@ export function Firmware({
   const [discardError, setDiscardError] = useState("");
   const [percent, setPercent] = useState<number>();
   const hostPending = useRef(false);
+  const updatePending = useRef(false);
   const flashOperation = useRef<AbortController | null>(null);
   const [confirmStopFlash, setConfirmStopFlash] = useState(false);
   const [progress, setProgress] = useState("");
@@ -213,6 +216,19 @@ export function Firmware({
     }
     if (state?.state === "failed") hostPending.current = false;
   }, [busy, open, state]);
+  useEffect(() => {
+    // An older success can still be reported when the dialog is reopened.
+    if (!open || !wireless || !state) updatePending.current = false;
+    else if (["checking", "uploading", "reconnecting"].includes(state.state))
+      updatePending.current = true;
+    else if (state.state === "failed") updatePending.current = false;
+    else if (!busy && updatePending.current && state.state === "succeeded") {
+      updatePending.current = false;
+      const { message } = state;
+      closeModal();
+      onUpdated(message);
+    }
+  }, [busy, open, wireless, state]);
   const build = async (e: React.FormEvent) => {
     e.preventDefault();
     if (
