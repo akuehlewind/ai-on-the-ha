@@ -18,6 +18,8 @@ panel_admin: true
 ports: {}
 services:
   - mqtt:want
+backup_exclude:
+  - workbench/compiler-cache
 options:
   camera_networks: ""
   keep_per_meter: 3

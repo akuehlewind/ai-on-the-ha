@@ -46,7 +46,7 @@ def _files(root: Path, folder: str, *, recursive: bool = True) -> list[tuple[str
         if (
             folder in {"backend", "firmware"}
             and path.suffix != ".py"
-            and path.name != "capture_cache.h"
+            and path.name not in {"capture_cache.h", "sdk-ccache"}
         ):
             continue
         locale_catalog = relative.parent == Path("frontend/src/locales") and path.suffix == ".json"
@@ -101,6 +101,7 @@ def package(output: Path, root: Path = ROOT, *, serial_device: str | None = None
         "LICENSE",
         "THIRD_PARTY_NOTICES.md",
         "scripts/server.py",
+        "scripts/check_firmware.py",
     ):
         path = root / name
         if not path.is_file() or path.is_symlink():

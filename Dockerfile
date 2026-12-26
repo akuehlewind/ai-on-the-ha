@@ -6,18 +6,20 @@ COPY THIRD_PARTY_NOTICES.md /build/THIRD_PARTY_NOTICES.md
 COPY frontend/ ./
 RUN npm run build
 
-FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7
+FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7 AS runtime
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 METER_DATA_DIR=/data/workbench
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 # Isolate ESPHome's Python dependencies from the web application.
-RUN apt-get update && apt-get install -y --no-install-recommends git build-essential libffi-dev libssl-dev tzdata ca-certificates unzip \
+RUN apt-get update && apt-get install -y --no-install-recommends git build-essential libffi-dev libssl-dev tzdata ca-certificates unzip ccache=4.8+really4.7.5-1 \
     && python -m venv /opt/compiler \
     && /opt/compiler/bin/pip install --no-cache-dir esphome==2026.11.3 \
     && ln -s /opt/compiler/bin/esphome /usr/local/bin/esphome \
     && rm -rf /var/lib/apt/lists/*
 COPY firmware/ ./firmware/
+COPY --chmod=755 firmware/sdk-ccache /opt/firmware-tools/bin/ccache
+ENV PATH="/opt/firmware-tools/bin:${PATH}"
 COPY backend/ ./backend/
 COPY scripts/server.py ./scripts/server.py
 COPY VERSION LICENSE THIRD_PARTY_NOTICES.md ./
@@ -32,6 +34,19 @@ ADD --checksum=sha256:defefe4900f2065b9f067652645fe7e5d99421566565d8b743cc7c5636
 ADD --checksum=sha256:910ae411c9462f07667e46540af3dbb30f46413ddd90f1f176781666042dbb38 https://snapshot.debian.org/file/332e06d4154686123a5002c8f37079f376ce3144 /usr/share/ai-on-the-ha/sources/libxcrypt_4.4.33-2.dsc
 ADD --checksum=sha256:23194c9b0642533fb27fe8c33391d3fa838a55e17e5a88a419ed31548b0721c9 https://snapshot.debian.org/file/515d4096188f5aca43d79a6ddc17e029d9c3129a /usr/share/ai-on-the-ha/sources/libxcrypt_4.4.33-2.debian.tar.xz
 ADD --checksum=sha256:5e2da5cb5f263e9ac4c4b3f49c75e3b8523889210f45c60bb7e97b229c75a10b https://snapshot.debian.org/file/7c9fdb44d0fc0bb8c316bfbc3328394ac41ba79e /usr/share/ai-on-the-ha/sources/libxcrypt_4.4.33.orig.tar.xz
+ADD --checksum=sha256:d41a74060db4ab7cb79fe4a3f64c6b6aa035b74eb396a0d60cb7d35ea7b14c89 https://deb.debian.org/debian/pool/main/c/ccache/ccache_4.8+really4.7.5-1.dsc /usr/share/ai-on-the-ha/sources/ccache_4.8+really4.7.5-1.dsc
+ADD --checksum=sha256:732934ab70c197958926e6df99a42c83458b05cbac167cf1a139539a0e4f1a8c https://deb.debian.org/debian/pool/main/c/ccache/ccache_4.8+really4.7.5.orig.tar.xz /usr/share/ai-on-the-ha/sources/ccache_4.8+really4.7.5.orig.tar.xz
+ADD --checksum=sha256:eeab7021f9f22c8998023035dffcdf5e38e96d601c4676fe11492cb69e508236 https://deb.debian.org/debian/pool/main/c/ccache/ccache_4.8+really4.7.5-1.debian.tar.xz /usr/share/ai-on-the-ha/sources/ccache_4.8+really4.7.5-1.debian.tar.xz
 RUN chmod 644 /usr/share/ai-on-the-ha/sources/*
 EXPOSE 8099
 CMD ["python", "scripts/server.py", "--host", "0.0.0.0"]
+
+# Private deployments can move the SDK compilation to their image builder.
+FROM runtime AS firmware-seed-builder
+COPY scripts/check_firmware.py scripts/check_firmware.py
+RUN python scripts/check_firmware.py --prepare-seed /opt/firmware-seed
+
+FROM runtime AS with-firmware-seed
+COPY --from=firmware-seed-builder /opt/firmware-seed /opt/firmware-seed
+
+FROM runtime AS default

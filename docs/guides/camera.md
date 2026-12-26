@@ -15,6 +15,10 @@ Build percentages are estimates based on compiler milestones, elapsed time and t
 
 The USB process checks the chip family. Only a verified photo completes pairing. The camera card shows the last observed firmware version and check time. Check the camera again if its state is uncertain.
 
+### Build time and storage
+
+A first build downloads the ESP toolchain and compiles the software for the selected board. On a small Home Assistant VM this can take considerably longer than on a desktop. The app allows one compiler job at a time. In the packaged app, later builds can reuse compiled SDK components from a local cache of up to 512 MB in the app data directory. Changing boards, SDK versions or build options can require fresh compilation. The cache is disposable and excluded from Home Assistant backups. Wi-Fi and pairing settings are compiled separately for each camera.
+
 ## Generic counters
 
 Choose **Generic meter** for a cumulative numeric display, such as a machine’s operating hours or completed cycles. Give it a name and select its displayed unit, select **No unit** for a plain count, or select **Custom** to enter a unit. The selected unit labels the readings and chart directly. Reading areas support the same digit wheels, digital digits and pointer dials as the other meter types.

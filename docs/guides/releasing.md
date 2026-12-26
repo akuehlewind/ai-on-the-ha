@@ -1,6 +1,8 @@
 # Maintainer guide to releases
 
-Run **Actions → Candidate release → Run workflow** on the candidate branch to build and smoke-test both supported architectures. Each image compiles factory and OTA firmware for both supported boards using disposable credentials. A manual rehearsal does not push images. The checks workflow also produces a local installation archive.
+Run **Actions → Candidate release → Run workflow** on the candidate branch to build and smoke-test both supported architectures. Each image compiles factory and OTA firmware for both supported boards using disposable credentials. A manual rehearsal does not push images. The checks workflow also produces a local installation archive. The firmware check builds a second camera per board with a fresh set of credentials, verifies both binaries, and reports elapsed time, compiler CPU time and the number of SDK objects reused per board.
+
+For a private standalone deployment, `docker build --target with-firmware-seed -t ai-on-the-ha:seeded .` prepares the reusable SDK objects on the image builder. Build on the same host architecture as the deployment. This increases the image size and the time it takes to build the image. Camera-specific code still compiles locally. Published images populate the local cache during normal use.
 
 Require the `checks` status check on the default branch when repository settings support it. Verify the run for the release commit before tagging.
 

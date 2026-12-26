@@ -9,8 +9,10 @@
 !firmware/**/
 !firmware/**/*.py
 !firmware/capture_cache.h
+!firmware/sdk-ccache
 !scripts/
 !scripts/server.py
+!scripts/check_firmware.py
 !frontend/
 !frontend/package*.json
 !frontend/index.html

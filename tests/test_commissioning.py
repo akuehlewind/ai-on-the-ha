@@ -517,14 +517,13 @@ def test_compiler_estimates_never_expose_output_or_claim_success(tmp_path):
     assert "private" not in str(tracker.status())
 
 
-def test_quiet_ninja_build_counts_objects(tmp_path):
+def test_ninja_build_uses_reported_steps():
     from backend.app.build_progress import BuildProgress
 
-    (tmp_path / "build.ninja").write_text("build a.obj: CXX a.cpp\nbuild b.obj: CXX b.cpp\n")
-    (tmp_path / "a.obj").touch()
     tracker = BuildProgress("test", 100)
-    tracker.units, tracker.total = tracker.measure(tmp_path)
-    assert (tracker.units, tracker.total) == (1, 2)
+    tracker.observe(b"[4/8] Building C object")
+    tracker.observe(b"[1/3] Building bootloader")
+    assert (tracker.units, tracker.total) == (4, 8)
     tracker.stage = 3
     tracker.compiling_at = time.monotonic() - 10
     assert tracker.status()["percent"] == 56

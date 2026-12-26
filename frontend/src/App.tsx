@@ -2668,6 +2668,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                       </header>
                       {d.board !== "external-camera" && (
                         <Firmware
+                          cameraNetworkMissing={
+                            !!system &&
+                            !system.camera_networks_configured &&
+                            !system.features.local_camera_pairing
+                          }
                           onConnect={(host) =>
                             setLink({
                               device: d,

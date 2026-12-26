@@ -93,7 +93,7 @@ jobs:
             "$IMAGE" -cpu qemu64 /usr/local/bin/python -c \
             'from backend.app.main import create_app; from tests.test_meter_photo import test_printed_meter_under_two_lighting_conditions as read; read()'
       - name: Compile camera firmware with the packaged toolchain
-        timeout-minutes: 65
+        timeout-minutes: 120
         env:
           IMAGE: ghcr.io/${{ needs.verify-version.outputs.owner }}/ai-on-the-ha-${{ matrix.arch }}:${{ needs.verify-version.outputs.version }}
           PLATFORM: ${{ matrix.platform }}
