@@ -1274,3 +1274,45 @@ def test_autonomous_camera_receives_settings_and_imports_only_new_frames(tmp_pat
         wait_until(lambda: calls[-1][0]["period"] == 0)
         assert len(photos()) == 1
         assert len(requests) == 1  # Pairing only, then the server only polls the cache.
+
+
+def test_manual_photo_interrupts_slow_autonomous_download(tmp_path, monkeypatch):
+    from threading import Event
+
+    from firmware.generator import AUTONOMOUS_CAPTURE_VERSION
+
+    downloading = Event()
+    cancelled = Event()
+    image = io.BytesIO()
+    Image.new("RGB", (80, 64), "gray").save(image, "JPEG")
+    frame = native_camera.CameraFrame(image.getvalue(), AUTONOMOUS_CAPTURE_VERSION, "abc")
+    monkeypatch.setattr(native_camera, "snapshot", lambda *args, **kwargs: frame)
+    monkeypatch.setattr(native_camera, "probe", AsyncMock(return_value="abc"))
+
+    async def latest(host, key, name, mac, parameters, known_id):
+        if parameters["period"]:
+            downloading.set()
+            try:
+                await asyncio.sleep(90)
+            finally:
+                cancelled.set()
+
+    monkeypatch.setattr(native_camera, "latest_capture", latest)
+    settings = Settings(data_dir=tmp_path, api_token="secret", camera_networks=["192.168.10.0/24"])
+    with TestClient(create_app(settings), headers={"Authorization": "Bearer secret"}) as client:
+        device, meter = setup(client)
+        client.app.state.builds.identity(device.rsplit("/", 1)[-1], create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        client.patch(meter, json={"enabled": True, "interval_seconds": 300}).raise_for_status()
+        assert downloading.wait(2)
+        job = client.post(meter + "/capture").json()
+        assert cancelled.wait(2)
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            result = client.get("/api/v1/jobs/" + job["id"]).json()
+            if result["state"] == "succeeded":
+                break
+            time.sleep(0.02)
+        assert result["state"] == "succeeded"
+        photo = client.get("/api/v1/captures/" + result["capture_id"] + "/image")
+        assert photo.content == image.getvalue()

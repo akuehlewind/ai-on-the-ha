@@ -489,6 +489,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     credentials = Credentials(builds.keys)
     camera_capture_locks = defaultdict(Lock)
     reachability_tasks: dict[str, asyncio.Task] = {}
+    collection_transfers: dict[str, asyncio.Task] = {}
     idle_synced: dict[str, tuple] = {}
     if not config.ingress:
         builds.port = None
@@ -864,12 +865,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         loop = capture_loop
         if loop and loop.is_running():
 
-            def yield_probe():
-                task = reachability_tasks.get(device_id)
-                if task:
-                    task.cancel()
+            def yield_camera():
+                for background in (reachability_tasks, collection_transfers):
+                    task = background.get(device_id)
+                    if task:
+                        task.cancel()
 
-            loop.call_soon_threadsafe(yield_probe)
+            loop.call_soon_threadsafe(yield_camera)
         with camera_capture_locks[device_id]:
             identity = store.one(
                 "SELECT version,mac FROM native_cameras WHERE device_id=?", (device_id,)
@@ -2665,6 +2667,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 continue
             store.execute("UPDATE jobs SET state='running',updated_at=? WHERE id=?", (now(), jid))
             try:
+                worker_started = monotonic()
+                queue_seconds = (datetime_now() - parse_time(job["created_at"])).total_seconds()
                 meter = item("meters", job["meter_id"], "Meter")
                 device = item("devices", meter["device_id"], "Device")
                 url = device["snapshot_url"]
@@ -2708,6 +2712,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                         raise RuntimeError("image_too_large")
                     image_data = bytes(payload)
                     image = await asyncio.to_thread(decode_jpeg, image_data)
+                frame_ready = monotonic()
                 cap = await asyncio.to_thread(
                     save_photo,
                     meter["id"],
@@ -2721,6 +2726,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "UPDATE jobs SET state='succeeded',capture_id=?,updated_at=? WHERE id=?",
                     (cap["id"], now(), jid),
                 )
+                processed = monotonic()
+                if not scheduled and queue_seconds + processed - worker_started >= 5:
+                    logging.getLogger("uvicorn.error").info(
+                        "Manual photo job: queue_s=%.2f fetch_s=%.2f process_s=%.2f",
+                        queue_seconds,
+                        frame_ready - worker_started,
+                        processed - frame_ready,
+                    )
             except Exception as exc:
                 if isinstance(exc, native_camera.CameraUnavailable):
                     code = "camera_unreachable"
@@ -2803,8 +2816,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 await asyncio.sleep(5)
 
-    def collect_camera(device_id):
-        with camera_capture_locks[device_id]:
+    async def collect_camera(device_id):
+        lock = camera_capture_locks[device_id]
+        if not lock.acquire(blocking=False):
+            return
+        try:
             identity = store.one("SELECT * FROM native_cameras WHERE device_id=?", (device_id,))
             if not identity or not (local_pairing or allowed(identity["host"])):
                 return
@@ -2827,7 +2843,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if not meters and idle_synced.get(device_id) == signature:
                 return
             idle_synced.pop(device_id, None)
-            frame = asyncio.run(
+            transfer = asyncio.create_task(
                 native_camera.latest_capture(
                     identity["host"],
                     builds.identity(device_id)["api_encryption_key"],
@@ -2837,47 +2853,61 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     known_id,
                 )
             )
+            collection_transfers[device_id] = transfer
+            try:
+                frame = await transfer
+            except asyncio.CancelledError:
+                if stop.is_set() or not transfer.cancelled():
+                    raise
+                return
+            finally:
+                collection_transfers.pop(device_id, None)
             if not meters:
                 idle_synced[device_id] = signature
-            if frame is None or stop.is_set():
-                return
-            original = decode_jpeg(frame.jpeg)
-            image = settings.enhance(original)
-            data = frame.jpeg if image is original else encode_jpeg(image)
-            stamp = frame.captured_at.isoformat(timespec="seconds").replace("+00:00", "Z")
-            for meter in meters:
-                if meter["frame_id"] == frame.id:
-                    continue
-                with store.lock:
-                    current = store.one(
-                        "SELECT enabled,device_id,last_capture_at FROM meters WHERE id=?",
-                        (meter["id"],),
-                    )
-                    if not current or not current["enabled"] or current["device_id"] != device_id:
-                        continue
-                    previous = current["last_capture_at"]
-                    if previous and stamp <= previous:
-                        store.execute(
-                            "INSERT INTO autonomous_capture_state VALUES(?,?) "
-                            "ON CONFLICT(meter_id) DO UPDATE SET frame_id=excluded.frame_id",
-                            (meter["id"], frame.id),
-                        )
-                        continue
-                    if meter["interval_seconds"] > meters[0]["interval_seconds"] and previous:
-                        if (frame.captured_at - parse_time(previous)).total_seconds() + 1 < meter[
-                            "interval_seconds"
-                        ]:
-                            continue
-                save_photo(
-                    meter["id"],
-                    data,
-                    image,
-                    "snapshot",
-                    accept_snapshot=True,
-                    frame_id=frame.id,
-                    captured_at=stamp,
-                    expected_device_id=device_id,
+        finally:
+            lock.release()
+        if frame is None or stop.is_set():
+            return
+        await asyncio.to_thread(import_camera_frame, device_id, frame, meters, settings)
+
+    def import_camera_frame(device_id, frame, meters, settings):
+        original = decode_jpeg(frame.jpeg)
+        image = settings.enhance(original)
+        data = frame.jpeg if image is original else encode_jpeg(image)
+        stamp = frame.captured_at.isoformat(timespec="seconds").replace("+00:00", "Z")
+        for meter in meters:
+            if meter["frame_id"] == frame.id:
+                continue
+            with store.lock:
+                current = store.one(
+                    "SELECT enabled,device_id,last_capture_at FROM meters WHERE id=?",
+                    (meter["id"],),
                 )
+                if not current or not current["enabled"] or current["device_id"] != device_id:
+                    continue
+                previous = current["last_capture_at"]
+                if previous and stamp <= previous:
+                    store.execute(
+                        "INSERT INTO autonomous_capture_state VALUES(?,?) "
+                        "ON CONFLICT(meter_id) DO UPDATE SET frame_id=excluded.frame_id",
+                        (meter["id"], frame.id),
+                    )
+                    continue
+                if meter["interval_seconds"] > meters[0]["interval_seconds"] and previous:
+                    if (frame.captured_at - parse_time(previous)).total_seconds() + 1 < meter[
+                        "interval_seconds"
+                    ]:
+                        continue
+            save_photo(
+                meter["id"],
+                data,
+                image,
+                "snapshot",
+                accept_snapshot=True,
+                frame_id=frame.id,
+                captured_at=stamp,
+                expected_device_id=device_id,
+            )
 
     async def collect_autonomous_captures() -> None:
         while not stop.is_set():
@@ -2890,7 +2920,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 not in ("checking", "uploading", "reconnecting")
             ]
             results = await asyncio.gather(
-                *(asyncio.to_thread(collect_camera, device_id) for device_id in cameras),
+                *(collect_camera(device_id) for device_id in cameras),
                 return_exceptions=True,
             )
             for device_id, result in zip(cameras, results, strict=True):
