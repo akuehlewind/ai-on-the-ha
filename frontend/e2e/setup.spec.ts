@@ -192,7 +192,9 @@ test("USB onboarding opens a device-specific build and supports download without
         version: "0.1.0",
         message: posts
           ? "Writing firmware over USB"
-          : "Private Wi-Fi data inside.",
+          : buildState === "cancelled"
+            ? "Firmware build cancelled."
+            : "Private Wi-Fi data inside.",
         hostname: "meter-test",
         host_port: "/dev/ttyUSB0",
       },
