@@ -1232,6 +1232,8 @@ def test_autonomous_camera_receives_settings_and_imports_only_new_frames(tmp_pat
     requests = []
     frame_id = "deadbeef-00000001"
 
+    captured_at = datetime.now(UTC) + timedelta(seconds=2)
+
     def snapshot(*args, **kwargs):
         requests.append(args)
         return native_camera.CameraFrame(jpeg, AUTONOMOUS_CAPTURE_VERSION, "abc")
@@ -1240,7 +1242,7 @@ def test_autonomous_camera_receives_settings_and_imports_only_new_frames(tmp_pat
         calls.append((parameters, known_id))
         if not parameters["period"] or known_id == frame_id:
             return None
-        return native_camera.CachedFrame(frame_id, datetime.now(UTC) + timedelta(seconds=2), jpeg)
+        return native_camera.CachedFrame(frame_id, captured_at, jpeg)
 
     def wait_until(condition):
         for _ in range(100):
@@ -1270,7 +1272,56 @@ def test_autonomous_camera_receives_settings_and_imports_only_new_frames(tmp_pat
         assert client.get("/api/v1/captures/" + photos()[0]["id"] + "/image").content == jpeg
         client.patch(meter, json={"interval_seconds": 60}).raise_for_status()
         wait_until(lambda: any(p["period"] == 60 and seen == frame_id for p, seen in calls))
+        # A cached image older than the last imported photo must not enter history.
+        frame_id = "deadbeef-00000002"
+        captured_at -= timedelta(minutes=5)
+        client.patch(meter, json={"interval_seconds": 120}).raise_for_status()
+        wait_until(lambda: calls[-1][0]["period"] == 120)
+        client.patch(meter, json={"interval_seconds": 180}).raise_for_status()
+        wait_until(lambda: any(p["period"] == 180 and seen == frame_id for p, seen in calls))
         client.patch(meter, json={"enabled": False}).raise_for_status()
         wait_until(lambda: calls[-1][0]["period"] == 0)
         assert len(photos()) == 1
         assert len(requests) == 1  # Pairing only, then the server only polls the cache.
+
+
+def test_manual_photo_interrupts_slow_autonomous_download(tmp_path, monkeypatch):
+    from threading import Event
+
+    from firmware.generator import AUTONOMOUS_CAPTURE_VERSION
+
+    downloading = Event()
+    cancelled = Event()
+    image = io.BytesIO()
+    Image.new("RGB", (80, 64), "gray").save(image, "JPEG")
+    frame = native_camera.CameraFrame(image.getvalue(), AUTONOMOUS_CAPTURE_VERSION, "abc")
+    monkeypatch.setattr(native_camera, "snapshot", lambda *args, **kwargs: frame)
+    monkeypatch.setattr(native_camera, "probe", AsyncMock(return_value="abc"))
+
+    async def latest(host, key, name, mac, parameters, known_id):
+        if parameters["period"]:
+            downloading.set()
+            try:
+                await asyncio.sleep(90)
+            finally:
+                cancelled.set()
+
+    monkeypatch.setattr(native_camera, "latest_capture", latest)
+    settings = Settings(data_dir=tmp_path, api_token="secret", camera_networks=["192.168.10.0/24"])
+    with TestClient(create_app(settings), headers={"Authorization": "Bearer secret"}) as client:
+        device, meter = setup(client)
+        client.app.state.builds.identity(device.rsplit("/", 1)[-1], create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        client.patch(meter, json={"enabled": True, "interval_seconds": 300}).raise_for_status()
+        assert downloading.wait(2)
+        job = client.post(meter + "/capture").json()
+        assert cancelled.wait(2)
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            result = client.get("/api/v1/jobs/" + job["id"]).json()
+            if result["state"] == "succeeded":
+                break
+            time.sleep(0.02)
+        assert result["state"] == "succeeded"
+        photo = client.get("/api/v1/captures/" + result["capture_id"] + "/image")
+        assert photo.content == image.getvalue()
