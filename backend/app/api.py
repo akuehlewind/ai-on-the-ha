@@ -777,6 +777,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         }
 
+    def insert_camera(device_id, name, snapshot_url, board):
+        created = now()
+        store.db.execute(
+            "INSERT INTO devices VALUES(?,?,?,?,?)", (device_id, name, snapshot_url, board, created)
+        )
+        profile = BOARD_PROFILES.get(board)
+        if profile and profile.led_pin is not None:
+            store.db.execute(
+                "INSERT INTO photo_settings VALUES(?,?)",
+                (device_id, PhotoSettings(flash=100).model_dump_json()),
+            )
+
+        return created
+
     @app.post(
         "/api/v1/devices", status_code=201, response_model=DeviceOut, dependencies=[Depends(auth)]
     )
@@ -786,11 +800,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 422, detail={"code": "snapshot_required", "message": "Enter a camera snapshot URL."}
             )
         ident = store.uid()
-        created = now()
-        store.execute(
-            "INSERT INTO devices VALUES(?,?,?,?,?)",
-            (ident, body.name, body.snapshot_url, body.board, created),
-        )
+        with store.lock, store.db:
+            created = insert_camera(ident, body.name, body.snapshot_url, body.board)
         return {
             "id": ident,
             "name": body.name,
@@ -1548,10 +1559,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 name = base[: 120 - len(suffix)] + suffix
                 number += 1
             camera_name = (body.device.name or "").strip() or name
-            store.db.execute(
-                "INSERT INTO devices VALUES(?,?,?,?,?)",
-                (device_id, camera_name, body.device.snapshot_url, body.device.board, now()),
-            )
+            insert_camera(device_id, camera_name, body.device.snapshot_url, body.device.board)
             store.db.execute(
                 "INSERT INTO meters(id,name,device_id,quantity,unit,interval_seconds) "
                 "VALUES(?,?,?,?,?,300)",
@@ -1713,9 +1721,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ):
                     raise HTTPException(409, "Wait for the meter's current photo to finish.")
                 if body.device:
-                    store.db.execute(
-                        "INSERT INTO devices VALUES(?,?,?,?,?)",
-                        (target_id, target["name"], target["snapshot_url"], target["board"], now()),
+                    insert_camera(
+                        target_id, target["name"], target["snapshot_url"], target["board"]
                     )
                 store.db.execute(
                     "INSERT INTO meter_camera_changes SELECT ?,"

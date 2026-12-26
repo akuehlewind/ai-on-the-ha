@@ -6,6 +6,7 @@ import asyncio
 import base64
 import binascii
 import json
+import logging
 import re
 from contextlib import suppress
 from dataclasses import dataclass
@@ -277,6 +278,11 @@ async def _snapshot(
     light = None
     capture_action = None
 
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+    verified_at = requested_at = first_packet_at = None
+    bytes_received = 0
+
     def on_message(message: Any) -> None:
         nonlocal image, too_large
         if (
@@ -296,7 +302,11 @@ async def _snapshot(
         complete.set()
 
     def on_camera_chunk(message: CameraImageResponse) -> None:
+        nonlocal first_packet_at, bytes_received
         if requested and message.data:
+            if first_packet_at is None:
+                first_packet_at = loop.time()
+            bytes_received += len(message.data)
             first_chunk.set()
             activity.set()
 
@@ -334,6 +344,7 @@ async def _snapshot(
         if expected_mac and info.mac_address != expected_mac:
             raise CameraIdentityError("Camera identity changed")
         verified = True
+        verified_at = loop.time()
         if flash or parameters is not None:
             from aioesphomeapi import ColorMode, LightInfo
 
@@ -375,6 +386,7 @@ async def _snapshot(
         client._get_connection().add_message_callback(on_camera_chunk, (CameraImageResponse,))
         client.subscribe_states(on_message)
         requested = True
+        requested_at = loop.time()
         if flash and capture_action is not None:
             await client.execute_service(capture_action, {"flash_percent": flash})
         else:
@@ -418,6 +430,23 @@ async def _snapshot(
             ) from exc
         raise
     finally:
+        elapsed = loop.time() - started
+        if not complete.is_set() or elapsed >= 5:
+
+            def seconds(at: float | None) -> str:
+                return "-" if at is None else f"{at - started:.2f}"
+
+            logging.getLogger("uvicorn.error").info(
+                "Camera photo: verified_s=%s requested_s=%s first_packet_s=%s "
+                "elapsed_s=%.2f jpeg_bytes=%d complete=%s disconnected=%s",
+                seconds(verified_at),
+                seconds(requested_at),
+                seconds(first_packet_at),
+                elapsed,
+                bytes_received,
+                bool(image),
+                disconnected.is_set(),
+            )
         remove_disconnect_callback()
         if light is not None:
             # The board also switches off independently after five seconds.

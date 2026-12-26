@@ -25,6 +25,18 @@ def setup(client):
     return "/api/v1/devices/" + meter["device_id"], "/api/v1/meters/" + meter["id"]
 
 
+@pytest.mark.parametrize("board,flash", [("esp32cam-ai-thinker", 100), ("xiao-esp32s3-sense", 0)])
+def test_new_camera_uses_available_light(tmp_path, board, flash):
+    app = create_app(Settings(data_dir=tmp_path, api_token="secret", worker_enabled=False))
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        camera = client.post(
+            "/api/v1/devices", json={"name": "Camera", "board": board, "snapshot_url": None}
+        )
+        camera.raise_for_status()
+        path = f"/api/v1/devices/{camera.json()['id']}/photo-settings"
+        assert client.get(path).json()["flash"] == flash
+
+
 def wait_for(client, path, states):
     for _ in range(200):
         result = client.get(path).json()
@@ -207,7 +219,8 @@ def test_pair_capture_restart_and_publish(tmp_path, monkeypatch):
     Image.new("RGB", (80, 64), "white").save(image, "JPEG")
     current = native_camera.CameraFrame(image.getvalue(), "0.1.0-alpha.4", "abc")
 
-    def capture(host, key, expected_name):
+    def capture(host, key, expected_name, *, flash):
+        assert flash == 100
         assert key == identity["api_encryption_key"]
         assert expected_name.startswith("meter-")
         return current
@@ -298,7 +311,7 @@ def test_pairing_photo_checks_ownership_and_keeps_exact_frame(tmp_path, monkeypa
     )
     calls = []
 
-    def snapshot(*args):
+    def snapshot(*args, **kwargs):
         calls.append(args)
         return native_camera.CameraFrame(image.getvalue(), "0.2.0", "abc")
 
@@ -437,7 +450,7 @@ def test_local_camera_pairing_is_private_native_and_opt_in(tmp_path, monkeypatch
     Image.new("RGB", (80, 64), "gray").save(image, "JPEG")
     hosts = []
 
-    def snapshot(host, key, name):
+    def snapshot(host, key, name, **kwargs):
         hosts.append(host)
         return native_camera.CameraFrame(image.getvalue(), "0.1.0-alpha.4", "abc")
 
@@ -590,14 +603,14 @@ def test_scheduled_upgrade_and_capture_settings(tmp_path, monkeypatch):
             ).raise_for_status()
         assert client.get(meter + "/usage").json()["amount"] == "0.125"
         assert client.get("/api/v1/devices").json()["items"][0]["update_available"]
-        assert client.get(photos).json()["flash"] == 0
+        assert client.get(photos).json()["flash"] == 100
         assert client.put(photos, json={"flash": 50}).status_code == 409
         assert client.put(photos, json={"flash": 101}).status_code == 422
         client.put(
             photos, json={"flash": 100, "brightness": 130, "sharpness": 120, "contrast": 110}
         ).raise_for_status()
         client.put(device + "/connection", json=address).raise_for_status()
-        assert flashes == [0, 100]
+        assert flashes == [100, 100]
         assert client.post(update).status_code == 409
         assert client.put(prefs, json=plan.model_dump()).status_code == 409
         assert client.put(prefs, json={"zone": "bad/zone"}).status_code == 422
