@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.7
+
+- Meters can now be used in Home Assistant's **Energy** dashboard. Their sensors previously showed the current value but had no long-term statistics. This applies to sensors published over MQTT.
+- Existing sensors keep their entity IDs. They gain statistics with the first accepted reading after the update. The first statistics can take up to an hour to appear. Consumption from before that is not added afterwards.
+- In the firmware update settings, the daily time and time zone no longer overlap on small screens.
+- The camera firmware is unchanged at 0.1.0-alpha.7. If a camera still runs an older version, install it as described in the notes for 0.1.0-alpha.5.
+- Known limitation: The statistics were checked with automated tests, not yet with a physical meter in the Energy dashboard.
+
 ## 0.1.0-alpha.6
 
 - After a new photo in **Meter settings**, the app suggests reading areas when the saved ones no longer fit, for example because the camera moved. Your saved areas stay in use until you accept the suggestions. A rotated photo without reading areas is now also checked again after each new photo.
