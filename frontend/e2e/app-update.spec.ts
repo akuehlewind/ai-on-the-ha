@@ -78,3 +78,17 @@ test("an outdated page recovers when it opens a part that no longer exists", asy
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(documents).toBe(2);
 });
+
+test("continues by itself when the server returns after an update", async ({
+  page,
+}) => {
+  const app = await openWithVersion(page);
+  await page.route("**/api/v1/devices", (route) => route.abort());
+  await page.clock.runFor(16000);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  app.update();
+  await page.unroute("**/api/v1/devices");
+  await page.clock.runFor(6000);
+  await expect.poll(app.loads).toBe(2);
+  await expect(page.locator(".sidebar-version")).toContainText("1.0.1");
+});

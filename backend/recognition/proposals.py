@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .alignment import Area
 from .dial import dial_proposals
-from .layout import detect_orientation, find_layout
+from .layout import find_layout, rank_orientations
 from .segments import read_segments
 from .templates import read_printed_digit
 
@@ -425,8 +425,8 @@ def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
     row = max(candidates, key=lambda group: (len(group), sum(c.w * c.h for c in group)), default=[])
     row = row[:10]
     if not row and len(faces) >= 2:
-        upright = detect_orientation(image)
-        if upright is not None and abs(upright[0]) > 45:
+        ranked = rank_orientations(image)
+        if ranked is not None and abs(ranked[0][0]) > 45:
             # Pointers in a photo that lies on its side would give a wrong reading.
             return [], []
     tilt = 0

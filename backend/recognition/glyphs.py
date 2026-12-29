@@ -99,8 +99,9 @@ def _holes(glyph: np.ndarray) -> frozenset[int]:
             allowed &= {8} if abs(holes[0][0] - holes[1][0]) > 0.35 else {0}
         elif len(holes) == 1:
             middle, extent = holes[0]
-            # A mark across a zero can leave only half of its area open.
-            allowed &= {0} if extent > 0.5 else {0, 6} if middle > 0.5 else {0, 4, 9}
+            # The bowl of a 6 sits low. A mark across a zero can leave only half of it open.
+            zero = extent > 0.5 or 0.5 < middle < 0.63
+            allowed &= {0} if zero else {0, 6} if middle > 0.5 else {0, 4, 9}
     return allowed if len(counts) == 1 else frozenset(range(10))
 
 
@@ -165,7 +166,7 @@ def read_wheel(image: Image.Image, fallback: int | None) -> int | None:
     if match is None:
         return fallback
     digit, lead = match
-    if lead >= 0.05:
+    if lead >= 0.03:
         return digit
     # Two readers that disagree must not produce a reading.
     return fallback if fallback in (None, digit) else None

@@ -562,6 +562,14 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       accessRequest.current++;
     };
   }, [refresh]);
+  useEffect(() => {
+    // The server is away for a while during an app update.
+    if (access !== "offline") return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [access, refresh]);
   const loadMeter = useCallback(
     async (id: string, latest = false) => {
       if (!id) return;

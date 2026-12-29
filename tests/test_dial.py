@@ -86,6 +86,9 @@ def test_carry_uses_next_pointer_and_wraps_at_zero():
     assert dial_digit(2, 0, True, 340) == 9
     assert dial_digit(179, 0, True, 74) == 5
     assert dial_digit(140, 0, True, 180) == 3
+    # A pointer that sits seven degrees early still belongs to the next digit.
+    assert dial_digit(101, 0, True, 7) == 3
+    assert dial_digit(101, 0, True, 330) == 2
 
 
 def test_symmetric_hub_without_a_needle_is_unreadable():

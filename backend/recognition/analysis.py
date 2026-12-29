@@ -3,8 +3,10 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+from math import atan, degrees
 from typing import Protocol
 
+import numpy as np
 from PIL import Image, ImageStat
 
 from .alignment import AlignmentError, Area, align, registered_photo
@@ -69,6 +71,38 @@ class AnalysisPort(Protocol):
     def save(self, frame: Frame, estimate: Estimate) -> None: ...
 
 
+def register_tilt(areas: tuple[Area, ...]) -> float:
+    """Return the clockwise slope of a straight row of digit areas in degrees."""
+    digits = [a for a in areas if a.kind == "digit"]
+    if len(digits) < 3:
+        return 0.0
+    x = np.array([a.x + a.width / 2 for a in digits])
+    y = np.array([a.y + a.height / 2 for a in digits])
+    if np.ptp(x) < 2 * max(a.width for a in digits):
+        return 0.0
+    slope, offset = (float(v) for v in np.polyfit(x, y, 1))
+    # Loosely placed frames say nothing about the photo. A few degrees do no harm.
+    uneven = np.abs(y - slope * x - offset).max() > 0.08 * min(a.height for a in digits)
+    tilt = degrees(atan(slope))
+    return tilt if not uneven and 3 < abs(tilt) < 20 else 0.0
+
+
+def upright_digit(image: Image.Image, box: tuple[int, int, int, int], tilt: float) -> Image.Image:
+    """Cut out a digit and turn it upright when the whole register is tilted."""
+    if not tilt:
+        return image.crop(box)
+    left, top, right, bottom = box
+    margin = (bottom - top + right - left) // 4
+    outer = max(0, left - margin), max(0, top - margin)
+    around = image.crop(
+        (*outer, min(image.width, right + margin), min(image.height, bottom + margin))
+    )
+    center = (left + right) / 2 - outer[0], (top + bottom) / 2 - outer[1]
+    turned = around.rotate(tilt, resample=Image.Resampling.BICUBIC, center=center)
+    x, y = left - outer[0], top - outer[1]
+    return turned.crop((x, y, x + right - left, y + bottom - top))
+
+
 def plausibility(frame: Frame, value: Decimal) -> tuple[str, ...]:
     if frame.baseline is None or frame.baseline_at is None:
         return ("baseline_required",)
@@ -102,17 +136,29 @@ def analyze(frame: Frame) -> Estimate:
         for a in frame.areas
         if a.kind == "dial"
     }
-    phases = {
-        a.decimal_place: ((angle - a.zero_degrees) * (1 if a.clockwise else -1)) % 360
-        for a in frame.areas
-        if a.kind == "dial" and (angle := angles[a.decimal_place]) is not None
-    }
+    dial_digits: dict[int, int] = {}
+    finer_phases: dict[int, int] = {}
+    # Read from the finest dial upwards, so that each corrected digit guides the next one.
+    for a in sorted(frame.areas, key=lambda area: area.decimal_place):
+        angle = angles.get(a.decimal_place) if a.kind == "dial" else None
+        if angle is None:
+            continue
+        finer = finer_phases.get(a.decimal_place - 1)
+        dial_number = dial_digit(angle, a.zero_degrees, a.clockwise, finer)
+        phase = ((angle - a.zero_degrees) * (1 if a.clockwise else -1)) % 360
+        dial_digits[a.decimal_place] = dial_number
+        # A pointer just before its mark already counts as the next digit.
+        rest = phase % 36 if phase // 36 == dial_number else 0
+        finer_phases[a.decimal_place] = 36 * dial_number + (
+            rest if finer is None else round(finer / 10)
+        )
+    tilt = register_tilt(frame.areas)
     reference_digits = {}
     reference_samples = []
     if frame.reference is not frame.image:
         for a in frame.areas:
             if a.kind == "digit":
-                crop = frame.reference.crop(a.box())
+                crop = upright_digit(frame.reference, a.box(), tilt)
                 known = read_printed_digit(crop)
                 if known is not None and not split_wheel(crop):
                     reference_digits[a.id] = (known, crop)
@@ -123,31 +169,25 @@ def analyze(frame: Frame) -> Estimate:
         if area.kind == "anchor":
             continue
         roi = image.crop(area.box(dx, dy))
+        upright = upright_digit(image, area.box(dx, dy), tilt)
         can_label = False
         if area.kind == "dial":
-            angle = angles[area.decimal_place]
-            digit = (
-                dial_digit(
-                    angle, area.zero_degrees, area.clockwise, phases.get(area.decimal_place - 1)
-                )
-                if angle is not None
-                else None
-            )
+            digit = dial_digits.get(area.decimal_place)
             guidance = "Center the red pointer and include the whole dial."
         elif area.kind == "segments":
             digit = read_segments(roi)
             guidance = "Frame one full seven-segment cell."
-        elif area.kind == "digit" and split_wheel(roi):
+        elif area.kind == "digit" and split_wheel(upright):
             digit = None
             guidance = "Wheel between digits. Wait for the next clear photo."
         elif area.kind == "digit":
             can_label = signature(roi) is not None
             digit = read_digit(roi, samples) if can_label else None
             if digit is None:
-                digit = read_wheel(roi, read_printed_digit(roi, reference_samples))
+                digit = read_wheel(upright, read_printed_digit(upright, reference_samples))
             if digit is None and area.id in reference_digits:
                 known, crop = reference_digits[area.id]
-                if matches_reference_glyph(crop, roi):
+                if matches_reference_glyph(crop, upright):
                     digit = known
             guidance = (
                 "Center one complete digit inside the frame."

@@ -198,7 +198,9 @@ def _best_row(flat: Gray, dials: Sequence[Dial]) -> tuple[float, tuple[Glyph, ..
             beside = np.abs((peers[:, 1] - start[1]) - (peers[:, 0] - start[0]) * slope)
             inside = (along > 0) & (along < len(row) - 1) & (beside < 0.25 * h)
             inside &= peers[:, 2] > 0.45 * h
-            if np.count_nonzero(inside & (np.abs(along - np.rint(along)) > 0.3)) > 1:
+            between = np.count_nonzero(inside & (np.abs(along - np.rint(along)) > 0.3))
+            # A narrow 1 in between is not counted, so a short row tolerates none.
+            if between > (1 if len(row) > 4 else 0):
                 continue
             heights = np.array([g[3] for g in row])
             score = len(row) - 6 * float(np.mean(errors)) - 5 * float(heights.std() / h)
@@ -325,10 +327,10 @@ def _prepare(image: Image.Image) -> tuple[Gray, float]:
     return flatten(image.resize(size, Image.Resampling.LANCZOS)), scale
 
 
-def detect_orientation(image: Image.Image) -> tuple[int, bool] | None:
-    """Return the clockwise turn and horizontal flip that make the register upright.
+def rank_orientations(image: Image.Image) -> tuple[tuple[int, bool], bool] | None:
+    """Return the most likely clockwise turn and horizontal flip, and whether it is certain.
 
-    None means that no register or dials give a clear answer.
+    None means that there is neither a register nor a group of dials.
     """
     if min(image.size) < 30:
         return None
@@ -372,10 +374,14 @@ def detect_orientation(image: Image.Image) -> tuple[int, bool] | None:
     scores.sort(key=lambda item: item[0], reverse=True)
     # Digits and dials that agree need less of a lead than either of them alone.
     needed = 0.04 if len(dials) < 2 else 0.01 if row else 0.025
-    if scores[0][0] - scores[1][0] < needed:
-        return None
-    _, turn, mirror = scores[0]
-    return (round(turn) + 180) % 360 - 180, mirror
+    lead, turn, mirror = scores[0]
+    return ((round(turn) + 180) % 360 - 180, mirror), lead - scores[1][0] >= needed
+
+
+def detect_orientation(image: Image.Image) -> tuple[int, bool] | None:
+    """Return the turn and flip that make the register upright, if there is a clear answer."""
+    ranked = rank_orientations(image)
+    return ranked[0] if ranked is not None and ranked[1] else None
 
 
 def find_layout(image: Image.Image) -> tuple[list[Box], list[Box]]:

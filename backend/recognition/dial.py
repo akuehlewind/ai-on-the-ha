@@ -138,14 +138,12 @@ def dial_digit(
     angle: int, zero_degrees: int, clockwise: bool, finer_phase: int | None = None
 ) -> int:
     phase = ((angle - zero_degrees) * (1 if clockwise else -1)) % 360
-    # Close to a carry, a coupled finer dial distinguishes just before from just after.
+    if finer_phase is not None:
+        # The finer dial tells how far this pointer is between two digits. Pointers often
+        # sit a few degrees off, so take the digit that fits this position best.
+        return round((phase - finer_phase / 10) / 36) % 10
     tick = round(phase / 36)
-    if finer_phase is not None and abs(phase - tick * 36) <= 6:
-        if finer_phase >= 252:
-            return (tick - 1) % 10
-        if finer_phase <= 108:
-            return tick % 10
-    if finer_phase is None and abs(phase - tick * 36) <= 4:
+    if abs(phase - tick * 36) <= 4:
         return tick % 10
     return phase // 36
 

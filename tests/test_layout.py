@@ -124,6 +124,19 @@ def test_pointers_follow_the_remaining_tilt_of_the_register():
         assert read(photo) == "482.1384"
 
 
+def test_pointers_that_sit_off_their_mark_follow_the_finer_dials(monkeypatch):
+    # The pointers for 0.3016 with the first one eight degrees early.
+    monkeypatch.setitem(globals(), "POINTERS", (100, 6, 58, 216))
+    assert read(camera_photo(meter_face())) == "482.3016"
+
+
+def test_digits_of_a_tilted_register_are_read_upright(monkeypatch):
+    # A seven that leans to the left looks like a one.
+    monkeypatch.setitem(globals(), "READING", "17417")
+    for tilt in (-9, 9):
+        assert read(orient(camera_photo(meter_face()), tilt)) == "17417.1384"
+
+
 def test_faint_marks_in_the_dark_beside_the_meter_are_not_digits():
     face = meter_face()
     pen = ImageDraw.Draw(face)
