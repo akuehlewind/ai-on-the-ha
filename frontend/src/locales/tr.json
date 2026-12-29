@@ -517,6 +517,8 @@
   "Checking access…": "Erişim kontrol ediliyor...",
   "Access denied. Open the app from Home Assistant.": "Erişim reddedildi. Home Assistant'dan uygulamayı açın.",
   "Could not load your meters. Check that the server is running.": "Sayaçlar yüklenemedi. Sunucunun çalıştığını kontrol edin.",
+  "This page could not be displayed. Reload it to continue.": "Bu sayfa görüntülenemedi. Devam etmek için sayfayı yeniden yükleyin.",
+  "Reload page": "Sayfayı yeniden yükle",
   "Try again": "Yine dene",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "Yerel anahtar, fotoğraflar ve kameraların güvenliğini sağlar. Her sekmede bir kez girilmelidir. Home Assistant hesabına gerek yoktur.",
   "Choose this file in the project folder": "Proje klasöründe bu dosyayı seçin",

@@ -517,6 +517,8 @@
   "Checking access…": "Tarkistetaan käyttöoikeutta…",
   "Access denied. Open the app from Home Assistant.": "Pääsy evätty. Avaa sovellus Home Assistantista.",
   "Could not load your meters. Check that the server is running.": "Mittareita ei voitu ladata. Tarkista, että palvelin on käynnissä.",
+  "This page could not be displayed. Reload it to continue.": "Sivua ei voitu näyttää. Jatka lataamalla se uudelleen.",
+  "Reload page": "Lataa sivu uudelleen",
   "Try again": "Yritä uudelleen",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "Paikallinen avaimesi suojaa kuvia ja kameroita. Anna se kerran kussakin välilehdessä. Et tarvitse Home Assistant -tiliä.",
   "Choose this file in the project folder": "Valitse tämä tiedosto projektikansiosta",

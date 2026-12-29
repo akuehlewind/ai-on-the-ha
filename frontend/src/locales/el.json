@@ -517,6 +517,8 @@
   "Checking access…": "Έλεγχος πρόσβασης…",
   "Access denied. Open the app from Home Assistant.": "Η πρόσβαση απορρίφθηκε. Ανοίξτε την εφαρμογή από το Home Assistant.",
   "Could not load your meters. Check that the server is running.": "Δεν ήταν δυνατή η φόρτωση των μετρητών σας. Βεβαιωθείτε ότι ο διακομιστής λειτουργεί.",
+  "This page could not be displayed. Reload it to continue.": "Δεν ήταν δυνατή η εμφάνιση αυτής της σελίδας. Επαναφορτώστε την για να συνεχίσετε.",
+  "Reload page": "Επαναφόρτωση σελίδας",
   "Try again": "Νέα προσπάθεια",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "Το τοπικό σας κλειδί προστατεύει τις φωτογραφίες και τις κάμερές σας. Εισαγάγετέ το μία φορά ανά καρτέλα. Δεν απαιτείται λογαριασμός Home Assistant.",
   "Choose this file in the project folder": "Επιλέξτε αυτό το αρχείο στον φάκελο του έργου",

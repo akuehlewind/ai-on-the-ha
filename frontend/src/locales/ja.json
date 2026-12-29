@@ -517,6 +517,8 @@
   "Checking access…": "許可の確認中…",
   "Access denied. Open the app from Home Assistant.": "許可が拒否されました。Home Assistantからアプリを開いてください。",
   "Could not load your meters. Check that the server is running.": "メーターの読み取りが失敗しました。サーバーが正常に動作しているか確認してください。",
+  "This page could not be displayed. Reload it to continue.": "このページを表示できませんでした。続けるには再読み込みしてください。",
+  "Reload page": "ページを再読み込み",
   "Try again": "再試行",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "ローカルキーは写真とカメラを保護します。タブごとに1回だけ入力してください。Home Assistantアカウントは必要ありません。",
   "Choose this file in the project folder": "プロジェクトフォルダ内のこのファイルを選択してください",

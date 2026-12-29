@@ -517,6 +517,8 @@
   "Checking access…": "Ověřování přístupu…",
   "Access denied. Open the app from Home Assistant.": "Přístup odepřen. Otevřete aplikaci z Home Assistant.",
   "Could not load your meters. Check that the server is running.": "Měřidla se nepodařilo načíst. Ověřte, zda server běží.",
+  "This page could not be displayed. Reload it to continue.": "Tuto stránku se nepodařilo zobrazit. Chcete-li pokračovat, načtěte ji znovu.",
+  "Reload page": "Načíst stránku znovu",
   "Try again": "Zkusit znovu",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "Váš místní klíč chrání snímky a kamery. Zadejte jej jednou pro každou kartu prohlížeče. Účet Home Assistant není nutný.",
   "Choose this file in the project folder": "Vyberte tento soubor ve složce projektu",

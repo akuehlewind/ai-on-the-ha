@@ -517,6 +517,8 @@
   "Checking access…": "Tjekker adgang…",
   "Access denied. Open the app from Home Assistant.": "Adgang nægtet. Åbn appen fra Home Assistant.",
   "Could not load your meters. Check that the server is running.": "Kan ikke hente dine måler. Tjek, at serveren kører.",
+  "This page could not be displayed. Reload it to continue.": "Siden kunne ikke vises. Genindlæs den for at fortsætte.",
+  "Reload page": "Genindlæs siden",
   "Try again": "Prøv igen",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "Din lokale nøgle beskytter dine fotos og kameraer. Indtast den én gang pr. fane. En Home Assistant-konto er ikke nødvendig.",
   "Choose this file in the project folder": "Vælg denne fil i projektmappe",

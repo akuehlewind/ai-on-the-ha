@@ -517,6 +517,8 @@
   "Checking access…": "تحقق من صلاحية الدخول...",
   "Access denied. Open the app from Home Assistant.": "تم رفض الدخول. افتح التطبيق من Home Assistant.",
   "Could not load your meters. Check that the server is running.": "لم يتم تحميل العدّاد. تحقق من تشغيل الخادم.",
+  "This page could not be displayed. Reload it to continue.": "تعذر عرض هذه الصفحة. أعد تحميلها للمتابعة.",
+  "Reload page": "إعادة تحميل الصفحة",
   "Try again": "جرب مجددًا",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "يحمي مفتاحك المحلي صورك وكاميراتك. أدخله مرة واحدة لكل علامة تبويب. لا يلزم حساب Home Assistant.",
   "Choose this file in the project folder": "اختر هذا الملف في مجلد المشروع",

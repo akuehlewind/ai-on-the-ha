@@ -517,6 +517,8 @@
   "Checking access…": "Memeriksa akses...",
   "Access denied. Open the app from Home Assistant.": "Akses ditolak. Buka aplikasi dari Home Assistant.",
   "Could not load your meters. Check that the server is running.": "Tidak bisa memuat meter Anda. Periksa apakah server sedang berjalan.",
+  "This page could not be displayed. Reload it to continue.": "Halaman ini tidak dapat ditampilkan. Muat ulang untuk melanjutkan.",
+  "Reload page": "Muat ulang halaman",
   "Try again": "Coba lagi",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "Kunci lokal Anda melindungi foto dan kamera. Masukkan sekali per tab. Tidak perlu akun Home Assistant.",
   "Choose this file in the project folder": "Pilih file ini di folder proyek",

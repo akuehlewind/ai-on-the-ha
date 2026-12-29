@@ -517,6 +517,8 @@
   "Checking access…": "Verificando acceso…",
   "Access denied. Open the app from Home Assistant.": "Acceso denegado. Abre la app desde Home Assistant.",
   "Could not load your meters. Check that the server is running.": "No se pudieron cargar los contadores. Verifica que el servidor esté funcionando.",
+  "This page could not be displayed. Reload it to continue.": "No se pudo mostrar esta página. Recárgala para continuar.",
+  "Reload page": "Recargar página",
   "Try again": "Inténtalo de nuevo",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "Tu clave local protege tus fotos y cámaras. Ingresa una vez por pestaña. No se necesita cuenta de Home Assistant.",
   "Choose this file in the project folder": "Elige este archivo en el directorio del proyecto",

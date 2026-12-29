@@ -517,6 +517,8 @@
   "Checking access…": "एक्सेस चेक कर रहा है...",
   "Access denied. Open the app from Home Assistant.": "एक्सेस नहीं दिया गया। Home Assistant से ऐप खोलें।",
   "Could not load your meters. Check that the server is running.": "मीटर लोड नहीं हो सके। सर्वर चल रहा है या नहीं चेक करें।",
+  "This page could not be displayed. Reload it to continue.": "यह पेज दिखाया नहीं जा सका। जारी रखने के लिए इसे फिर से लोड करें।",
+  "Reload page": "पेज फिर से लोड करें",
   "Try again": "फिर से कोशिश करें",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "आपकी स्थानीय कुंजी आपकी फ़ोटो और कैमरों की सुरक्षा करती है। इसे हर टैब में एक बार दर्ज करें। Home Assistant खाते की ज़रूरत नहीं होती।",
   "Choose this file in the project folder": "प्रोजेक्ट फोल्डर में इस फाइल का चयन करें",

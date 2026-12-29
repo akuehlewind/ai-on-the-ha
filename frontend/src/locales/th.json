@@ -517,6 +517,8 @@
   "Checking access…": "กำลังตรวจสอบการเข้าถึง...",
   "Access denied. Open the app from Home Assistant.": "ไม่ได้รับการอนุญาต โปรดเปิดแอปจาก Home Assistant",
   "Could not load your meters. Check that the server is running.": "ไม่สามารถโหลดมิเตอร์ของคุณได้ ตรวจสอบว่าเซิร์ฟเวอร์กำลังทำงานหรือไม่",
+  "This page could not be displayed. Reload it to continue.": "ไม่สามารถแสดงหน้านี้ได้ โหลดหน้าใหม่เพื่อดำเนินการต่อ",
+  "Reload page": "โหลดหน้าใหม่",
   "Try again": "ลองอีกครั้ง",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "คีย์ท้องถิ่นของคุณคุ้มครองภาพและกล้อง โปรดป้อนมันหนึ่งครั้งต่อแท็บ ไม่จำเป็นต้องมีบัญชี Home Assistant",
   "Choose this file in the project folder": "เลือกไฟล์นี้ในโฟลเดอร์โปรเจกต์",

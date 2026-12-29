@@ -517,6 +517,8 @@
   "Checking access…": "Inakagua ruhusa ya kufikia…",
   "Access denied. Open the app from Home Assistant.": "Umezuiwa kufikia programu. Ifungue kupitia Home Assistant.",
   "Could not load your meters. Check that the server is running.": "Imeshindwa kupakia mita zako. Hakikisha seva inaendelea kufanya kazi.",
+  "This page could not be displayed. Reload it to continue.": "Ukurasa huu haukuweza kuonyeshwa. Upakie upya ili kuendelea.",
+  "Reload page": "Pakia ukurasa upya",
   "Try again": "Jaribu tena",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "Ufunguo wako wa ndani hulinda picha na kamera zako. Uweke mara moja katika kila kichupo. Huhitaji akaunti ya Home Assistant.",
   "Choose this file in the project folder": "Chagua faili hili katika folda ya mradi",

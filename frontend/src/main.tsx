@@ -10,6 +10,7 @@ import {
   setLanguage,
 } from "./i18n";
 import App from "./App";
+import { ErrorBoundary } from "./ErrorBoundary";
 import "./style.css";
 import "./theme.css";
 import "./meter.css";
@@ -36,11 +37,13 @@ function Workspace() {
   }, []);
   return (
     <I18nProvider locale={locale}>
-      <App
-        changeLanguage={(value) => {
-          void setLanguage(value).then(update);
-        }}
-      />
+      <ErrorBoundary>
+        <App
+          changeLanguage={(value) => {
+            void setLanguage(value).then(update);
+          }}
+        />
+      </ErrorBoundary>
     </I18nProvider>
   );
 }

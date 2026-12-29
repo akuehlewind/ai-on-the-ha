@@ -517,6 +517,8 @@
   "Checking access…": "접근 중 확인 중...",
   "Access denied. Open the app from Home Assistant.": "접근 거부. Home Assistant에서 앱 열기",
   "Could not load your meters. Check that the server is running.": "계량기 로드에 실패했습니다. 서버가 실행되고 있는지 확인하세요.",
+  "This page could not be displayed. Reload it to continue.": "이 페이지를 표시할 수 없습니다. 계속하려면 새로고침하세요.",
+  "Reload page": "페이지 새로고침",
   "Try again": "다시 시도",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "로컬 키는 사진과 카메라를 보호합니다. 탭마다 한 번만 입력하세요. Home Assistant 계정이 필요하지 않습니다.",
   "Choose this file in the project folder": "프로젝트 폴더에 이 파일을 선택하세요",

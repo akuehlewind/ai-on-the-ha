@@ -517,6 +517,8 @@
   "Checking access…": "Sinusuri ang pahintulot sa pag-access…",
   "Access denied. Open the app from Home Assistant.": "Tinanggihan ang pag-access. Buksan ang app mula sa Home Assistant.",
   "Could not load your meters. Check that the server is running.": "Hindi ma-load ang iyong mga metro. Tiyaking tumatakbo ang server.",
+  "This page could not be displayed. Reload it to continue.": "Hindi maipakita ang page na ito. I-load itong muli para magpatuloy.",
+  "Reload page": "I-load muli ang page",
   "Try again": "Subukan muli",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "Pinoprotektahan ng lokal na susi ang iyong mga larawan at kamera. Ilagay ito nang isang beses sa bawat tab. Hindi kailangan ng Home Assistant account.",
   "Choose this file in the project folder": "Piliin ang file na ito sa folder ng proyekto",

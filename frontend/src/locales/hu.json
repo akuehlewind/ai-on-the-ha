@@ -517,6 +517,8 @@
   "Checking access…": "Hozzáférés ellenőrzése…",
   "Access denied. Open the app from Home Assistant.": "Hozzáférés megtagadva. Nyisd meg az alkalmazást a Home Assistantból.",
   "Could not load your meters. Check that the server is running.": "Nem sikerült betölteni a mérőket. Ellenőrizd, hogy fut-e a kiszolgáló.",
+  "This page could not be displayed. Reload it to continue.": "Az oldal nem jeleníthető meg. A folytatáshoz töltse újra.",
+  "Reload page": "Oldal újratöltése",
   "Try again": "Újrapróbálkozás",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "A helyi kulcs védi a fényképeidet és a kameráidat. Böngészőlaponként egyszer kell megadnod. Home Assistant-fiók nem szükséges.",
   "Choose this file in the project folder": "Válaszd ki ezt a fájlt a projekt mappájában",

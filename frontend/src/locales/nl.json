@@ -517,6 +517,8 @@
   "Checking access…": "Toegang wordt gecontroleerd…",
   "Access denied. Open the app from Home Assistant.": "Toegang geweigerd. Open de app in Home Assistant.",
   "Could not load your meters. Check that the server is running.": "Meters kunnen niet worden geladen. Controleer of de server actief is.",
+  "This page could not be displayed. Reload it to continue.": "Deze pagina kan niet worden weergegeven. Laad de pagina opnieuw om door te gaan.",
+  "Reload page": "Pagina opnieuw laden",
   "Try again": "Probeer opnieuw",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "Je lokale sleutel beveiligt je foto's en camera's. Voer deze sleutel één keer per tab in. Een Home Assistant account is niet nodig.",
   "Choose this file in the project folder": "Kies deze bestand in de projectmap",

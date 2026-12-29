@@ -313,6 +313,9 @@ export const deApp: Record<string, string> = {
     "Zugriff verweigert. Öffne die App über Home Assistant.",
   "Could not load your meters. Check that the server is running.":
     "Deine Zähler konnten nicht geladen werden. Prüfe, ob der Server läuft.",
+  "This page could not be displayed. Reload it to continue.":
+    "Diese Seite konnte nicht angezeigt werden. Lade sie neu, um fortzufahren.",
+  "Reload page": "Seite neu laden",
   "Try again": "Erneut versuchen",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.":
     "Dein lokaler Schlüssel schützt deine Fotos und Kameras. Du brauchst ihn einmal pro Tab. Ein Home-Assistant-Konto ist dafür nicht nötig.",

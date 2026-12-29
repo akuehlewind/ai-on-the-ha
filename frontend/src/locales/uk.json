@@ -517,6 +517,8 @@
   "Checking access…": "Перевірка доступу…",
   "Access denied. Open the app from Home Assistant.": "Доступ заборонено. Відкрийте додаток з Home Assistant.",
   "Could not load your meters. Check that the server is running.": "Неможливо завантажити лічильники. Перевірте, чи працює сервер.",
+  "This page could not be displayed. Reload it to continue.": "Не вдалося показати цю сторінку. Перезавантажте її, щоб продовжити.",
+  "Reload page": "Перезавантажити сторінку",
   "Try again": "Спробуйте ще раз",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "Локальний ключ захищає ваші фотографії та камери. Введіть його один раз на кожній вкладці. Обліковий запис Home Assistant не потрібен.",
   "Choose this file in the project folder": "Виберіть цей файл у папці проекту",

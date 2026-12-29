@@ -517,6 +517,8 @@
   "Checking access…": "در حال بررسی دسترسی…",
   "Access denied. Open the app from Home Assistant.": "دسترسی رد شد. برنامه را از Home Assistant باز کنید.",
   "Could not load your meters. Check that the server is running.": "بارگیری کنتورها ناموفق بود. بررسی کنید که سرور در حال اجرا باشد.",
+  "This page could not be displayed. Reload it to continue.": "این صفحه نمایش داده نشد. برای ادامه، آن را دوباره بارگیری کنید.",
+  "Reload page": "بارگیری دوبارهٔ صفحه",
   "Try again": "تلاش دوباره",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "کلید محلی از عکس‌ها و دوربین‌های شما محافظت می‌کند. آن را یک‌بار در هر زبانه وارد کنید. حساب Home Assistant لازم نیست.",
   "Choose this file in the project folder": "این فایل را در پوشهٔ پروژه انتخاب کنید",

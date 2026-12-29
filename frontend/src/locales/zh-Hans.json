@@ -517,6 +517,8 @@
   "Checking access…": "正在检查权限…",
   "Access denied. Open the app from Home Assistant.": "权限被拒。请从 Home Assistant 中打开应用。",
   "Could not load your meters. Check that the server is running.": "无法加载计量表。请检查服务器是否运行中。",
+  "This page could not be displayed. Reload it to continue.": "无法显示此页面。请重新加载以继续。",
+  "Reload page": "重新加载页面",
   "Try again": "重试",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "你的本地密钥保护你的照片和摄像头。每个标签页需输入一次。无需 Home Assistant 账户。",
   "Choose this file in the project folder": "在项目文件夹中选择此文件",

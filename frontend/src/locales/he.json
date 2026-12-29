@@ -517,6 +517,8 @@
   "Checking access…": "הגישה נבדקת…",
   "Access denied. Open the app from Home Assistant.": "הגישה נדחתה. יש לפתוח את היישום מתוך Home Assistant.",
   "Could not load your meters. Check that the server is running.": "המונים לא נטענו. יש לוודא שהשרת פועל.",
+  "This page could not be displayed. Reload it to continue.": "לא ניתן להציג את הדף הזה. יש לטעון אותו מחדש כדי להמשיך.",
+  "Reload page": "טעינת הדף מחדש",
   "Try again": "ניסיון נוסף",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "המפתח המקומי מגן על התמונות והמצלמות שלך. יש להזין אותו פעם אחת בכל לשונית. אין צורך בחשבון Home Assistant.",
   "Choose this file in the project folder": "יש לבחור בקובץ הזה בתיקיית המיזם",

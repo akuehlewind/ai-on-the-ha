@@ -517,6 +517,8 @@
   "Checking access…": "Verificare acces...",
   "Access denied. Open the app from Home Assistant.": "Acces refuzat. Deschide aplicația din Home Assistant.",
   "Could not load your meters. Check that the server is running.": "Nu s-au putut încărca datele contoarelor. Verifică dacă serverul funcționează.",
+  "This page could not be displayed. Reload it to continue.": "Această pagină nu a putut fi afișată. Reîncărcați-o pentru a continua.",
+  "Reload page": "Reîncarcă pagina",
   "Try again": "Încearcă din nou",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "Cheia locală îți protejează fotografiile și camerele. Introdu-o o singură dată în fiecare filă. Nu ai nevoie de cont Home Assistant.",
   "Choose this file in the project folder": "Alege acest fișier în folderul proiectului",

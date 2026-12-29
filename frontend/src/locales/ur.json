@@ -517,6 +517,8 @@
   "Checking access…": "ایکسیس چیک کر رہا ہے...",
   "Access denied. Open the app from Home Assistant.": "رسائی مسترد کر دی گئی۔ ایپ کو Home Assistant سے کھولیں۔",
   "Could not load your meters. Check that the server is running.": "آپ کے میٹروں کو لوڈ نہیں کیا جا سکتا۔ یہ یقینی بنائیں کہ سرور چلا رہا ہے۔",
+  "This page could not be displayed. Reload it to continue.": "یہ صفحہ دکھایا نہیں جا سکا۔ جاری رکھنے کے لیے اسے دوبارہ لوڈ کریں۔",
+  "Reload page": "صفحہ دوبارہ لوڈ کریں",
   "Try again": "دوبارہ کوشش کریں",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "آپ کی مقامی کلید آپ کی تصاویر اور کیمروں کی حفاظت کرتی ہے۔ ہر ٹیب پر یہ ایک بار درج کریں۔ Home Assistant اکاؤنٹ درکار نہیں۔",
   "Choose this file in the project folder": "پروجیکٹ فولڈر میں اس فائل کو چنیں",

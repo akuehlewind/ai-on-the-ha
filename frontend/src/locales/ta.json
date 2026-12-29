@@ -517,6 +517,8 @@
   "Checking access…": "அணுகல் சரிபார்க்கப்படுகிறது…",
   "Access denied. Open the app from Home Assistant.": "அணுகல் மறுக்கப்பட்டது. Home Assistant இல் இருந்து செயலியைத் திறக்கவும்.",
   "Could not load your meters. Check that the server is running.": "மானிகளை ஏற்ற முடியவில்லை. சேவையகம் இயங்குகிறதா எனச் சரிபார்க்கவும்.",
+  "This page could not be displayed. Reload it to continue.": "இந்தப் பக்கத்தைக் காட்ட முடியவில்லை. தொடர, அதை மீண்டும் ஏற்றவும்.",
+  "Reload page": "பக்கத்தை மீண்டும் ஏற்றவும்",
   "Try again": "மீண்டும் முயலவும்",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "உள்ளூர் விசை உங்கள் படங்களையும் கேமராக்களையும் பாதுகாக்கிறது. ஒவ்வொரு உலாவித் தாவலிலும் ஒருமுறை உள்ளிடவும். Home Assistant கணக்கு தேவையில்லை.",
   "Choose this file in the project folder": "திட்டக் கோப்புறையில் இந்தக் கோப்பைத் தேர்ந்தெடுக்கவும்",

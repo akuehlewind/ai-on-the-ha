@@ -517,6 +517,8 @@
   "Checking access…": "Đang kiểm tra quyền truy cập...",
   "Access denied. Open the app from Home Assistant.": "Quyền truy cập bị từ chối. Mở ứng dụng từ Home Assistant.",
   "Could not load your meters. Check that the server is running.": "Không thể tải đồng hồ đo. Kiểm tra xem máy chủ có đang chạy không.",
+  "This page could not be displayed. Reload it to continue.": "Không thể hiển thị trang này. Hãy tải lại trang để tiếp tục.",
+  "Reload page": "Tải lại trang",
   "Try again": "Thử lại",
   "Your local key protects your photos and cameras. Enter it once per tab. No Home Assistant account is needed.": "Chìa khóa địa phương bảo vệ hình ảnh và camera. Nhập một lần cho mỗi tab. Không cần tài khoản Home Assistant.",
   "Choose this file in the project folder": "Chọn tệp này trong thư mục dự án",
