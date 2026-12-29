@@ -71,6 +71,8 @@ In standalone mode, open **Settings** and enter the MQTT broker host, port, opti
 
 With MQTT enabled, the server publishes the latest valid reading for each meter automatically. Home Assistant Discovery uses the meter name and a stable identifier based on the meter ID. Discovery configuration is retained on `homeassistant/sensor/ai_on_the_ha_<meter-id>/config` and state on `ai_on_the_ha/<meter-id>/baseline`. A successful connection test checks broker access. Confirm entity discovery in Home Assistant.
 
+Meter sensors are published as continuously increasing counters, so Home Assistant records long-term statistics for them. You can select water, gas and electricity meters as sources in the Energy dashboard. Sensors created by 0.1.0-alpha.6 or earlier gain this with the first accepted reading after the app update. The first statistics can take up to an hour to appear.
+
 
 ## Diagnose a slow test photo
 

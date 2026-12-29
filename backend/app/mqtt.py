@@ -170,6 +170,7 @@ def publish(meter: dict[str, Any], settings: dict[str, Any] | None = None) -> Li
         "state_topic": state_topic,
         "value_template": "{{ value_json.value }}",
         "json_attributes_topic": state_topic,
+        "state_class": "total_increasing",
         "device": {
             "identifiers": [f"ai_on_the_ha_{slug}"],
             "name": name,

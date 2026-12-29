@@ -86,6 +86,8 @@ def test_publish_discovery_and_confirmed_baseline(monkeypatch):
     config = json.loads(raw_config)
     assert config["unique_id"] == "ai_on_the_ha_meter-1"
     assert config["device_class"] == "water"
+    assert config["state_class"] == "total_increasing"
+    assert config["unit_of_measurement"] == "m³"
     assert config["state_topic"] == "ai_on_the_ha/meter-1/baseline"
     assert (qos, retain) == (1, True)
     state_topic, raw_state, qos, retain = client.calls[1]
@@ -216,4 +218,5 @@ def test_publish_generic_meter_discovery(monkeypatch, unit):
     else:
         assert "unit_of_measurement" not in config
     assert "device_class" not in config
+    assert config["state_class"] == "total_increasing"
     assert json.loads(client.calls[1][1])["value"] == "123.45"
