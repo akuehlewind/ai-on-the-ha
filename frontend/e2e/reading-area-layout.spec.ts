@@ -319,3 +319,22 @@ test("RTL layout keeps the register and its keyboard reordering in physical digi
   await expect(next).toBeFocused();
   await expect(next).toHaveAttribute("title", title!);
 });
+
+for (const width of [1120, 320]) {
+  test(`shows every digit of a long register at ${width} pixels`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const inspector = await openReadingAreaFixture(page);
+    const cells = inspector.locator(".digit-cell");
+    await expect(cells).toHaveCount(4);
+    for (let count = 5; count <= 9; count++) {
+      await inspector.locator(".digit-add").first().click();
+      await expect(cells).toHaveCount(count);
+    }
+    const hidden = await inspector
+      .locator(".digit-track")
+      .evaluate((track) => track.scrollWidth - track.clientWidth);
+    expect(hidden).toBeLessThanOrEqual(0);
+  });
+}

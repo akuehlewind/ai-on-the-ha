@@ -13,6 +13,9 @@
 - Marks beside the meter are no longer suggested as digits. If the photo lies on its side, no wrong value is shown.
 - Dials are read correctly even if the meter is slightly tilted or a pointer sits a little off its mark. One decimal place could previously be wrong.
 - Digits of a tilted meter are turned upright before they are read.
+- Bright red pointers with a wide hub are read. Previously the dial could stay unreadable or show a wrong digit in a clear photo.
+- The settings show all digits of a long register, also in a narrow window.
 - If the server cannot be reached, for example during an app update, the interface connects again by itself.
 - The camera firmware is unchanged at 0.1.0-alpha.7. If a camera still runs an older version, install it as described in the notes for 0.1.0-alpha.5.
+- The database is updated on the first start, after a safety copy is made. To return to 0.1.0-alpha.8 or older, restore a Home Assistant backup from before this update.
 - Known limitation: All dials must be completely visible in the photo. If one is cut off at the edge, the decimal places of the reading can be wrong.

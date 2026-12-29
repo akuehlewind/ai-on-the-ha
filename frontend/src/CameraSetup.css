@@ -1050,6 +1050,25 @@
     font-size: 21px;
   }
 }
+/* A narrow column shows all digits of a long register instead of hiding the last one. */
+.digit-layout {
+  container-type: inline-size;
+}
+@container (max-width: 300px) {
+  .digit-strip {
+    --gap: 2px;
+    --rim: 4px;
+  }
+  .digit-cell {
+    flex-basis: 18px;
+  }
+  .digit-cell:has(.digit-comma) {
+    flex-basis: calc(24px + var(--gap));
+  }
+  .digit-cell button {
+    font-size: 20px;
+  }
+}
 @media (max-width: 430px) {
   .digit-kinds button {
     gap: 4px;

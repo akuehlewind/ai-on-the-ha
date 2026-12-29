@@ -45,7 +45,7 @@ def _dark_pointer(rgb: Image.Image) -> int | None:
 
 
 def _hub_direction(image: Image.Image, *, verify_center: bool = False) -> int | None:
-    """Locate a solid hub and measure the direction of its connected needle."""
+    """Locate a solid dark hub and measure the direction of its connected needle."""
     gray = np.asarray(image.convert("L").resize((96, 96), Image.Resampling.BILINEAR))
     y, x = np.ogrid[:96, :96]
     disk = (x - 47.5) ** 2 + (y - 47.5) ** 2 < 38**2
@@ -53,6 +53,19 @@ def _hub_direction(image: Image.Image, *, verify_center: bool = False) -> int | 
     if high - low < 10:
         return None
     ink = ((gray < (low + high) / 2) & disk).astype(np.uint8)
+    return _needle_direction(ink, verify_center)
+
+
+def _red_direction(image: Image.Image) -> int | None:
+    """Measure a red needle with its hub. Printed numbers do not count, whatever they touch."""
+    small = image.resize((96, 96), Image.Resampling.BILINEAR)
+    red, green, blue = np.moveaxis(np.asarray(small).astype(float), 2, 0)
+    ink = (red >= 60) & (red >= green * 1.42) & (red >= blue * 1.32)
+    return _needle_direction(ink.astype(np.uint8), verify_center=True)
+
+
+def _needle_direction(ink: np.ndarray, verify_center: bool) -> int | None:
+    y, x = np.ogrid[:96, :96]
     distance = cv2.distanceTransform(ink, cv2.DIST_L2, 5)
     distance[(x - 47.5) ** 2 + (y - 47.5) ** 2 > 12**2] = 0
     cy, cx = np.unravel_index(distance.argmax(), distance.shape)
@@ -125,6 +138,9 @@ def pointer_angle(image: Image.Image) -> int | None:
         if dark_angle is None:
             return None
         peak_angle = dark_angle
+    elif (red_angle := _red_direction(rgb)) is not None:
+        # A wide hub covers the inner ring in every direction. The whole needle is clearer.
+        peak_angle = red_angle
     else:
         peak_angle = scores.index(peak)
         runner_up = max(scores[(peak_angle + offset) % 360] for offset in range(12, 349))

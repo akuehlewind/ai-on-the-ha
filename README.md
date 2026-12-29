@@ -75,7 +75,7 @@ Open [AI on the HA](http://127.0.0.1:8099), select **Choose key file**, and open
 
 ## Inside the app
 
-![Reading-area editor with individual frames around the digit wheels and circles over the four pointer dials](docs/screenshots/reading-areas.png)
+![Meter settings with the detected value above each digit wheel and each of the four pointer dials](docs/screenshots/reading-areas.png)
 
 The calibration view uses the same photographed test target. Both screenshots show the English interface. The app offers 37 language and regional options and follows your browser’s language by default. To switch, select a language by its native name in the top bar.
 

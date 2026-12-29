@@ -132,6 +132,11 @@ def test_pointers_that_sit_off_their_mark_follow_the_finer_dials(monkeypatch):
     assert read(camera_photo(meter_face())) == "482.3016"
 
 
+@pytest.mark.parametrize("tilt", [0, 3, 8])
+def test_bright_red_pointers_with_a_wide_hub_are_read(tilt):
+    assert read(orient(meter_face(), tilt)) == "482.1384"
+
+
 def test_digits_of_a_tilted_register_are_read_upright(monkeypatch):
     # A seven that leans to the left looks like a one.
     monkeypatch.setitem(globals(), "READING", "17417")
