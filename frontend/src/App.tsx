@@ -14,6 +14,7 @@ import { MeterTitle } from "./MeterTitle";
 import {
   DigitLayout,
   PhotoOrientation,
+  PhotoZoom,
   RotatePhoto,
   insertedPosition,
 } from "./DigitLayout";
@@ -63,6 +64,13 @@ import {
 
 import { reloadInterface } from "./reload";
 import { BusyStatus } from "./BusyStatus";
+import {
+  limitView,
+  turnView,
+  viewOfMeter,
+  wholePhoto,
+  type PhotoView,
+} from "./photoView";
 import { Modal } from "./Modal";
 import type { SetupData } from "./Setup";
 import type { components } from "./generated-api";
@@ -412,6 +420,21 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     trial.orientation === orientationQuery;
   const lightChecked = !photoSettingsDirty || trialReady;
   const trialId = photoSettingsDirty && trial ? trial.id : undefined;
+  // The part of the photo that is shown. Areas and readings do not depend on it.
+  const [photoView, setPhotoView] = useState(wholePhoto);
+  const viewChosen = useRef(false);
+  const [viewAnimated, setViewAnimated] = useState(false);
+  const viewedPhoto = useRef("");
+  function showWholePhoto() {
+    viewedPhoto.current = "";
+    setViewAnimated(false);
+    setPhotoView(wholePhoto);
+  }
+  function chooseView(view: PhotoView) {
+    viewChosen.current = true;
+    setViewAnimated(false);
+    setPhotoView(view);
+  }
   const [imageSize, setImageSize] = useState({ width: 1, height: 1 });
   const [loadedImage, setLoadedImage] = useState("");
   const [showWizard, setShowWizard] = useState(false);
@@ -983,6 +1006,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const firstPhotoTaken = useRef(false);
   useEffect(() => {
     settingsOpened.current = Date.now();
+    viewChosen.current = false;
+    showWholePhoto();
     firstPhotoTaken.current = false;
   }, [editingMeterId]);
   // A new meter is set up without further steps, so also take its photo.
@@ -1084,6 +1109,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     setPreview(null);
     setProposal(null);
     setAreaView(null);
+    if (!viewChosen.current) showWholePhoto();
   }
   const projectedCurrent =
     projectedPhoto?.meterId === meter?.id &&
@@ -2164,7 +2190,15 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         }),
       );
       setImageSize({ width, height });
+      turnPhotoView(signedDelta, { width, height });
     }
+    if (delta % 90 === 0)
+      turnPhotoView(
+        delta,
+        delta % 180
+          ? { width: imageBox.height, height: imageBox.width }
+          : imageBox,
+      );
     if (delta % 180 === 90) {
       setImageSize({ width: imageBox.height, height: imageBox.width });
       setFlipHorizontal(flipVertical);
@@ -2177,6 +2211,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     selectDigit(null);
     setOrientationPreview(0);
     return true;
+  }
+
+  function turnPhotoView(degrees: number, size: typeof imageSize) {
+    setViewAnimated(false);
+    setPhotoView((view) => turnView(view, degrees, imageBox, size));
   }
 
   function turnAreas(areas: Region[]) {
@@ -2200,6 +2239,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         clockwise:
           region.kind === "dial" ? !region.clockwise : region.clockwise,
       })),
+    );
+    setViewAnimated(false);
+    setPhotoView((view) =>
+      horizontal ? { ...view, x: -view.x } : { ...view, y: -view.y },
     );
     if (horizontal) setFlipHorizontal(!flipHorizontal);
     else setFlipVertical(!flipVertical);
@@ -2310,6 +2353,48 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const detail = tab === "meter";
   const editing = tab === "meter" && settings;
 
+  // Show the whole meter as large as possible once its areas are known.
+  const viewContext =
+    editingMeterId &&
+    image &&
+    loadedImage === image &&
+    readingAreas.length &&
+    showAreas &&
+    !turn &&
+    !regionDraft &&
+    !alignmentCandidate &&
+    (profileDirty ? !!proposal && automaticAreas : true)
+      ? [editingMeterId, activeCapture, orientationQuery].join("/")
+      : "";
+  useEffect(() => {
+    if (
+      !viewContext ||
+      viewChosen.current ||
+      viewedPhoto.current === viewContext
+    )
+      return;
+    const controller = new AbortController();
+    const show = (outline: Schema["PhotoSection"] | null) => {
+      if (controller.signal.aborted || viewChosen.current) return;
+      viewedPhoto.current = viewContext;
+      setViewAnimated(true);
+      setPhotoView(viewOfMeter(outline, readingAreas, imageBox));
+    };
+    void api<Schema["MeterOutline"]>(`/meters/${editingMeterId}/outline`, {
+      method: "POST",
+      signal: controller.signal,
+      body: JSON.stringify({
+        capture_id: activeCapture,
+        regions: readingAreas,
+        rotation,
+        flip_horizontal: flipHorizontal,
+        flip_vertical: flipVertical,
+      }),
+    })
+      .then((result) => show(result.outline))
+      .catch(() => show(null));
+    return () => controller.abort();
+  }, [viewContext]);
   const displayedValue = draftPreview?.candidate_value;
   useEffect(() => {
     // Go back to the last light in which the meter was readable.
@@ -2485,15 +2570,16 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         )
         .map((area) => area.id)
     : [];
+  // One digit can stand between two numbers, but a photo without digits is unreadable.
+  const oneUnclear = unclear.length === 1 && readingAreas.length > 1;
   const accepted =
     acceptedUnclear.context === draftContext &&
     acceptedUnclear.profile === profile
       ? acceptedUnclear.ids
       : [];
-  // A complete reading also confirms its decimal places. A single digit between
-  // two numbers can be confirmed by a person, but not a photo without a meter.
+  // A complete reading also confirms its decimal places.
   const readable =
-    !!displayedValue || (unclear.length === 1 && accepted.includes(unclear[0]));
+    !!displayedValue || (oneUnclear && accepted.includes(unclear[0]));
   const profileChanged = profileDirty || !!initialReading;
   const canSave =
     (profileChanged || photoSettingsDirty) &&
@@ -2642,15 +2728,17 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
             ? t("Add a second fixed landmark before saving.")
             : readable
               ? ""
-              : unclear.length === 1
-                ? t(
-                    "One digit is unclear. Compare it with your meter and confirm the position.",
-                  )
-                : t(
-                    resetHint
-                      ? "The meter is not readable in this light. Reset the controls or try another setting."
-                      : "The meter is not readable. Take a new photo or adjust the frames.",
-                  );
+              : draftError
+                ? t("Recognition unavailable")
+                : oneUnclear
+                  ? t(
+                      "One digit is unclear. Compare it with your meter and confirm the position.",
+                    )
+                  : t(
+                      resetHint
+                        ? "The meter is not readable in this light. Reset the controls or try another setting."
+                        : "The meter is not readable. Take a new photo or adjust the frames.",
+                    );
   const detectedValue = photoWait ? (
     <BusyStatus label={t(photoWait)} />
   ) : recognizing || lightEditing ? (
@@ -2662,9 +2750,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   ) : (
     <p className="area-review-status warning" role="status">
       {t(
-        unclear.length === 1
-          ? "Check the unclear digits in the photo."
-          : "Not readable",
+        oneUnclear ? "Check the unclear digits in the photo." : "Not readable",
       )}
     </p>
   );
@@ -2699,6 +2785,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       }
       onClick={() => {
         setRedetectedCapture(activeCapture);
+        viewChosen.current = false;
         requestAreas();
       }}
     >
@@ -3360,6 +3447,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                             {...imageBox}
                             previewAngle={orientationPreview}
                             overlay={photoProgress}
+                            view={photoView}
+                            onView={chooseView}
+                            animated={viewAnimated}
                             dial={digitKind === "dial"}
                             onDraw={addRegion}
                             drawing={
@@ -3496,6 +3586,16 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                 change={applyRotation}
                               />
                             )}
+                            {!!image && (
+                              <PhotoZoom
+                                zoom={photoView.zoom}
+                                change={(zoom) =>
+                                  chooseView(
+                                    limitView({ ...photoView, zoom }, imageBox),
+                                  )
+                                }
+                              />
+                            )}
                           </div>
                           {!!image && !alignedView && (
                             <div className="photo-caption">
@@ -3523,7 +3623,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                               <button
                                 type="button"
                                 disabled={!!regionDraft}
-                                onClick={() => applyRotation(0)}
+                                onClick={() => {
+                                  if (applyRotation(0)) chooseView(wholePhoto);
+                                }}
                               >
                                 {t("Reset")}
                               </button>
@@ -3558,7 +3660,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                       {selectedCapture &&
                         !photoWait &&
                         (proposalStatus ||
-                          (proposal && !lightMode && !readingValues)) && (
+                          (proposal &&
+                            !lightMode &&
+                            !readingValues &&
+                            !saveProblem)) && (
                           <p
                             role="status"
                             className={
@@ -3908,7 +4013,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                       </div>
                     </aside>
                     <div className="calibration-footer">
-                      {savingSettings || photoWait || recognizing ? (
+                      {savingSettings ||
+                      photoWait ||
+                      recognizing ||
+                      lightEditing ? (
                         <BusyStatus
                           label={t(
                             savingSettings
@@ -3919,7 +4027,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                       ) : (
                         selectedCapture &&
                         loadedProfile === meter?.id &&
-                        !lightEditing &&
                         !alignmentCandidate && (
                           <div
                             className={
@@ -3953,7 +4060,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                               {t("Reset controls")}
                             </button>
                           )}
-                          {saveProblem && unclear.length === 1 && (
+                          {saveProblem && oneUnclear && (
                             <button
                               type="button"
                               className="button secondary"

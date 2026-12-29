@@ -155,27 +155,23 @@ async function expectReviewLayout(inspector: Locator, actions: Locator) {
   expect(review.beforeAdvanced).toBe(true);
   const actionLayout = await actions.evaluate((element) => {
     const group = element.getBoundingClientRect();
-    const [accept, adjust, discard] = [
-      ...element.querySelectorAll("button"),
-    ].map((button) => button.getBoundingClientRect());
+    const [adjust, discard] = [...element.querySelectorAll("button")].map(
+      (button) => button.getBoundingClientRect(),
+    );
     return {
-      inside: [accept, adjust, discard].every(
+      inside: [adjust, discard].every(
         (button) =>
           button.left >= group.left && button.right <= group.right + 1,
       ),
-      acceptWidth: Math.abs(accept.width - group.width) < 1,
-      acceptFirst: accept.bottom < Math.min(adjust.top, discard.top),
       aligned:
         Math.abs(
           adjust.top + adjust.height / 2 - discard.top - discard.height / 2,
         ) < 1,
       separate: discard.left - adjust.right >= 7,
-      actionHeights: [accept.height, adjust.height, discard.height],
+      actionHeights: [adjust.height, discard.height],
     };
   });
   expect(actionLayout.inside).toBe(true);
-  expect(actionLayout.acceptWidth).toBe(true);
-  expect(actionLayout.acceptFirst).toBe(true);
   expect(actionLayout.aligned && actionLayout.separate).toBe(true);
   expect(actionLayout.actionHeights.every((height) => height >= 44)).toBe(true);
 }
@@ -235,8 +231,8 @@ for (const viewport of [
         name: "Vorschläge verwerfen",
       });
       const footer = page.locator(".calibration-footer");
-      const accept = actions.getByRole("button", {
-        name: "Passt so, übernehmen",
+      const save = footer.getByRole("button", {
+        name: "Einstellungen speichern",
       });
       await expect(
         review.getByRole("heading", { name: "Passt das so?" }),
@@ -247,8 +243,8 @@ for (const viewport of [
         actions.getByRole("button", { name: "Manuell anpassen" }),
       ).toBeVisible();
       await expect(discard).toBeVisible();
-      await expect(footer).toBeHidden();
-      await expect(accept).toBeEnabled();
+      await expect(save).toBeEnabled();
+      await expect(footer).toContainText("25,64");
       await expect(section.locator(".digit-cell button").first()).toHaveText(
         "2",
       );
@@ -277,7 +273,7 @@ for (const viewport of [
       await action.click();
       await expect(confirm).toHaveCount(0);
       await expect(discard).toBeVisible();
-      await expect(accept).toBeEnabled();
+      await expect(save).toBeEnabled();
       await discard.click();
       await expect(review).toHaveCount(0);
       await inspector

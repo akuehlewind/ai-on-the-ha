@@ -173,6 +173,7 @@ def test_auth_upload_profile_preview_and_manual_baseline(tmp_path):
         assert result.status_code == 200 and result.json() == {
             "regions": [],
             "uncertain_places": [],
+            "readable": False,
         }
         assert (
             client.get(f"/api/v1/meters/{meter['id']}/profile", headers=headers).json() == profile
@@ -787,3 +788,44 @@ def test_files_of_a_previous_interface_load_the_current_one(tmp_path):
         assert client.get("/assets/Setup-previous.css").status_code == 200
         assert client.get("/assets/missing.png").status_code == 404
         assert client.get("/missing.js").status_code == 404
+
+
+def test_one_unclear_digit_needs_a_confirmation(tmp_path):
+    from backend.app.imaging import encode_jpeg
+    from tests.test_layout import camera_photo, meter_face
+
+    app = create_app(Settings(data_dir=tmp_path, api_token="secret", worker_enabled=False))
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        camera = {
+            "name": "Hall",
+            "board": "external-camera",
+            "snapshot_url": "http://192.168.10.1/image.jpg",
+        }
+        meter = client.post(
+            "/api/v1/setup", json={"name": "Water", "quantity": "water", "device": camera}
+        ).json()
+        meter = "/api/v1/meters/" + meter["id"]
+        capture = client.post(
+            meter + "/fixture-image",
+            content=encode_jpeg(camera_photo(meter_face())),
+        ).json()["id"]
+        found = client.post(meter + "/area-suggestions", json={"capture_id": capture}).json()
+        # Moving a digit to an empty place of the photo makes it unreadable.
+        for region in found["regions"][:2]:
+            region.update(x=20 if region is found["regions"][0] else 90, y=20)
+
+        def save(regions, accepted):
+            body = {
+                "expected_revision": 0,
+                "reference_capture_id": capture,
+                "regions": regions,
+                "accepted_unclear": accepted,
+            }
+            return client.post(meter + "/profiles", json=body).status_code
+
+        first, second, *others = found["regions"]
+        both = [first["id"], second["id"]]
+        assert save(found["regions"], both) == 422
+        assert save([first, *others], []) == 422
+        assert save([first], [first["id"]]) == 422
+        assert save([first, *others], [first["id"]]) == 201

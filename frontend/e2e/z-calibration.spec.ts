@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { takeFixturePhoto } from "./photo-fixture";
+import { readEveryArea, readLater, takeFixturePhoto } from "./photo-fixture";
 
 test.beforeEach(({ page }) =>
   page.route("**/area-suggestions*", (route) =>
@@ -50,6 +50,7 @@ test("rotate a reference photo and move a digit without redrawing its frame", as
     (await created.json()).id,
     Buffer.from(base64, "base64"),
   );
+  await readEveryArea(page);
   const image = page.locator(".image-stage img");
   await expect(image).toBeVisible();
   await button("Light and picture").click();
@@ -70,14 +71,8 @@ test("rotate a reference photo and move a digit without redrawing its frame", as
   await expect(vertical).toHaveAttribute("aria-pressed", "true");
   await vertical.click();
   const directSave = button("Save settings");
-  await button("Rotate photo 90° clockwise").click();
-  await expect(directSave).toBeEnabled();
-  await directSave.click();
+  // Without reading areas there is nothing to save yet.
   await expect(directSave).toBeDisabled();
-  await page.reload();
-  await expect(page.locator(".photo-orientation output")).toHaveText("90°");
-  await expect(directSave).toBeDisabled();
-  await page.locator(".photo-caption button").click();
   await button("Reading areas").click();
   await expect(page.getByLabel("Fine rotation")).toBeVisible();
   await button("Rotate photo 90° clockwise").click();
@@ -125,6 +120,7 @@ test("rotate a reference photo and move a digit without redrawing its frame", as
   await expect(
     page.getByText("Reading areas saved.", { exact: true }),
   ).toBeVisible();
+  await readLater(page);
   const meter = await created.json();
   const profile = await (
     await page.request.get("/api/v1/meters/" + meter.id + "/profile", {
@@ -160,6 +156,7 @@ test("rotate a reference photo and move a digit without redrawing its frame", as
   );
   await button("Save settings").click();
   expect((await persisted).ok()).toBe(true);
+  await readLater(page);
   await expect(button("Save settings")).toBeDisabled();
   const savedDial = await (
     await page.request.get("/api/v1/meters/" + meter.id + "/profile", {
@@ -234,6 +231,7 @@ test("insert a digit between assignments and show a new reference directly witho
     data: { expected_revision: 0, reference_capture_id: original.id, regions },
   });
   expect(saved.ok()).toBe(true);
+  await readEveryArea(page);
   let fresh!: { id: string };
   let mismatch!: { id: string };
   let job = 0;
@@ -420,6 +418,7 @@ test("insert a digit between assignments and show a new reference directly witho
       decimal_place: [0, 2, 1][index],
     })),
   );
+  await readLater(page);
   await expect(page.getByLabel("Capture image")).toHaveCount(0);
   await expect(picker).toHaveAttribute("data-capture-id", fresh.id);
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -514,7 +513,10 @@ test("camera setup keeps a 4:3 reference and its frames aligned on desktop and m
     const tools = (await inspector.boundingBox())!;
     const frame = (await page.locator(".roi-box").boundingBox())!;
     const mirrors = (await page.locator(".mirror-toggles").boundingBox())!;
-    const rotation = (await page.locator(".photo-orientation").boundingBox())!;
+    const rotation = (await page
+      .locator(".photo-orientation")
+      .first()
+      .boundingBox())!;
     expect(mirrors.x).toBeCloseTo(bounds.x, 0);
     expect(mirrors.y).toBeGreaterThan(bounds.y + bounds.height);
     expect(rotation.x).toBeGreaterThan(mirrors.x + mirrors.width);

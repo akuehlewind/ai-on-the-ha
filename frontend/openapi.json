@@ -3151,6 +3151,72 @@
         }
       }
     },
+    "/api/v1/meters/{meter_id}/outline": {
+      "post": {
+        "summary": "Meter Outline",
+        "description": "Find the whole meter around the areas, so that the photo can be shown larger.",
+        "operationId": "meter_outline_api_v1_meters__meter_id__outline_post",
+        "parameters": [
+          {
+            "name": "meter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meter Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftPreview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeterOutline"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/meters/{meter_id}/photo-settings": {
       "put": {
         "summary": "Accept Trial",
@@ -5374,6 +5440,25 @@
         ],
         "title": "MeterOut"
       },
+      "MeterOutline": {
+        "properties": {
+          "outline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoSection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "outline"
+        ],
+        "title": "MeterOutline"
+      },
       "MeterPatch": {
         "properties": {
           "name": {
@@ -5494,6 +5579,34 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PhotoOrientation"
+      },
+      "PhotoSection": {
+        "properties": {
+          "x": {
+            "type": "integer",
+            "title": "X"
+          },
+          "y": {
+            "type": "integer",
+            "title": "Y"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "title": "PhotoSection"
       },
       "PhotoSettings": {
         "properties": {

@@ -8,7 +8,7 @@ import {
 import { Camera } from "lucide-react";
 import { BusyStatus } from "./BusyStatus";
 import { t } from "./i18n";
-const stageRatio = 1.55;
+import { limitView, stageRatio, wholePhoto, type PhotoView } from "./photoView";
 type Box = { x: number; y: number; width: number; height: number };
 
 export function Frame({
@@ -21,6 +21,9 @@ export function Frame({
   dial = false,
   previewAngle = 0,
   overlay,
+  view = wholePhoto,
+  onView,
+  animated = false,
 }: {
   width: number;
   height: number;
@@ -31,7 +34,18 @@ export function Frame({
   dial?: boolean;
   previewAngle?: number;
   overlay?: ReactNode;
+  view?: PhotoView;
+  onView?: (view: PhotoView) => void;
+  animated?: boolean;
 }) {
+  const pan = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    view: PhotoView;
+    moved: boolean;
+  } | null>(null);
+  const movable = !drawing && !!onView && view.zoom > 1 && previewAngle === 0;
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
   const [box, setBox] = useState<Box | null>(null);
   function point(e: PointerEvent<HTMLDivElement>) {
@@ -60,11 +74,12 @@ export function Frame({
   }
   function clear() {
     start.current = null;
+    pan.current = null;
     setBox(null);
   }
   const radians = (previewAngle * Math.PI) / 180;
   const ratio = width / height;
-  const scale = Math.min(
+  const fitted = Math.min(
     1,
     1 / (Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)) / ratio),
     1 / (Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)) * ratio),
@@ -76,16 +91,44 @@ export function Frame({
         if (e.target === e.currentTarget) onBlank?.();
       }}
       data-drawing={drawing}
+      data-movable={movable}
       data-adjusting={previewAngle !== 0}
       style={{ aspectRatio: stageRatio }}
+      {...(movable && {
+        tabIndex: 0,
+        role: "group",
+        "aria-label": t("Photo section. Move it with the arrow keys."),
+        onKeyDown: (e) => {
+          const [x, y] =
+            {
+              ArrowLeft: [-1, 0],
+              ArrowRight: [1, 0],
+              ArrowUp: [0, -1],
+              ArrowDown: [0, 1],
+            }[e.key] ?? [];
+          if (x === undefined || e.target !== e.currentTarget) return;
+          e.preventDefault();
+          const step = Math.max(width, height) / view.zoom / 10;
+          onView?.(
+            limitView(
+              { ...view, x: view.x + x * step, y: view.y + y * step },
+              { width, height },
+            ),
+          );
+        },
+      })}
     >
       <div
         className="image-surface"
+        data-animated={animated && previewAngle === 0}
         style={{
-          width: Math.min(1, ratio / stageRatio) * 100 + "%",
-          transform: previewAngle
-            ? `rotate(${previewAngle}deg) scale(${scale})`
-            : undefined,
+          width: Math.min(1, ratio / stageRatio) * view.zoom * 100 + "%",
+          transformOrigin: `${50 + (view.x / width) * 100}% ${50 + (view.y / height) * 100}%`,
+          transform:
+            `translate(${(-view.x / width) * 100}%, ${(-view.y / height) * 100}%)` +
+            (previewAngle
+              ? ` rotate(${previewAngle}deg) scale(${view.zoom > 1 ? 1 : fitted})`
+              : ""),
         }}
         onPointerDown={(e) => {
           if (
@@ -96,17 +139,44 @@ export function Frame({
           )
             return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          start.current = { ...point(e), id: e.pointerId };
+          if (movable)
+            pan.current = {
+              id: e.pointerId,
+              x: e.clientX,
+              y: e.clientY,
+              view,
+              moved: false,
+            };
+          else start.current = { ...point(e), id: e.pointerId };
         }}
         onPointerMove={(e) => {
           if (start.current && drawing) setBox(bounds(e));
+          const from = pan.current;
+          if (!from || from.id !== e.pointerId) return;
+          const dx = e.clientX - from.x;
+          const dy = e.clientY - from.y;
+          if (!from.moved && Math.hypot(dx, dy) < 4) return;
+          from.moved = true;
+          const pixel = width / e.currentTarget.getBoundingClientRect().width;
+          onView?.(
+            limitView(
+              {
+                ...from.view,
+                x: from.view.x - dx * pixel,
+                y: from.view.y - dy * pixel,
+              },
+              { width, height },
+            ),
+          );
         }}
         onPointerCancel={clear}
         onLostPointerCapture={clear}
         onPointerUp={(e) => {
           const b = bounds(e);
+          const tapped = pan.current && !pan.current.moved;
           clear();
-          if (b && b.width >= 3 && b.height >= 3 && drawing) onDraw(b);
+          if (tapped) onBlank?.();
+          else if (b && b.width >= 3 && b.height >= 3 && drawing) onDraw(b);
           else if (b && b.width < 5 && b.height < 5) onBlank?.();
         }}
       >

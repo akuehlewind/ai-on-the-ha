@@ -748,6 +748,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/meters/{meter_id}/outline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Meter Outline
+         * @description Find the whole meter around the areas, so that the photo can be shown larger.
+         */
+        post: operations["meter_outline_api_v1_meters__meter_id__outline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meters/{meter_id}/photo-settings": {
         parameters: {
             query?: never;
@@ -1431,6 +1451,10 @@ export interface components {
             /** Last Capture At */
             last_capture_at: string | null;
         };
+        /** MeterOutline */
+        MeterOutline: {
+            outline: components["schemas"]["PhotoSection"] | null;
+        };
         /** MeterPatch */
         MeterPatch: {
             /** Name */
@@ -1474,6 +1498,17 @@ export interface components {
              * @default false
              */
             flip_vertical: boolean;
+        };
+        /** PhotoSection */
+        PhotoSection: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
         };
         /** PhotoSettings */
         PhotoSettings: {
@@ -3696,6 +3731,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    meter_outline_api_v1_meters__meter_id__outline_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                meter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftPreview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeterOutline"];
                 };
             };
             /** @description Validation Error */

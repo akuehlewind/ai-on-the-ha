@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { readEveryArea } from "./photo-fixture";
 import type { components } from "../src/generated-api";
 
 type Capture = components["schemas"]["CaptureOut"];
@@ -169,6 +170,7 @@ async function seedLightEditor(page: Page) {
       },
     }),
   );
+  await readEveryArea(page);
   await page.goto(`/#/meters/${meter.id}/settings`);
   return { meter, capture };
 }
@@ -253,9 +255,9 @@ for (const viewport of [
         );
       }
       await rotate.click();
-      await expect(photoPanel.locator(".photo-orientation output")).toHaveText(
-        "90°",
-      );
+      await expect(
+        photoPanel.locator(".photo-orientation output").first(),
+      ).toHaveText("90°");
       await expect
         .poll(() =>
           photo.evaluate((img: HTMLImageElement) => [

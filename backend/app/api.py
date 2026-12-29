@@ -38,6 +38,7 @@ from backend.recognition.alignment import (
 )
 from backend.recognition.analysis import Frame, analyze, evaluate
 from backend.recognition.layout import detect_orientation
+from backend.recognition.outline import find_outline
 from backend.recognition.proposals import suggest_regions
 from backend.recognition.templates import signature
 from firmware.generator import BOARD_PROFILES
@@ -256,6 +257,17 @@ class AreaSuggestions(BaseModel):
 
 class DraftPreview(SuggestionRequest):
     regions: list[Region] = Field(min_length=1, max_length=16)
+
+
+class PhotoSection(BaseModel):
+    x: int
+    y: int
+    width: int
+    height: int
+
+
+class MeterOutline(BaseModel):
+    outline: PhotoSection | None
 
 
 class TrialAcceptance(DraftPreview):
@@ -2529,6 +2541,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         image = orient(image, body.rotation, body.flip_horizontal, body.flip_vertical)
         return read_draft(meter_id, cap, image, body.regions)
 
+    @app.post("/api/v1/meters/{meter_id}/outline", dependencies=[Depends(auth)])
+    def meter_outline(meter_id: str, body: DraftPreview) -> MeterOutline:
+        """Find the whole meter around the areas, so that the photo can be shown larger."""
+        _, image = draft_photo(meter_id, body)
+        image = orient(image, body.rotation, body.flip_horizontal, body.flip_vertical)
+        found = find_outline(image, [Area(**region.model_dump()) for region in body.regions])
+        if not found:
+            return MeterOutline(outline=None)
+        x, y, width, height = found
+        return MeterOutline(outline=PhotoSection(x=x, y=y, width=width, height=height))
+
     def read_draft(meter_id: str, cap, image, regions: list[Region]):
         areas = tuple(Area(**region.model_dump()) for region in regions if region.kind != "anchor")
         for area in areas:
@@ -2554,7 +2577,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Settings that hide the meter must not be saved, also not with an outdated result."""
         result = read_draft(meter_id, cap, image, regions)
         unclear = [region.id for region in result.regions if region.digit is None]
-        if not result.regions or len(unclear) > 1 or set(unclear) - set(accepted):
+        # A person can confirm one digit between two numbers, but not a photo without digits.
+        if len(unclear) == len(result.regions) or len(unclear) > 1 or set(unclear) - set(accepted):
             raise AnalysisError(
                 422, "meter_unreadable", "The meter is not readable. Nothing was saved."
             )

@@ -82,6 +82,9 @@ export const deApp: Record<string, string> = {
     "Fertig eingerichtet. Die App liest deinen Zähler jetzt automatisch ab. Abstand: {interval}.",
   "Saving settings…": "Einstellungen werden gespeichert …",
   "Trial photo": "Probefoto",
+  Zoom: "Zoom",
+  "Photo section. Move it with the arrow keys.":
+    "Bildausschnitt. Mit den Pfeiltasten verschieben.",
   "Detected value": "Erkannter Wert",
   "Not readable": "Nicht lesbar",
   "Finish the open frame first.": "Schließe zuerst den offenen Rahmen ab.",

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { RotateCw, Trash2 } from "lucide-react";
+import { RotateCw, Trash2, ZoomIn } from "lucide-react";
 
 import { placeValue } from "./RegionEditor";
-import { reading, t } from "./i18n";
+import { locale, reading, t } from "./i18n";
+import { maxZoom } from "./photoView";
 import type { components } from "./generated-api";
 
 type Region = components["schemas"]["Region"];
@@ -460,6 +461,7 @@ export function PhotoOrientation({
   return (
     <div className="photo-orientation">
       <label>
+        <RotateCw size="1rem" aria-hidden="true" />
         <input
           aria-label={t("Fine rotation")}
           style={
@@ -478,6 +480,41 @@ export function PhotoOrientation({
           onBlur={commit}
         />
         <output>{base + pending}°</output>
+      </label>
+    </div>
+  );
+}
+
+/** Only changes how large the photo is shown. */
+export function PhotoZoom({
+  zoom,
+  change,
+}: {
+  zoom: number;
+  change: (zoom: number) => void;
+}) {
+  const share = ((zoom - 1) / (maxZoom - 1)) * 100 + "%";
+  return (
+    <div className="photo-orientation photo-zoom">
+      <label>
+        <ZoomIn size="1rem" aria-hidden="true" />
+        <input
+          aria-label={t("Zoom")}
+          style={{ "--start": "0%", "--end": share } as React.CSSProperties}
+          type="range"
+          min={1}
+          max={maxZoom}
+          step={0.1}
+          value={zoom}
+          onChange={(e) => change(Number(e.target.value))}
+        />
+        <output>
+          {zoom.toLocaleString(locale, {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+          })}
+          ×
+        </output>
       </label>
     </div>
   );

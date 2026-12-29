@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { takeFixturePhoto } from "./photo-fixture";
+import { readEveryArea, takeFixturePhoto } from "./photo-fixture";
 
 test("registers a spare camera and replaces a meter camera with fresh calibration only", async ({
   page,
@@ -24,6 +24,7 @@ test("registers a spare camera and replaces a meter camera with fresh calibratio
     sessionStorage.setItem("meter-token", "test-only-workspace");
     localStorage.setItem("meter-language", "en");
   });
+  await readEveryArea(page);
   await page.goto("/#/cameras");
   const jpeg = Buffer.from(
     await page.evaluate(() => {
@@ -133,13 +134,14 @@ test("registers a spare camera and replaces a meter camera with fresh calibratio
     camera_calibration_required: true,
   });
   await takeFixturePhoto(page, meter.id, jpeg);
-  await expect(button("Looks right, accept")).toBeVisible();
+  await expect(button("Save settings")).toBeVisible();
   expect(suggestionCaptureId).not.toBe("");
   expect(suggestionCaptureId).not.toBe(oldCapture.id);
-  await button("Looks right, accept").click();
+  await button("Save settings").click();
   await expect
     .poll(async () => (await readMeter()).camera_calibration_required)
     .toBe(false);
+  await button("Meter settings").click();
   expect(
     (await readDevices()).find((d: { id: string }) => d.id === meter.device_id)
       .assigned_meter_count,

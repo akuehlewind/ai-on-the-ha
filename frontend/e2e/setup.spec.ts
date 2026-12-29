@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readEveryArea, readLater } from "./photo-fixture";
 test("set up a meter and check a photo across reloads", async ({ page }) => {
   await page.route("**/area-suggestions*", (route) =>
     route.fulfill({ json: { regions: [], uncertain_places: [] } }),
@@ -95,6 +96,7 @@ test("set up a meter and check a photo across reloads", async ({ page }) => {
     ctx.fillText("8", 30, 30);
     return canvas.toDataURL("image/jpeg").split(",")[1];
   });
+  await readEveryArea(page);
   const seeded = await page.request.post(
     `/api/v1/meters/${createdMeter.id}/fixture-image`,
     {
@@ -614,6 +616,7 @@ test("aligned preview uses the shifted frame and edits the current photo", async
     data: { value: "2", reason: "Fixture" },
   });
   const moved = await photo(6);
+  await readEveryArea(page);
   await page.goto("/");
   await page.getByLabel("Or paste the local key").fill("test-only-workspace");
   await page.getByRole("button", { name: /^Connect/ }).click();
@@ -673,6 +676,7 @@ test("aligned preview uses the shifted frame and edits the current photo", async
           .reference_capture_id,
     )
     .toBe(moved);
+  await readLater(page);
   await page.locator(".breadcrumbs button").last().click();
   await page.getByRole("button", { name: "Meter settings" }).first().click();
   await expect(page.locator(".reference-head")).toHaveAttribute(

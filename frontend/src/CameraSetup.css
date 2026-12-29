@@ -139,8 +139,18 @@
 }
 .image-surface {
   position: relative;
+  flex: none;
   width: 100%;
-  transform-origin: center;
+}
+.image-surface[data-animated="true"] {
+  transition:
+    width 700ms ease-in-out,
+    transform 700ms ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .image-surface[data-animated="true"] {
+    transition: none;
+  }
 }
 .photo-progress {
   position: absolute;
@@ -166,6 +176,12 @@
 .image-stage[data-drawing="false"] img {
   cursor: default;
 }
+.image-stage[data-movable="true"] img {
+  cursor: grab;
+}
+.image-stage[data-movable="true"] img:active {
+  cursor: grabbing;
+}
 .image-stage[data-adjusting="true"]::after {
   content: "";
   position: absolute;
@@ -181,12 +197,19 @@
       0,
       1fr
     );
-  gap: 12px;
+  gap: 0 12px;
   align-items: center;
   margin-top: 14px;
 }
 .photo-orientation {
   min-width: 0;
+}
+.photo-zoom {
+  grid-column: 2;
+}
+.photo-orientation svg {
+  flex: none;
+  color: #5f636c;
 }
 .photo-orientation label {
   display: flex;
@@ -391,6 +414,12 @@
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #fafafc;
+}
+.meter-editor .area-suggestion-review.light-review {
+  margin-bottom: 18px;
+}
+.meter-editor .light-review > :last-child {
+  margin-bottom: 0;
 }
 .meter-editor .area-suggestion-review h3 {
   margin: 0 0 12px;

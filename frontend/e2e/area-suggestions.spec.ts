@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { takeFixturePhoto } from "./photo-fixture";
+import {
+  readEveryArea,
+  saveWithoutCheck,
+  takeFixturePhoto,
+} from "./photo-fixture";
 import type { components } from "../src/generated-api";
 
 type Region = components["schemas"]["Region"];
@@ -81,6 +85,16 @@ const openWithPhoto = (page: Page, meterId: string, photo: Buffer) =>
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
+/** The photo zooms to the areas once they are known. */
+const zoomSettled = async (page: Page) => {
+  await expect(page.locator(".photo-zoom output")).not.toHaveText("1.0×");
+  await page
+    .locator(".image-surface")
+    .evaluate((surface) =>
+      Promise.all(surface.getAnimations().map((item) => item.finished)),
+    );
+};
+
 function mockSuggestions(
   page: Page,
   path: string,
@@ -120,6 +134,7 @@ test("suggests reading areas only when an image is available and retries on a ne
     [[], suggested],
     [suggested[0].id],
   );
+  await readEveryArea(page, [suggested[0].id]);
   await openSettings(page, meter.id);
   await button(page, "Reading areas").click();
   await expect(page.getByText("No camera photo yet")).toBeVisible();
@@ -148,8 +163,10 @@ test("suggests reading areas only when an image is available and retries on a ne
     flip_vertical: false,
   });
   await expect(page.locator(".roi-box")).toHaveCount(2);
-  await expect(button(page, "Looks right, accept")).toBeDisabled();
+  // One unclear digit can be confirmed by a person.
+  await expect(button(page, "Save settings")).toBeDisabled();
   await button(page, "Confirm position").click();
+  await expect(button(page, "Save settings")).toBeEnabled();
   expect(
     (await page.request.get(`${path}/profile`, { headers })).status(),
   ).toBe(404);
@@ -171,7 +188,9 @@ test("suggests reading areas only when an image is available and retries on a ne
   await expect
     .poll(async () => (await frame.boundingBox())!.x)
     .toBeGreaterThan(before.x);
-  await button(page, "Looks right, accept").click();
+  // The moved frame was read again, so the digit needs another look.
+  await button(page, "Confirm position").click();
+  await button(page, "Save settings").click();
   await expect(
     page.getByText("Reading areas saved.", { exact: true }),
   ).toBeVisible();
@@ -309,13 +328,27 @@ test("keeps saved reading areas until a replacement is explicitly accepted", asy
       .poll(async () => (await selected.boundingBox())!.x)
       .toBeGreaterThan(start.x);
   }
-  await expect(button(page, "Looks right, accept")).toBeDisabled();
+  // Two unclear digits cannot be confirmed, only one.
+  await expect(button(page, "Save settings")).toBeDisabled();
+  await expect(button(page, "Confirm position")).toHaveCount(0);
+  await expect(page.locator(".calibration-footer")).toContainText(
+    "The meter is not readable.",
+  );
+  await readEveryArea(page, [suggested[0].id]);
+  await selected.scrollIntoViewIfNeeded();
+  const last = (await selected.boundingBox())!;
+  const final = page.waitForRequest(`**${path}/preview-draft`);
+  await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    last.x + last.width / 2 + 3 * scale,
+    last.y + last.height / 2,
+  );
+  await page.mouse.up();
+  updated = (await final).postDataJSON().regions;
   await button(page, "Confirm position").click();
-  await expect(
-    page.getByText("Check the unclear digits in the photo.", { exact: true }),
-  ).toBeVisible();
-  await expect(button(page, "Looks right, accept")).toBeEnabled();
-  await button(page, "Looks right, accept").click();
+  await expect(button(page, "Save settings")).toBeEnabled();
+  await button(page, "Save settings").click();
   await expect(frame).toHaveCount(2);
   await expect.poll(async () => (await profile()).revision).toBe(2);
   expect((await profile()).regions).toEqual(updated);
@@ -349,6 +382,7 @@ test("moves a small selected unreadable proposal without grabbing its resize han
   await expect(
     page.getByText("Unclear · adjust the frame", { exact: true }),
   ).toBeVisible();
+  await zoomSettled(page);
   const scale = (await frame.boundingBox())!.width / initial.width;
   for (let attempt = 1; attempt <= 2; attempt++) {
     await frame.scrollIntoViewIfNeeded();
@@ -359,8 +393,8 @@ test("moves a small selected unreadable proposal without grabbing its resize han
     );
     await page.mouse.down();
     await page.mouse.move(
-      start.x + start.width / 2 + 8 * scale,
-      start.y + start.height / 2 + 4 * scale,
+      start.x + start.width / 2 + 4 * scale,
+      start.y + start.height / 2 + 2 * scale,
       { steps: 4 },
     );
     await expect
@@ -369,7 +403,7 @@ test("moves a small selected unreadable proposal without grabbing its resize han
     await page.mouse.up();
     await expect(frame).toHaveAttribute(
       "aria-label",
-      `Ones, x ${initial.x + 8 * attempt}, y ${initial.y + 4 * attempt}, width ${initial.width}, height ${initial.height}`,
+      `Ones, x ${initial.x + 4 * attempt}, y ${initial.y + 2 * attempt}, width ${initial.width}, height ${initial.height}`,
     );
     await expect(
       page.getByText("Unclear · adjust the frame", { exact: true }),
@@ -388,7 +422,7 @@ test("moves a small selected unreadable proposal without grabbing its resize han
   await page.mouse.up();
   await expect(frame).toHaveAttribute(
     "aria-label",
-    `Ones, x ${initial.x + 16}, y ${initial.y + 8}, width ${initial.width + 6}, height ${initial.height + 5}`,
+    `Ones, x ${initial.x + 8}, y ${initial.y + 4}, width ${initial.width + 6}, height ${initial.height + 5}`,
   );
 });
 
@@ -441,6 +475,7 @@ for (const activate of [false, true]) {
     "offers an interval after recognizing all positions · " +
       (activate ? "enable" : "later"),
     async ({ page }) => {
+      await saveWithoutCheck(page);
       const meter = await createMeter(
         page,
         "Interval " + (activate ? "enabled" : "deferred"),
@@ -483,7 +518,7 @@ for (const activate of [false, true]) {
       // A complete reading needs no separate confirmation of its positions.
       await expect(page.locator(".area-suggestion-value")).toHaveText("25 m³");
       await expect(button(page, "Confirm position")).toHaveCount(0);
-      await button(page, "Looks right, accept").click();
+      await button(page, "Save settings").click();
       const dialog = page.getByRole("dialog", {
         name: "Enable automatic reading?",
       });
@@ -536,6 +571,7 @@ test("keeps a late save confirmation out of the cameras view", async ({
   page,
 }) => {
   const meter = await createMeter(page, "Delayed confirmation");
+  await readEveryArea(page, [suggested[0].id]);
   const path = "/api/v1/meters/" + meter.id;
   await mockSuggestions(page, path, [suggested], [suggested[0].id]);
   await openWithPhoto(page, meter.id, await jpeg(page, true));
@@ -546,12 +582,12 @@ test("keeps a late save confirmation out of the cameras view", async ({
   });
   await page.route("**" + path + "/profiles", async (route) => {
     await gate;
-    await route.continue();
+    await route.fallback();
   });
   const pending = page.waitForRequest(
     (req) => req.method() === "POST" && req.url().endsWith(path + "/profiles"),
   );
-  await button(page, "Looks right, accept").click();
+  await button(page, "Save settings").click();
   await pending;
   await button(page, "Cameras").click();
   const saved = page.waitForResponse((resp) =>
@@ -725,6 +761,7 @@ test("detecting areas again also corrects the orientation of a saved meter", asy
   page,
 }) => {
   const meter = await createMeter(page, "Turned register");
+  await readEveryArea(page);
   const path = `/api/v1/meters/${meter.id}`;
   await openWithPhoto(page, meter.id, await jpeg(page, true));
   const captures = await (
@@ -762,7 +799,7 @@ test("detecting areas again also corrects the orientation of a saved meter", asy
   expect(requests).toHaveLength(1);
   expect(requests[0].searchParams.get("auto_orient")).toBe("true");
   expect((await profile()).rotation).toBe(90);
-  await button(page, "Looks right, accept").click();
+  await button(page, "Save settings").click();
   await expect.poll(async () => (await profile()).revision).toBe(2);
   expect((await profile()).rotation).toBe(0);
   expect((await profile()).regions).toEqual(suggested);
@@ -883,15 +920,16 @@ test("blocks accepting suggestions with a missing position", async ({
   ]);
   await openWithPhoto(page, meter.id, await jpeg(page, true));
   const review = page.locator(".area-suggestion-review");
-  await expect(review.getByRole("status")).toHaveText(
+  await expect(page.locator(".digit-status")).toHaveText(
     "Mark the missing positions: 10 m³.",
   );
-  await expect(button(page, "Looks right, accept")).toBeDisabled();
+  await expect(button(page, "Save settings")).toBeDisabled();
   await expect(review.locator(".area-suggestion-value")).toHaveCount(0);
 });
 
 test("shows that detection is running and how it ended", async ({ page }) => {
   const meter = await createMeter(page, "Feedback register");
+  await readEveryArea(page);
   const path = `/api/v1/meters/${meter.id}`;
   let answer = (_: Region[]) => {};
   await page.route(`**${path}/area-suggestions*`, async (route) => {
@@ -936,6 +974,7 @@ test("shows that detection is running and how it ended", async ({ page }) => {
 
 test("sets up a new meter with a single confirmation", async ({ page }) => {
   const meter = await createMeter(page, "Hands-free register");
+  await saveWithoutCheck(page);
   const path = `/api/v1/meters/${meter.id}`;
   await page.route(`**${path}/area-suggestions*`, (route) =>
     route.fulfill({
@@ -976,7 +1015,7 @@ test("sets up a new meter with a single confirmation", async ({ page }) => {
     100,
   );
   await expect(page.locator(".area-suggestion-value")).toHaveText("25 m³");
-  await button(page, "Looks right, accept").click();
+  await button(page, "Save settings").click();
   await expect(page.locator(".alert.success")).toHaveText(
     /^Setup complete\. .* Interval: 5 minutes\./,
   );

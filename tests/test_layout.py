@@ -9,9 +9,11 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from backend.app.imaging import orient
+from backend.recognition.alignment import Area
 from backend.recognition.analysis import Frame, analyze
 from backend.recognition.glyphs import _WHEEL_STROKES, match_digit, read_wheel
 from backend.recognition.layout import detect_orientation, find_dials, flatten
+from backend.recognition.outline import find_outline
 from backend.recognition.proposals import suggest_regions
 
 READING = "00482"
@@ -216,3 +218,31 @@ def test_contradicting_readers_withhold_the_digit(monkeypatch):
     assert glyphs.read_wheel(tile, 6) is None
     assert glyphs.read_wheel(tile, 8) == 8
     assert glyphs.read_wheel(tile, None) is None
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 25])
+def test_finds_the_round_outline_of_the_meter(rotation):
+    image = camera_photo(meter_face())
+    centres = [(560, 300), (830, 470), (750, 625), (585, 680), (415, 590)]
+    turned = orient(image, rotation)
+    a = radians(rotation)
+    areas = []
+    for x, y in centres:
+        dx, dy = x - image.width / 2, y - image.height / 2
+        left = dx * cos(a) - dy * sin(a) + turned.width / 2 - 70
+        top = dx * sin(a) + dy * cos(a) + turned.height / 2 - 70
+        areas.append(Area("a", "", round(left), round(top), 140, 140, "dial", 0))
+    left, top, width, height = find_outline(turned, areas)
+    # The meter was drawn with a diameter of 700 pixels.
+    assert 660 < width < 760 and 660 < height < 760
+    if not rotation:
+        assert abs(left - 260) < 30 and abs(top - 110) < 30
+
+
+def test_reports_no_outline_without_a_round_rim():
+    plain = Image.new("RGB", (1200, 900), (120, 125, 130))
+    assert find_outline(plain, [Area("a", "", 415, 270, 290, 60, "digit", 0)]) is None
+    pen = ImageDraw.Draw(plain)
+    pen.rectangle((300, 200, 900, 700), fill=(215, 222, 215), outline=(20, 20, 20), width=6)
+    assert find_outline(camera_photo(plain), [Area("a", "", 415, 270, 290, 60, "digit", 0)]) is None
+    assert find_outline(camera_photo(meter_face()), []) is None

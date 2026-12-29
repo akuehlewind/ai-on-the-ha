@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readEveryArea } from "./photo-fixture";
 
 test("opens the selected area from the light photo without changing it", async ({
   page,
@@ -70,6 +71,7 @@ test("opens the selected area from the light photo without changing it", async (
   });
   expect(saved.ok()).toBe(true);
   const newer = await upload();
+  await readEveryArea(page);
   let aligned = true;
   await page.route("**/alignment-transform?*", (route) =>
     aligned
@@ -173,7 +175,9 @@ test("opens the selected area from the light photo without changing it", async (
   await expect(picker).toHaveAttribute("data-capture-id", newer.id);
   await expect(dial.locator(".roi-zero")).toBeVisible();
   await button("Rotate photo 90° clockwise").click();
-  await expect(page.locator(".photo-orientation output")).toHaveText("90°");
+  await expect(page.locator(".photo-orientation output").first()).toHaveText(
+    "90°",
+  );
   await expect(button("Save settings")).toBeEnabled();
   const background = await upload();
   const refreshed = page.waitForResponse(`**${path}/captures?limit=50`);

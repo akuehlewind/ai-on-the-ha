@@ -56,3 +56,61 @@ export async function takeFixturePhoto(
     )
     .toBe(true);
 }
+
+type Area = { id: string; kind: string; decimal_place: number };
+
+/** Plain fixture photos show no meter. This gives every marked area a digit. */
+export async function readEveryArea(page: Page, unclear: string[] = []) {
+  await saveWithoutCheck(page);
+  await page.route("**/preview-draft", (route) => {
+    const { capture_id, regions } = route.request().postDataJSON() as {
+      capture_id: string;
+      regions: Area[];
+    };
+    const digit = (area: Area) =>
+      unclear.includes(area.id) ? null : Math.abs(area.decimal_place) + 1;
+    const digits = [...regions]
+      .filter((area) => area.kind !== "anchor")
+      .sort((a, b) => b.decimal_place - a.decimal_place)
+      .map((area) => (area.decimal_place === -1 ? "." : "") + digit(area));
+    return route.fulfill({
+      json: {
+        capture_id,
+        profile_revision: 0,
+        candidate_value: digits.join("").includes("null")
+          ? null
+          : digits.join(""),
+        status: "needs_review",
+        reason: "",
+        regions: regions.map((area) => ({
+          ...area,
+          digit: digit(area),
+          mean_brightness: 200,
+          example: null,
+          can_label: true,
+          guidance: "",
+        })),
+        dx: 0,
+        dy: 0,
+        learned_digits: [],
+        warnings: [],
+      },
+    });
+  });
+}
+
+/** Leaves out the server's own check, which the backend tests cover. */
+export const saveWithoutCheck = (page: Page) =>
+  page.route("**/meters/*/profiles", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const draft = route.request().postDataJSON();
+    delete draft.accepted_unclear;
+    return route.continue({ postData: draft });
+  });
+
+/** Saving a complete reading offers automatic reading. */
+export const readLater = (page: Page) =>
+  page
+    .getByRole("dialog", { name: "Enable automatic reading?" })
+    .getByRole("button", { name: "Later" })
+    .click();

@@ -1598,3 +1598,82 @@ def test_unclear_digits_are_read_again_after_a_slightly_different_turn(tmp_path,
         # A turn chosen by a person is never changed.
         result = client.post(meter + "/area-suggestions", json=body).json()
         assert "orientation" not in result
+
+
+def test_light_is_only_saved_while_the_meter_stays_readable(tmp_path, monkeypatch):
+    from backend.app.builds import FIRMWARE_VERSION
+    from backend.app.imaging import encode_jpeg
+    from tests.test_layout import camera_photo, meter_face
+
+    readable = camera_photo(meter_face())
+    dark = Image.new("RGB", readable.size, (4, 4, 6))
+
+    def snapshot(*args, flash=0, parameters=None, expected_mac=None):
+        image = dark if flash < 30 else readable
+        return native_camera.CameraFrame(encode_jpeg(image), FIRMWARE_VERSION, "abc")
+
+    monkeypatch.setattr(native_camera, "probe", AsyncMock(return_value="abc"))
+    monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    app = create_app(Settings(data_dir=tmp_path, api_token="secret", local_camera=True))
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        device, meter = setup(client)
+        app.state.builds.identity(device.split("/")[-1], create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        job = client.post(meter + "/capture").json()
+        done = wait_for(client, "/api/v1/jobs/" + job["id"], {"succeeded", "failed"}, 3000)
+        capture = done["capture_id"]
+        found = client.post(meter + "/area-suggestions", json={"capture_id": capture}).json()
+        assert found["readable"]
+        regions = found["regions"]
+        photos = device + "/photo-settings"
+        first = client.get(photos).json()
+
+        def trial(ident, flash):
+            settings = {**first, "flash": flash}
+            path = device + "/trial-photo"
+            client.post(path, json=settings, params={"trial_id": ident}).raise_for_status()
+
+        def save(ident, **more):
+            body = {
+                "expected_revision": 0,
+                "reference_capture_id": capture,
+                "regions": regions,
+                "trial_id": ident,
+                "accepted_unclear": [],
+                **more,
+            }
+            return client.post(meter + "/profiles", json=body)
+
+        # A light without a readable meter is rejected, whatever the page sends.
+        trial("dark", 10)
+        rejected = save("dark", accepted_unclear=[region["id"] for region in regions])
+        assert rejected.status_code == 422
+        assert rejected.json()["error"]["code"] == "meter_unreadable"
+        lost = {"capture_id": capture, "trial_id": "dark"}
+        assert not client.post(meter + "/area-suggestions", json=lost).json()["readable"]
+        assert client.get(photos).json() == first
+        assert client.get(meter + "/profile").status_code == 404
+
+        # Only the latest trial photo counts.
+        trial("bright", 60)
+        outdated = save("dark")
+        assert outdated.status_code == 409
+        assert outdated.json()["error"]["code"] == "trial_outdated"
+
+        # Areas, orientation and light are saved together with the photo that was checked.
+        assert save("bright").status_code == 201
+        assert client.get(photos).json()["flash"] == 60
+        reference = client.get(meter + "/profile").json()["reference_capture_id"]
+        assert reference != capture
+
+        # Later on the light can be changed alone, under the same condition.
+        def save_light(ident, areas=regions):
+            body = {"capture_id": reference, "regions": areas, "trial_id": ident}
+            return client.put(meter + "/photo-settings", json=body)
+
+        trial("dark", 10)
+        assert save_light("dark").status_code == 422
+        trial("other", 50)
+        assert save_light("other", []).status_code == 422
+        assert save_light("other").status_code == 200
+        assert client.get(photos).json()["flash"] == 50

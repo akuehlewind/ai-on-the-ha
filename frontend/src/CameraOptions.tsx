@@ -1,5 +1,11 @@
 import { AlertBanner } from "./AlertBanner";
-import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { SettingSwitch } from "./SettingSwitch";
 import { Sun } from "lucide-react";
 import { Button } from "react-aria-components";
@@ -106,9 +112,6 @@ export function PhotoControls({
     }
     const timer = window.setTimeout(() => {
       setTried(settings);
-      focused.current = form.current?.contains(document.activeElement)
-        ? (document.activeElement as HTMLElement)
-        : null;
       onTry(settings);
     }, 500);
     return () => window.clearTimeout(timer);
@@ -119,9 +122,14 @@ export function PhotoControls({
     return () => onEditing(false);
   }, [editing, onEditing]);
   // Waiting for the photo disables the controls, which drops the keyboard focus.
-  useEffect(() => {
-    if (disabled || !focused.current) return;
-    if (document.activeElement === document.body) focused.current.focus();
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (disabled) {
+      if (form.current?.contains(active))
+        focused.current = active as HTMLElement;
+      return;
+    }
+    if (active === document.body) focused.current?.focus();
     focused.current = null;
   }, [disabled]);
 
