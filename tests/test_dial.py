@@ -1,11 +1,11 @@
 """Synthetic coverage for the conservative pointer dial reader."""
 
-from math import cos, radians, sin
+from math import acos, cos, radians, sin
 
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from backend.recognition.dial import read_dial
+from backend.recognition.dial import dial_digit, pointer_angle, read_dial
 
 
 def dial(angle: float, *, noise: bool = False, jpeg: bool = False) -> Image.Image:
@@ -80,20 +80,68 @@ def test_dark_pointer_under_tinted_light_and_at_a_tick():
 
 
 def test_carry_uses_next_pointer_and_wraps_at_zero():
-    from backend.recognition.dial import dial_digit
-
     assert dial_digit(358, 0, True, 20) == 0
     assert dial_digit(2, 0, True, 340) == 9
     assert dial_digit(179, 0, True, 74) == 5
-    assert dial_digit(140, 0, True, 180) == 3
+    assert dial_digit(136, 0, True, 180) == 3
     # A pointer that sits seven degrees early still belongs to the next digit.
     assert dial_digit(101, 0, True, 7) == 3
     assert dial_digit(101, 0, True, 330) == 2
 
 
-def test_symmetric_hub_without_a_needle_is_unreadable():
-    from backend.recognition.dial import pointer_angle
+def test_a_pointer_that_contradicts_the_finer_dial_is_unreadable():
+    # The finer dial stands at five, so this pointer has to be halfway between two digits.
+    assert dial_digit(144, 0, True, 180) is None
+    assert dial_digit(0, 0, True, 180) is None
 
+
+def dark_dial(angle: float, shadow: int = 7) -> Image.Image:
+    """Draw a wide brown pointer with a shadow that covers and touches the printed numbers."""
+    image = Image.new("RGB", (192, 192), (97, 113, 90))
+    pen = ImageDraw.Draw(image)
+    pen.ellipse((3, 3, 189, 189), outline=(35, 35, 30), width=5)
+    for digit in range(10):
+        a = radians(36 * digit)
+        place = 96 + 57 * sin(a), 96 - 57 * cos(a)
+        font = ImageFont.load_default(size=36)
+        pen.text(place, str(digit), font=font, fill=(45, 50, 40), anchor="mm")
+    a, side = radians(angle), acos(34 / 82)
+    for offset, color in ((96 - shadow, (62, 70, 56)), (96, (80, 48, 38))):
+        pen.ellipse((offset - 34, offset - 34, offset + 34, offset + 34), fill=color)
+        outline = ((82, a), (34, a + side), (34, a - side))
+        pen.polygon([(offset + r * sin(t), offset - r * cos(t)) for r, t in outline], fill=color)
+    return image.filter(ImageFilter.GaussianBlur(1.5))
+
+
+def test_pointer_without_color_is_measured_by_its_shape():
+    for angle in range(0, 360, 9):
+        measured = pointer_angle(dark_dial(angle, shadow=0).convert("L"))
+        assert measured is not None, angle
+        assert abs((measured - angle + 180) % 360 - 180) <= 9, angle
+
+
+def test_color_and_shape_that_contradict_each_other_give_no_reading(monkeypatch):
+    monkeypatch.setattr("backend.recognition.dial._shape_direction", lambda image: 130)
+    assert pointer_angle(dark_dial(126)) is not None
+    assert pointer_angle(dark_dial(90)) is None
+
+
+def test_a_bleached_hub_is_not_mistaken_for_the_needle(monkeypatch):
+    for reader in ("_red_direction", "_shape_direction"):
+        monkeypatch.setattr(f"backend.recognition.dial.{reader}", lambda image: None)
+    monkeypatch.setattr("backend.recognition.dial._hub_direction", lambda image: 84)
+    assert pointer_angle(dial(90)) is not None
+    assert pointer_angle(dial(120)) is None
+
+
+def test_dark_pointer_that_touches_printed_numbers_is_measured():
+    for angle in range(0, 360, 9):
+        measured = pointer_angle(dark_dial(angle))
+        assert measured is not None, angle
+        assert abs((measured - angle + 180) % 360 - 180) <= 3, angle
+
+
+def test_symmetric_hub_without_a_needle_is_unreadable():
     image = Image.new("RGB", (96, 96), "white")
     pen = ImageDraw.Draw(image)
     pen.ellipse((32, 32, 63, 63), fill="black")

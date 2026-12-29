@@ -57,11 +57,49 @@ def _hub_direction(image: Image.Image, *, verify_center: bool = False) -> int | 
 
 
 def _red_direction(image: Image.Image) -> int | None:
-    """Measure a red needle with its hub. Printed numbers do not count, whatever they touch."""
-    small = image.resize((96, 96), Image.Resampling.BILINEAR)
-    red, green, blue = np.moveaxis(np.asarray(small).astype(float), 2, 0)
-    ink = (red >= 60) & (red >= green * 1.42) & (red >= blue * 1.32)
+    """Measure a needle that is redder than its dial, whatever the light and its tint.
+
+    Printed numbers have the tint of the dial, so they do not count where the needle covers them.
+    """
+    small = np.asarray(image.resize((96, 96), Image.Resampling.BILINEAR)).astype(np.float32) + 4
+    redness = cv2.blur(small[..., 0], (5, 5)) / cv2.blur(small[..., 1], (5, 5))
+    y, x = np.ogrid[:96, :96]
+    center = (x - 47.5) ** 2 + (y - 47.5) ** 2
+    dial = float(np.median(redness[center < 43**2]))
+    hub = float(np.median(redness[center < 10**2]))
+    if hub < 1.15 * dial:
+        return None
+    ink = (redness > (hub + dial) / 2) & (center < 43**2)
     return _needle_direction(ink.astype(np.uint8), verify_center=True)
+
+
+def _shape_direction(image: Image.Image) -> int | None:
+    """Measure a dark needle by its shape alone, without its color.
+
+    Thin strokes are removed first, so that numbers beside the needle do not belong to it.
+    """
+    gray = np.asarray(image.convert("L").resize((96, 96), Image.Resampling.BILINEAR))
+    y, x = np.ogrid[:96, :96]
+    disk = (x - 47.5) ** 2 + (y - 47.5) ** 2 < 41**2
+    paper = np.percentile(gray[disk], 80)
+    brush = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    found = []
+    for share in (0.45, 0.52, 0.60, 0.68):
+        ink = ((gray < share * paper) & disk).astype(np.uint8)
+        angle = _needle_direction(cv2.morphologyEx(ink, cv2.MORPH_OPEN, brush), verify_center=True)
+        if angle is not None:
+            found.append(angle)
+    # A real needle points the same way however much of its shadow is included.
+    if len(found) < 2:
+        return None
+    offsets = [_difference(angle, found[0]) for angle in found]
+    if max(offsets) - min(offsets) > 8:
+        return None
+    return round(found[0] + float(np.median(offsets))) % 360
+
+
+def _difference(angle: int, other: int) -> int:
+    return (angle - other + 180) % 360 - 180
 
 
 def _needle_direction(ink: np.ndarray, verify_center: bool) -> int | None:
@@ -111,6 +149,14 @@ def pointer_angle(image: Image.Image) -> int | None:
     if radius <= 0 or max(width, height) / min(width, height) > 1.5:
         return None
 
+    red_angle = _red_direction(rgb)
+    shape_angle = _shape_direction(rgb)
+    if red_angle is not None and shape_angle is not None:
+        # Color and shape are measured separately. A clear contradiction gives no reading.
+        return red_angle if abs(_difference(red_angle, shape_angle)) <= 15 else None
+    if red_angle is not None or shape_angle is not None:
+        return red_angle if red_angle is not None else shape_angle
+
     # Accumulate needle evidence by angle. Exclude the hub and outer rim.
     bins = [0] * 360
     for y in range(height):
@@ -138,13 +184,14 @@ def pointer_angle(image: Image.Image) -> int | None:
         if dark_angle is None:
             return None
         peak_angle = dark_angle
-    elif (red_angle := _red_direction(rgb)) is not None:
-        # A wide hub covers the inner ring in every direction. The whole needle is clearer.
-        peak_angle = red_angle
     else:
         peak_angle = scores.index(peak)
         runner_up = max(scores[(peak_angle + offset) % 360] for offset in range(12, 349))
         if runner_up >= peak * 0.70:
+            return None
+        # A bleached hub can be mistaken for the needle. Its dark outline shows the direction too.
+        outline = _hub_direction(rgb)
+        if outline is not None and abs(_difference(peak_angle, outline)) > 15:
             return None
 
     return peak_angle
@@ -152,12 +199,15 @@ def pointer_angle(image: Image.Image) -> int | None:
 
 def dial_digit(
     angle: int, zero_degrees: int, clockwise: bool, finer_phase: int | None = None
-) -> int:
+) -> int | None:
     phase = ((angle - zero_degrees) * (1 if clockwise else -1)) % 360
     if finer_phase is not None:
         # The finer dial tells how far this pointer is between two digits. Pointers often
         # sit a few degrees off, so take the digit that fits this position best.
-        return round((phase - finer_phase / 10) / 36) % 10
+        turned = phase - finer_phase / 10
+        digit = round(turned / 36)
+        # Halfway between two positions, both dials contradict each other.
+        return digit % 10 if abs(turned - 36 * digit) <= 13 else None
     tick = round(phase / 36)
     if abs(phase - tick * 36) <= 4:
         return tick % 10

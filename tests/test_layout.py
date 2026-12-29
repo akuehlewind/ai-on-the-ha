@@ -137,6 +137,21 @@ def test_bright_red_pointers_with_a_wide_hub_are_read(tilt):
     assert read(orient(meter_face(), tilt)) == "482.1384"
 
 
+@pytest.mark.parametrize("fraction", ["7283", "2999", "3001", "9998", "0002"])
+def test_pointers_near_a_digit_are_settled_by_the_finer_dials(monkeypatch, fraction):
+    # Every pointer but the finest sits a little off its mark.
+    turned = [int(fraction) / 10 ** (3 - i) % 10 * 36 for i in range(4)]
+    pointers = [a + b for a, b in zip(turned, (-8, 6, -5, 0), strict=True)]
+    monkeypatch.setitem(globals(), "POINTERS", tuple(pointers))
+    assert read(camera_photo(meter_face())) == f"482.{fraction}"
+
+
+def test_a_pointer_that_contradicts_the_finer_dials_gives_no_reading(monkeypatch):
+    # The dial after it stands at five, so the second pointer cannot be on its mark.
+    monkeypatch.setitem(globals(), "POINTERS", (270, 180, 180, 0))
+    assert read(camera_photo(meter_face())) is None
+
+
 def test_digits_of_a_tilted_register_are_read_upright(monkeypatch):
     # A seven that leans to the left looks like a one.
     monkeypatch.setitem(globals(), "READING", "17417")

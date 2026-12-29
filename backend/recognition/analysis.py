@@ -145,6 +145,8 @@ def analyze(frame: Frame) -> Estimate:
             continue
         finer = finer_phases.get(a.decimal_place - 1)
         dial_number = dial_digit(angle, a.zero_degrees, a.clockwise, finer)
+        if dial_number is None:
+            continue
         phase = ((angle - a.zero_degrees) * (1 if a.clockwise else -1)) % 360
         dial_digits[a.decimal_place] = dial_number
         # A pointer just before its mark already counts as the next digit.
