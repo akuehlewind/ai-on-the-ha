@@ -66,6 +66,8 @@ import { reloadInterface } from "./reload";
 import { BusyStatus } from "./BusyStatus";
 import {
   limitView,
+  roundView,
+  sameView,
   turnView,
   viewOfMeter,
   wholePhoto,
@@ -422,7 +424,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const trialId = photoSettingsDirty && trial ? trial.id : undefined;
   // The part of the photo that is shown. Areas and readings do not depend on it.
   const [photoView, setPhotoView] = useState(wholePhoto);
-  const viewChosen = useRef(false);
+  const [viewChosen, setViewChosen] = useState(false);
   const [viewAnimated, setViewAnimated] = useState(false);
   const viewedPhoto = useRef("");
   function showWholePhoto() {
@@ -430,8 +432,12 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     setViewAnimated(false);
     setPhotoView(wholePhoto);
   }
+  function resetView() {
+    setViewChosen(false);
+    showWholePhoto();
+  }
   function chooseView(view: PhotoView) {
-    viewChosen.current = true;
+    setViewChosen(true);
     setViewAnimated(false);
     setPhotoView(view);
   }
@@ -1006,8 +1012,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const firstPhotoTaken = useRef(false);
   useEffect(() => {
     settingsOpened.current = Date.now();
-    viewChosen.current = false;
-    showWholePhoto();
+    const saved = meters.find((item) => item.id === editingMeterId)?.photo_view;
+    if (saved) chooseView(saved);
+    else resetView();
     firstPhotoTaken.current = false;
   }, [editingMeterId]);
   // A new meter is set up without further steps, so also take its photo.
@@ -1109,7 +1116,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     setPreview(null);
     setProposal(null);
     setAreaView(null);
-    if (!viewChosen.current) showWholePhoto();
+    if (!viewChosen) showWholePhoto();
   }
   const projectedCurrent =
     projectedPhoto?.meterId === meter?.id &&
@@ -2367,15 +2374,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       ? [editingMeterId, activeCapture, orientationQuery].join("/")
       : "";
   useEffect(() => {
-    if (
-      !viewContext ||
-      viewChosen.current ||
-      viewedPhoto.current === viewContext
-    )
+    if (!viewContext || viewChosen || viewedPhoto.current === viewContext)
       return;
     const controller = new AbortController();
     const show = (outline: Schema["PhotoSection"] | null) => {
-      if (controller.signal.aborted || viewChosen.current) return;
+      if (controller.signal.aborted) return;
       viewedPhoto.current = viewContext;
       setViewAnimated(true);
       setPhotoView(viewOfMeter(outline, readingAreas, imageBox));
@@ -2394,7 +2397,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       .then((result) => show(result.outline))
       .catch(() => show(null));
     return () => controller.abort();
-  }, [viewContext]);
+  }, [viewContext, viewChosen]);
   const displayedValue = draftPreview?.candidate_value;
   useEffect(() => {
     // Go back to the last light in which the meter was readable.
@@ -2581,8 +2584,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const readable =
     !!displayedValue || (oneUnclear && accepted.includes(unclear[0]));
   const profileChanged = profileDirty || !!initialReading;
+  const chosenView = viewChosen ? roundView(photoView) : null;
+  const viewChanged =
+    !!meter && !sameView(chosenView, meter.photo_view ?? null);
   const canSave =
-    (profileChanged || photoSettingsDirty) &&
+    (profileChanged || photoSettingsDirty || viewChanged) &&
     !!selectedCapture &&
     lightChecked &&
     readable &&
@@ -2642,7 +2648,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       if (profileChanged) {
         await saveProfile();
         if (finishing) await saveInterval(interval);
-      } else if (meter) {
+      } else if (meter && photoSettingsDirty) {
         await api(`/meters/${meter.id}/photo-settings`, {
           method: "PUT",
           body: JSON.stringify({
@@ -2659,6 +2665,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         // Continue with a real photo that shows the saved light.
         setRetake(true);
       }
+      if (meter && viewChanged)
+        await api(`/meters/${meter.id}/photo-view`, {
+          method: "PUT",
+          body: JSON.stringify({ photo_view: chosenView }),
+        });
       await refresh();
       if (finishing && meter && activeMeterRef.current === meter.id) {
         configure(false);
@@ -2785,7 +2796,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       }
       onClick={() => {
         setRedetectedCapture(activeCapture);
-        viewChosen.current = false;
+        setViewChosen(false);
         requestAreas();
       }}
     >

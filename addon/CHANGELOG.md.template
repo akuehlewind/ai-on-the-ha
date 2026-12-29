@@ -4,7 +4,12 @@
 
 - The interface no longer stays on a previous version after an app update. This could leave a blank page when adding a meter. Pages that are still open or stored in the browser load the current interface when they need it. If the page still looks outdated after this update, choose **Add meter** once or open the app in a private browser window.
 - If the interface cannot be displayed, a message with a reload button appears instead of a blank page.
-- Opening the settings of a new meter now starts the detection of reading areas by itself.
+- Setting up a new meter now runs by itself. The app takes a photo, turns it upright, finds the digits and dials and shows each detected value in the photo. Compare the values with your meter and save.
+- One button saves light, rotation and reading areas together. It is available only while the meter is readable, so settings that cannot be read are no longer saved.
+- Changing the light or the picture shows the effect right away in a trial photo. A trial photo creates no reading and is kept only if you save.
+- The meter fills the photo view. You can zoom and move the photo, and the meter page shows the same section.
+- Whenever the app is working, it shows this in the same way everywhere. Requests that get no answer end with a message.
+- On phones, a long meter name no longer covers the connection status.
 - Marks beside the meter are no longer suggested as digits. If the photo lies on its side, no wrong value is shown.
 - Dials are read correctly even if the meter is slightly tilted or a pointer sits a little off its mark. One decimal place could previously be wrong.
 - Digits of a tilted meter are turned upright before they are read.

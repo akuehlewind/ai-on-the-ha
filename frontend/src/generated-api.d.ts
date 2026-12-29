@@ -748,6 +748,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/meters/{meter_id}/photo-view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Photo View
+         * @description Remember the part of the photo that a person chose. Readings do not depend on it.
+         */
+        put: operations["save_photo_view_api_v1_meters__meter_id__photo_view_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meters/{meter_id}/outline": {
         parameters: {
             query?: never;
@@ -1426,6 +1446,7 @@ export interface components {
             latest_analysis_reason?: string | null;
             /** Max Increase Per Hour */
             max_increase_per_hour: string;
+            photo_view?: components["schemas"]["PhotoView"] | null;
             /** Id */
             id: string;
             /** Name */
@@ -1558,6 +1579,22 @@ export interface components {
              * @default 750
              */
             light_settle_ms: number;
+        };
+        /**
+         * PhotoView
+         * @description How much of the photo is shown. The distance from its center counts in its pixels.
+         */
+        PhotoView: {
+            /** Zoom */
+            zoom: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** PhotoViewChoice */
+        PhotoViewChoice: {
+            photo_view: components["schemas"]["PhotoView"] | null;
         };
         /** Preferences */
         Preferences: {
@@ -3731,6 +3768,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_photo_view_api_v1_meters__meter_id__photo_view_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                meter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoViewChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoViewChoice"];
                 };
             };
             /** @description Validation Error */

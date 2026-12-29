@@ -829,3 +829,28 @@ def test_one_unclear_digit_needs_a_confirmation(tmp_path):
         assert save([first, *others], []) == 422
         assert save([first], [first["id"]]) == 422
         assert save([first, *others], [first["id"]]) == 201
+
+
+def test_the_shown_part_of_a_photo_is_saved_without_a_new_profile(tmp_path):
+    app = create_app(Settings(data_dir=tmp_path, api_token="secret", worker_enabled=False))
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        camera = {"name": "Hall", "board": "esp32cam-ai-thinker", "snapshot_url": None}
+        meter = client.post(
+            "/api/v1/setup", json={"name": "Water", "quantity": "water", "device": camera}
+        ).json()
+        path = f"/api/v1/meters/{meter['id']}/photo-view"
+
+        def shown():
+            return client.get("/api/v1/meters").json()["items"][0]
+
+        assert shown()["photo_view"] is None
+        view = {"zoom": 2.5, "x": -30, "y": 12}
+        assert client.put(path, json={"photo_view": view}).status_code == 200
+        assert shown()["photo_view"] == view
+        assert shown()["profile_revision"] == meter["profile_revision"]
+        assert client.put(path, json={"photo_view": {**view, "zoom": 9}}).status_code == 422
+        # Without a choice the photo is fitted to the meter again.
+        assert client.put(path, json={"photo_view": None}).status_code == 200
+        assert shown()["photo_view"] is None
+        client.put(path, json={"photo_view": view})
+        assert client.delete(f"/api/v1/meters/{meter['id']}").status_code == 204

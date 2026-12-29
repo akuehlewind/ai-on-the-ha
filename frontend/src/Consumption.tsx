@@ -4,6 +4,13 @@ import { PhotoTimestamp } from "./PhotoTimestamp";
 import { Photo } from "./Frame";
 import { UsageChart, UsagePeriodControls, useUsagePeriod } from "./UsageChart";
 import { locale, t, reading } from "./i18n";
+import {
+  limitView,
+  stageRatio,
+  surfaceStyle,
+  viewOfMeter,
+  wholePhoto,
+} from "./photoView";
 import type { components } from "./generated-api";
 type Schema = components["schemas"];
 type Meter = Schema["MeterOut"];
@@ -31,8 +38,16 @@ function ReadingPhoto({
     regions: Schema["ProfileOut"]["regions"];
     transform?: string;
   }>();
+  // The part to show is unknown until the meter was searched in the photo.
+  const [fit, setFit] = useState<{
+    areas: Schema["ProfileOut"]["regions"];
+    outline: Schema["PhotoSection"] | null;
+  } | null>();
   useEffect(() => {
-    if (!meter.profile_revision) return;
+    if (!meter.profile_revision) {
+      setFit(null);
+      return;
+    }
     const controller = new AbortController();
     const options = { signal: controller.signal };
     async function loadAreas() {
@@ -43,8 +58,30 @@ function ReadingPhoto({
       if (
         profile.revision !== meter.profile_revision ||
         !profile.regions.length
-      )
+      ) {
+        setFit(null);
         return;
+      }
+      if (!meter.photo_view)
+        void api<Schema["MeterOutline"]>(`/meters/${meter.id}/outline`, {
+          ...options,
+          method: "POST",
+          body: JSON.stringify({
+            capture_id: captureId,
+            regions: profile.regions,
+            rotation: profile.rotation,
+            flip_horizontal: profile.flip_horizontal,
+            flip_vertical: profile.flip_vertical,
+          }),
+        })
+          .catch(() => ({ outline: null }))
+          .then(({ outline }) => {
+            if (!controller.signal.aborted)
+              setFit({
+                areas: profile.regions.filter((r) => r.kind !== "anchor"),
+                outline,
+              });
+          });
       let transform: string | undefined;
       if (profile.reference_capture_id !== captureId) {
         const {
@@ -59,45 +96,62 @@ function ReadingPhoto({
         setOverlay({ regions: profile.regions, transform });
     }
     void loadAreas().catch(() => {
-      if (!controller.signal.aborted) setOverlay(undefined);
+      if (controller.signal.aborted) return;
+      setOverlay(undefined);
+      // Keep a fit that was found, but never wait for one that will not come.
+      setFit((current) => current ?? null);
     });
     return () => controller.abort();
   }, [api, captureId, meter.id, meter.profile_revision]);
+  const view =
+    size &&
+    (meter.photo_view
+      ? limitView(meter.photo_view, size)
+      : fit && viewOfMeter(fit.outline, fit.areas, size));
+  const waiting = !!size && !meter.photo_view && fit === undefined;
   return (
-    <>
-      <Photo id={captureId} load={api} onSize={setSize} />
-      {size && overlay && (
-        <svg
-          className="reading-photo-areas"
-          aria-hidden="true"
-          viewBox={`0 0 ${size.width} ${size.height}`}
-        >
-          <g transform={overlay.transform}>
-            {overlay.regions
-              .filter((r) => r.kind !== "anchor")
-              .map((r) =>
-                r.kind === "dial" ? (
-                  <ellipse
-                    key={r.id}
-                    cx={r.x + r.width / 2}
-                    cy={r.y + r.height / 2}
-                    rx={r.width / 2}
-                    ry={r.height / 2}
-                  />
-                ) : (
-                  <rect
-                    key={r.id}
-                    x={r.x}
-                    y={r.y}
-                    width={r.width}
-                    height={r.height}
-                  />
-                ),
-              )}
-          </g>
-        </svg>
-      )}
-    </>
+    <div className="reading-photo" style={{ aspectRatio: stageRatio }}>
+      <div
+        className="image-surface"
+        style={{
+          ...(size && surfaceStyle(view ?? wholePhoto, size)),
+          visibility: waiting ? "hidden" : undefined,
+        }}
+      >
+        <Photo id={captureId} load={api} onSize={setSize} />
+        {size && overlay && (
+          <svg
+            className="reading-photo-areas"
+            aria-hidden="true"
+            viewBox={`0 0 ${size.width} ${size.height}`}
+          >
+            <g transform={overlay.transform}>
+              {overlay.regions
+                .filter((r) => r.kind !== "anchor")
+                .map((r) =>
+                  r.kind === "dial" ? (
+                    <ellipse
+                      key={r.id}
+                      cx={r.x + r.width / 2}
+                      cy={r.y + r.height / 2}
+                      rx={r.width / 2}
+                      ry={r.height / 2}
+                    />
+                  ) : (
+                    <rect
+                      key={r.id}
+                      x={r.x}
+                      y={r.y}
+                      width={r.width}
+                      height={r.height}
+                    />
+                  ),
+                )}
+            </g>
+          </svg>
+        )}
+      </div>
+    </div>
   );
 }
 

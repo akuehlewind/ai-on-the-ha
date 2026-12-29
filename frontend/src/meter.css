@@ -115,8 +115,18 @@
   width: 100%;
   height: 100%;
   fill: none;
-  stroke: #77e7dc;
+  stroke: var(--digit-frame);
   pointer-events: none;
+}
+.reading-photo-areas ellipse {
+  stroke: var(--dial-frame);
+}
+.reading-photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #1b292b;
 }
 .reading-photo-areas :is(rect, ellipse) {
   vector-effect: non-scaling-stroke;
@@ -137,7 +147,7 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.camera-photo ~ .photo-timestamp {
+.reading-photo:has(.camera-photo) ~ .photo-timestamp {
   display: block;
 }
 .logbook > .reading-history-row {

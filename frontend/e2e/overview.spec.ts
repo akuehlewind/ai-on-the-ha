@@ -349,7 +349,9 @@ test("overview shows a shared period, empty charts and independent meter navigat
   const imageBounds = (await image.boundingBox())!;
   const cardBounds = (await photoCard.boundingBox())!;
   expect(cardBounds.x).toBeGreaterThan(chartBounds.x + chartBounds.width);
-  expect(imageBounds).toEqual(cardBounds);
+  const frame = photoCard.locator(".reading-photo");
+  expect(await frame.boundingBox()).toEqual(cardBounds);
+  expect(cardBounds.width / cardBounds.height).toBeCloseTo(1.55, 2);
   const imageRatio = await image.evaluate(
     (img: HTMLImageElement) => img.naturalWidth / img.naturalHeight,
   );
@@ -366,7 +368,7 @@ test("overview shows a shared period, empty charts and independent meter navigat
   ).toBeCloseTo(10.8, 1);
 
   await page.setViewportSize({ width: 390, height: 900 });
-  expect(await image.boundingBox()).toEqual(await photoCard.boundingBox());
+  expect(await frame.boundingBox()).toEqual(await photoCard.boundingBox());
   expect(
     await page.evaluate(() => {
       const root = document.documentElement;

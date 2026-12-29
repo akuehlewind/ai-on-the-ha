@@ -8,7 +8,13 @@ import {
 import { Camera } from "lucide-react";
 import { BusyStatus } from "./BusyStatus";
 import { t } from "./i18n";
-import { limitView, stageRatio, wholePhoto, type PhotoView } from "./photoView";
+import {
+  limitView,
+  stageRatio,
+  surfaceStyle,
+  wholePhoto,
+  type PhotoView,
+} from "./photoView";
 type Box = { x: number; y: number; width: number; height: number };
 
 export function Frame({
@@ -79,6 +85,7 @@ export function Frame({
   }
   const radians = (previewAngle * Math.PI) / 180;
   const ratio = width / height;
+  const surface = surfaceStyle(view, { width, height });
   const fitted = Math.min(
     1,
     1 / (Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)) / ratio),
@@ -122,10 +129,10 @@ export function Frame({
         className="image-surface"
         data-animated={animated && previewAngle === 0}
         style={{
-          width: Math.min(1, ratio / stageRatio) * view.zoom * 100 + "%",
+          ...surface,
           transformOrigin: `${50 + (view.x / width) * 100}% ${50 + (view.y / height) * 100}%`,
           transform:
-            `translate(${(-view.x / width) * 100}%, ${(-view.y / height) * 100}%)` +
+            surface.transform +
             (previewAngle
               ? ` rotate(${previewAngle}deg) scale(${view.zoom > 1 ? 1 : fitted})`
               : ""),

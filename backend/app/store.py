@@ -12,7 +12,7 @@ from typing import Any
 
 from .recovery import snapshot_db
 
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 
 
 def now() -> str:
@@ -105,6 +105,12 @@ class Store:
                     baseline_value TEXT, baseline_at TEXT, last_capture_id TEXT,
                     last_capture_at TEXT
                 );
+                CREATE TABLE IF NOT EXISTS photo_views(
+                    meter_id TEXT PRIMARY KEY REFERENCES meters(id) ON DELETE CASCADE,
+                    zoom REAL NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL
+                );
+                INSERT OR IGNORE INTO schema_migrations
+                    VALUES(16, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
                 CREATE TABLE IF NOT EXISTS meter_camera_changes(
                     meter_id TEXT PRIMARY KEY REFERENCES meters(id) ON DELETE CASCADE,
                     previous_capture_rowid INTEGER NOT NULL,

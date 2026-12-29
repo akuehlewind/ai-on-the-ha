@@ -17,6 +17,28 @@ export function fittedHeight({ width, height }: PhotoSize) {
   return Math.max(height, width / stageRatio);
 }
 
+/** Place the photo so that the visible part fills a frame with the ratio above. */
+export function surfaceStyle(view: PhotoView, { width, height }: PhotoSize) {
+  return {
+    width: Math.min(1, width / height / stageRatio) * view.zoom * 100 + "%",
+    transform: `translate(${(-view.x / width) * 100}%, ${(-view.y / height) * 100}%)`,
+  };
+}
+
+/** The saved form of a view. Nobody sees smaller differences. */
+export function roundView({ zoom, x, y }: PhotoView): PhotoView {
+  return {
+    zoom: Math.round(zoom * 100) / 100,
+    // Adding zero turns -0 into 0.
+    x: Math.round(x) + 0,
+    y: Math.round(y) + 0,
+  };
+}
+
+export function sameView(a: PhotoView | null, b: PhotoView | null) {
+  return a && b ? a.zoom === b.zoom && a.x === b.x && a.y === b.y : a === b;
+}
+
 /** Keep the visible part inside the photo. */
 export function limitView(view: PhotoView, size: PhotoSize): PhotoView {
   const zoom = Math.max(1, Math.min(maxZoom, view.zoom));

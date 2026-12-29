@@ -12,7 +12,7 @@ This is an experimental path for the classic 4 MB ESP32-CAM with an AI Thinker p
 
 On routed networks, allow the camera subnet in the app and allow the server to initiate TCP connections to camera port 6053, including replies on those connections. USB reads the address. The server still fetches the photo over Wi-Fi. For initial discovery across VLANs, the camera name must resolve from the server. Otherwise, use the IP address supplied by DHCP or USB. After pairing, the app can reuse the saved address. A newly discovered address replaces it only after the camera identity matches.
 
-6. Inspect the test photo. Adjust the camera and choose **Take another photo** as needed. Each attempt that returns a valid image saves it to the selected meter’s history. Choose **Use photo and mark reading areas** to calibrate on that exact frame. Set the interval and enable the schedule once the image is usable. Keep an eye on available storage. Choose 1, 3 or 10 photos per meter in storage settings. Older JPEGs are cleaned up automatically while reading history is preserved.
+6. Inspect the test photo. Adjust the camera and choose **Take another photo** as needed. Each attempt that returns a valid image saves it to the selected meter’s history. Choose **Use photo and mark reading areas** to set up the meter on that exact frame. The app detects the reading areas by itself. Set the interval and enable the schedule once the image is usable. Keep an eye on available storage. Choose 1, 3 or 10 photos per meter in storage settings. Older JPEGs are cleaned up automatically while reading history is preserved.
 
 Build percentages are estimates based on compiler milestones, elapsed time and the previous successful build on this server. The first estimate assumes three minutes. A slow toolchain download can take longer. USB write progress uses transferred bytes. Address discovery and camera verification have no reliable percentage.
 
@@ -49,13 +49,17 @@ Set **Maximum increase per hour** in meter settings to suit the device. A decrea
 
 ## Light and picture
 
-After pairing, open **Meter settings → Light and picture**. In a dark enclosure enable the light and choose **Save and take photo**. Inspect the new image before marking digits. The same settings apply to scheduled photos. Start with moderate intensity where available and reduce it if the glass reflects the LED.
+After pairing, open the settings of the meter. On first setup the app takes a photo, turns it upright and shows the detected value above each digit and dial. Digits have turquoise frames and dials have yellow ones. Compare the values and the decimal point with your meter, then choose **Save settings**. This also starts automatic reading. To correct a frame, choose **Adjust manually** or select the frame in the photo.
+
+To change the light or the picture, open **Light and picture**. When you release a slider, the app takes a trial photo and reads the meter again. A trial photo creates no reading and is kept only if you save the settings. **Save settings** saves light, rotation and reading areas together, and is available only while the meter is readable in the current photo. The same settings apply to scheduled photos. Start with moderate intensity where available and reduce it if the glass reflects the LED.
+
+The photo is enlarged so that the whole register fills the view. Use the **Zoom** slider, and drag the photo to move it. The chosen view is saved with the settings and also used on the meter page. It changes only the display. Readings always use the whole photo.
 
 You usually don't need to change anything here. The app evens out dark, tinted and unevenly lit photos before it looks for digits and dials. While a new meter has no reading areas yet and the controls are untouched, **Take new photo** also corrects the camera: it dims the light when reflections hide a large part of the picture and lengthens the exposure when the picture is almost black. This takes up to two more photos. Settings you choose yourself are kept.
 
-The camera can sit at any angle. **Reading areas → Detect reading areas again** turns or mirrors the photo until the register is upright, also when the saved areas come from a different photo. Check the result and accept or discard it. If you rotate the photo yourself, your rotation is used.
+The camera can sit at any angle. **Reading areas → Detect reading areas again** turns or mirrors the photo until the register is upright, also when the saved areas come from a different photo. Check the result and save or discard it. If you rotate the photo yourself, your rotation is used.
 
-Once suggested reading areas are accepted, every new photo is aligned with the saved one. You don't have to set up the meter again if the camera is turned or removed and put back, as long as the whole register is visible. If a photo cannot be aligned, no reading is recorded from it.
+Once detected reading areas are saved, every new photo is aligned with the saved one. You don't have to set up the meter again if the camera is turned or removed and put back, as long as the whole register is visible. If a photo cannot be aligned, no reading is recorded from it.
 
 New cameras with a managed light illuminate the meter at full power for the first test photo. Adjust or disable the light under **Light and picture**. Existing cameras retain their settings. Firmware 0.1.0-alpha.1 supports off or full power. Upgrade to 0.1.0-alpha.2 for adjustable intensity. The camera has a five-second shutoff. With firmware 0.1.0-alpha.3 the camera waits for a fresh frame after exposure settles. The server requires the first JPEG packet during illumination, switches off the LED, and allows the rest of the JPEG to arrive separately. Earlier firmware uses two frame requests within the original light window. The server sends an off command after an error. Verify actual illumination, exposure and shutoff on the board before unattended use.
 

@@ -806,13 +806,13 @@
   box-shadow: 0 0 0 1px #005dc9;
 }
 .roi-box.result-region {
-  --result: #22e0ff;
+  --result: var(--digit-frame);
   border-color: var(--result);
   background: transparent;
   box-shadow: 0 0 0 1px #000a;
 }
 .roi-box.result-region.dial-frame {
-  --result: #ffd21f;
+  --result: var(--dial-frame);
 }
 .roi-box.result-region.unclear {
   --result: #ff9f5a;

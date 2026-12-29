@@ -67,7 +67,7 @@ Open [AI on the HA](http://127.0.0.1:8099), select **Choose key file**, and open
 
 1. **Add a meter.** Choose **Water**, **Gas**, **Energy** or **Generic meter**, then set the name and unit. Upload a JPEG to try calibration, or select a camera. The firmware wizard guides you through preparing and flashing a supported board over USB.
 2. **Get a clear reference photo.** Adjust the mount and lighting until every digit is visible. The app straightens the photo and suggests the reading areas. Correct them in the editor or take another photo if needed.
-3. **Check the reading areas.** Review the suggested frames, assign each digit or pointer to its place value, and compare the complete preview with the physical register. Save your setup.
+3. **Check the reading areas.** Compare the values shown in the photo and the decimal point with the physical register. Correct a frame if needed, then save your setup.
 4. **Choose a capture interval.** Use the meter history to review accepted readings and consumption over time. An unreadable photo and a period of zero consumption have different meanings.
 5. **Connect Home Assistant sensors.** Enable MQTT publication in Settings and configure the broker. Accepted readings are published automatically. If the broker goes offline, delivery is retried.
 

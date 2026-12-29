@@ -125,7 +125,8 @@ for (const width of [1280, 390]) {
     expect(moved.x - start.x).toBeCloseTo(30, 0);
     expect(moved.y - start.y).toBeCloseTo(20, 0);
     await expect(frame).toHaveAttribute("aria-label", /x 300, y 220/);
-    await expect(save).toBeDisabled();
+    // The chosen part can be saved, but nothing is read again.
+    await expect(save).toBeEnabled();
     expect(readings).toEqual([]);
 
     // A frame follows the pointer exactly in the enlarged photo.
@@ -154,5 +155,57 @@ for (const width of [1280, 390]) {
     expect(photos).toEqual([]);
     const profile = await page.request.get(`${path}/profile`, { headers });
     expect((await profile.json()).regions).toEqual([region]);
+  });
+}
+
+for (const width of [1280, 390]) {
+  test(`shows the same part of the photo on the meter page · ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const path = await openMeter(page, `Matching register ${width}`);
+    const settings = page.url();
+    /** The visible part, measured in widths of the frame around the photo. */
+    const part = (frame: string) =>
+      page.locator(frame).evaluate((element) => {
+        const outer = element.getBoundingClientRect();
+        const photo = element.querySelector("img")!.getBoundingClientRect();
+        return [
+          outer.width / outer.height,
+          photo.width / outer.width,
+          (photo.x - outer.x) / outer.width,
+          (photo.y - outer.y) / outer.width,
+        ].map((value) => Math.round(value * 100) / 100);
+      });
+    const openDetail = async () => {
+      await page.locator(".breadcrumbs button").last().click();
+      await expect(page.locator(".reading-photo img")).toBeVisible();
+      await expect(page.locator(".reading-photo-areas rect")).toHaveCount(1);
+    };
+    await expect(page.locator(".digit-status")).toContainText("Preview · 1 m³");
+    const automatic = await part(".image-stage");
+    await openDetail();
+    expect(await part(".reading-photo")).toEqual(automatic);
+
+    // A part that a person chose is used everywhere after saving.
+    await page.goto(settings);
+    await expect(page.locator(".photo-zoom output")).toHaveText("2.1×");
+    await page.getByRole("slider", { name: "Zoom" }).fill("3.5");
+    await page.locator(".image-stage").focus();
+    await page.keyboard.press("ArrowRight");
+    const chosen = await part(".image-stage");
+    expect(chosen).not.toEqual(automatic);
+    const save = page.getByRole("button", { name: "Save settings" });
+    await save.click();
+    await expect(page.locator(".alert.success")).toHaveText(/Settings saved/);
+    await expect(save).toBeDisabled();
+    const profile = await page.request.get(`${path}/profile`, { headers });
+    expect((await profile.json()).revision).toBe(1);
+    await openDetail();
+    expect(await part(".reading-photo")).toEqual(chosen);
+    await page.goto(settings);
+    await expect(page.locator(".photo-zoom output")).toHaveText("3.5×");
+    await expect(save).toBeDisabled();
   });
 }

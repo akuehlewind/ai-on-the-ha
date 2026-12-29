@@ -3151,6 +3151,72 @@
         }
       }
     },
+    "/api/v1/meters/{meter_id}/photo-view": {
+      "put": {
+        "summary": "Save Photo View",
+        "description": "Remember the part of the photo that a person chose. Readings do not depend on it.",
+        "operationId": "save_photo_view_api_v1_meters__meter_id__photo_view_put",
+        "parameters": [
+          {
+            "name": "meter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meter Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoViewChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoViewChoice"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/meters/{meter_id}/outline": {
       "post": {
         "summary": "Meter Outline",
@@ -5345,6 +5411,16 @@
             "type": "string",
             "title": "Max Increase Per Hour"
           },
+          "photo_view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -5679,6 +5755,57 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PhotoSettings"
+      },
+      "PhotoView": {
+        "properties": {
+          "zoom": {
+            "type": "number",
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Zoom"
+          },
+          "x": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": -10000.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": -10000.0,
+            "title": "Y"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zoom",
+          "x",
+          "y"
+        ],
+        "title": "PhotoView",
+        "description": "How much of the photo is shown. The distance from its center counts in its pixels."
+      },
+      "PhotoViewChoice": {
+        "properties": {
+          "photo_view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "photo_view"
+        ],
+        "title": "PhotoViewChoice"
       },
       "Preferences": {
         "properties": {

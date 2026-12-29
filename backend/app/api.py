@@ -266,6 +266,19 @@ class PhotoSection(BaseModel):
     height: int
 
 
+class PhotoView(InputModel):
+    """How much of the photo is shown. The distance from its center counts in its pixels."""
+
+    zoom: float = Field(ge=1, le=6)
+    x: int = Field(ge=-10_000, le=10_000)
+    y: int = Field(ge=-10_000, le=10_000)
+
+
+class PhotoViewChoice(InputModel):
+    # Without a choice, the whole meter is shown as large as possible.
+    photo_view: PhotoView | None
+
+
 class MeterOutline(BaseModel):
     outline: PhotoSection | None
 
@@ -380,6 +393,7 @@ class MeterOut(BaseModel):
     latest_analysis: str | None = None
     latest_analysis_reason: str | None = None
     max_increase_per_hour: str
+    photo_view: PhotoView | None = None
     id: str
     name: str
     device_id: str
@@ -1871,6 +1885,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             row["baseline_id"] = latest["id"]
             row["publication"] = latest["state"]
         row["last_delivery"] = publications.last_delivery(ident)
+        row["photo_view"] = store.one("SELECT zoom,x,y FROM photo_views WHERE meter_id=?", (ident,))
         row["capture_count"] = store.one(
             "SELECT count(*) n FROM captures WHERE meter_id=? AND artifact<>''", (ident,)
         )["n"]
@@ -1971,6 +1986,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "last_capture_id=NULL,last_capture_at=NULL WHERE id=?",
                     (target_id, meter_id),
                 )
+                store.db.execute("DELETE FROM photo_views WHERE meter_id=?", (meter_id,))
                 store.db.execute(
                     "DELETE FROM autonomous_capture_state WHERE meter_id=?", (meter_id,)
                 )
@@ -2540,6 +2556,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cap, image = draft_photo(meter_id, body)
         image = orient(image, body.rotation, body.flip_horizontal, body.flip_vertical)
         return read_draft(meter_id, cap, image, body.regions)
+
+    @app.put("/api/v1/meters/{meter_id}/photo-view", dependencies=[Depends(auth)])
+    def save_photo_view(meter_id: str, body: PhotoViewChoice) -> PhotoViewChoice:
+        """Remember the part of the photo that a person chose. Readings do not depend on it."""
+        with store.lock, store.db:
+            item("meters", meter_id, "Meter")
+            store.db.execute("DELETE FROM photo_views WHERE meter_id=?", (meter_id,))
+            if view := body.photo_view:
+                store.db.execute(
+                    "INSERT INTO photo_views VALUES(?,?,?,?)", (meter_id, view.zoom, view.x, view.y)
+                )
+        return body
 
     @app.post("/api/v1/meters/{meter_id}/outline", dependencies=[Depends(auth)])
     def meter_outline(meter_id: str, body: DraftPreview) -> MeterOutline:
