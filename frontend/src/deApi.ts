@@ -27,6 +27,10 @@ export const deApi: Record<string, string> = {
     "Die Kamera ist bereits einem anderen Zähler zugeordnet.",
   "The assigned camera changed. Refresh first.":
     "Die zugewiesene Kamera wurde geändert. Lade die Daten zuerst neu.",
+  "Take a new trial photo and try again.":
+    "Nimm ein neues Probefoto auf und versuche es noch einmal.",
+  "The meter is not readable. Nothing was saved.":
+    "Der Zähler ist nicht lesbar. Es wurde nichts gespeichert.",
   "Choose a different replacement camera.": "Wähle eine andere Ersatzkamera.",
   "The selected camera is unavailable or already assigned.":
     "Die ausgewählte Kamera ist nicht verfügbar oder bereits zugewiesen.",

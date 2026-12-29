@@ -748,6 +748,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/meters/{meter_id}/photo-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Accept Trial
+         * @description Save the light of a trial photo that still shows a readable meter.
+         */
+        put: operations["accept_trial_api_v1_meters__meter_id__photo_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meters/{meter_id}/regions/{region_id}/image": {
         parameters: {
             query?: never;
@@ -863,6 +883,11 @@ export interface components {
             regions: components["schemas"]["Region"][];
             /** Uncertain Places */
             uncertain_places: string[];
+            /**
+             * Readable
+             * @default false
+             */
+            readable: boolean;
         };
         /** BaselineEdit */
         BaselineEdit: {
@@ -1238,6 +1263,8 @@ export interface components {
             flip_vertical: boolean;
             /** Capture Id */
             capture_id: string;
+            /** Trial Id */
+            trial_id?: string | null;
             /** Regions */
             regions: components["schemas"]["Region"][];
         };
@@ -1576,6 +1603,10 @@ export interface components {
             reference_capture_id: string;
             /** Regions */
             regions: components["schemas"]["Region"][];
+            /** Trial Id */
+            trial_id?: string | null;
+            /** Accepted Unclear */
+            accepted_unclear?: string[] | null;
         };
         /** ProfileOut */
         ProfileOut: {
@@ -1768,6 +1799,8 @@ export interface components {
             flip_vertical: boolean;
             /** Capture Id */
             capture_id: string;
+            /** Trial Id */
+            trial_id?: string | null;
         };
         /** SystemOut */
         SystemOut: {
@@ -1781,6 +1814,35 @@ export interface components {
             features: {
                 [key: string]: boolean;
             };
+        };
+        /** TrialAcceptance */
+        TrialAcceptance: {
+            /**
+             * Rotation
+             * @default 0
+             */
+            rotation: number;
+            /**
+             * Flip Horizontal
+             * @default false
+             */
+            flip_horizontal: boolean;
+            /**
+             * Flip Vertical
+             * @default false
+             */
+            flip_vertical: boolean;
+            /** Capture Id */
+            capture_id: string;
+            /** Trial Id */
+            trial_id: string;
+            /** Regions */
+            regions: components["schemas"]["Region"][];
+            /**
+             * Accepted Unclear
+             * @default []
+             */
+            accepted_unclear: string[];
         };
         /** UpdateInfo */
         UpdateInfo: {
@@ -2283,6 +2345,7 @@ export interface operations {
     trial_photo_api_v1_devices__device_id__trial_photo_post: {
         parameters: {
             query?: {
+                trial_id?: string | null;
                 rotation?: number;
                 flip_horizontal?: boolean;
                 flip_vertical?: boolean;
@@ -3633,6 +3696,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_trial_api_v1_meters__meter_id__photo_settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                meter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialAcceptance"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoSettings"];
                 };
             };
             /** @description Validation Error */

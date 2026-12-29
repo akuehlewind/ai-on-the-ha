@@ -13,7 +13,9 @@ type Props = {
   api: <T>(path: string, init?: RequestInit) => Promise<T>;
 };
 export type PhotoControlsHandle = {
-  save: () => Promise<void>;
+  /** The server stored exactly these controls. */
+  saved: () => void;
+  reset: () => void;
   tryAgain: () => void;
 };
 
@@ -26,13 +28,17 @@ export function PhotoControls({
   disabled,
   photoId,
   settingsRef,
+  readableSettings,
   onDirtyChange,
-  onPendingChange,
+  onEditing,
   onTry,
 }: Props & {
   settingsRef: React.Ref<PhotoControlsHandle>;
   onDirtyChange: (dirty: boolean) => void;
-  onPendingChange: (pending: boolean) => void;
+  /** True while a change still waits for its photo to be requested. */
+  onEditing: (editing: boolean) => void;
+  /** Where to go back to when the saved controls do not show the meter. */
+  readableSettings?: Options;
   /** Asks for a photo with these unsaved controls, or none for the saved ones. */
   onTry: (settings: Options | null) => void;
   dim: boolean;
@@ -45,8 +51,6 @@ export function PhotoControls({
   const [settings, set] = useState<Options>();
   const [savedSettings, setSavedSettings] = useState<Options>();
   const [error, fail] = useState("");
-  const [pending, wait] = useState(false);
-  const pendingRef = useRef(false);
   const dirtyRef = useRef(false);
   // The first photos of a new meter can adjust the light on the server.
   useEffect(() => {
@@ -81,7 +85,7 @@ export function PhotoControls({
   const [held, hold] = useState(false);
   const form = useRef<HTMLFieldSetElement>(null);
   const focused = useRef<HTMLElement | null>(null);
-  const tried = useRef<Options>();
+  const [tried, setTried] = useState<Options>();
   useEffect(() => {
     if (!held) return;
     const release = () => hold(false);
@@ -93,22 +97,27 @@ export function PhotoControls({
     };
   }, [held]);
   useEffect(() => {
-    if (held || !settings || settings === tried.current) return;
+    if (held || !settings || settings === tried) return;
     if (!dirty) {
       // Saving keeps the trial photo until the next real one.
-      if (tried.current && settings !== savedSettings) onTry(null);
-      tried.current = undefined;
+      if (tried && settings !== savedSettings) onTry(null);
+      setTried(undefined);
       return;
     }
     const timer = window.setTimeout(() => {
-      tried.current = settings;
+      setTried(settings);
       focused.current = form.current?.contains(document.activeElement)
         ? (document.activeElement as HTMLElement)
         : null;
       onTry(settings);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [settings, savedSettings, dirty, held, onTry]);
+  }, [settings, savedSettings, dirty, held, tried, onTry]);
+  const editing = !!dirty && settings !== tried;
+  useEffect(() => {
+    onEditing(editing);
+    return () => onEditing(false);
+  }, [editing, onEditing]);
   // Waiting for the photo disables the controls, which drops the keyboard focus.
   useEffect(() => {
     if (disabled || !focused.current) return;
@@ -116,32 +125,22 @@ export function PhotoControls({
     focused.current = null;
   }, [disabled]);
 
-  async function saveSettings() {
-    if (!dirty) return;
-    const saved = await api<Options>(url, {
-      method: "PUT",
-      body: JSON.stringify(settings),
-    });
-    set(saved);
-    setSavedSettings(saved);
-  }
-  async function save() {
-    if (pendingRef.current) return;
-    pendingRef.current = true;
-    wait(true);
-    onPendingChange(true);
-    fail("");
-    try {
-      await saveSettings();
-    } finally {
-      pendingRef.current = false;
-      wait(false);
-      onPendingChange(false);
-    }
-  }
+  const reset = () =>
+    set(
+      readableSettings && readableSettings !== settings
+        ? readableSettings
+        : savedSettings,
+    );
   useImperativeHandle(settingsRef, () => ({
-    save,
-    tryAgain: () => settings && onTry({ ...settings }),
+    saved: () => setSavedSettings(settings),
+    reset,
+    tryAgain: () => {
+      if (!settings) return;
+      const again = { ...settings };
+      set(again);
+      setTried(again);
+      onTry(again);
+    },
   }));
   const slider = (
     key: "flash" | "brightness" | "contrast" | "sharpness",
@@ -173,7 +172,7 @@ export function PhotoControls({
       {settings && (
         <fieldset
           ref={form}
-          disabled={disabled || pending}
+          disabled={disabled}
           onPointerDown={(e) => {
             if (
               e.target instanceof HTMLInputElement &&
@@ -217,7 +216,7 @@ export function PhotoControls({
               <h3>{t("Exposure")}</h3>
               <SettingSwitch
                 label={t("Automatic exposure")}
-                busy={disabled || pending}
+                busy={disabled}
                 enabled={settings.exposure_mode !== "manual"}
                 change={(auto) =>
                   set({ ...settings, exposure_mode: auto ? "auto" : "manual" })
@@ -248,7 +247,7 @@ export function PhotoControls({
                 <summary>{t("Advanced exposure settings")}</summary>
                 <SettingSwitch
                   label={t("Automatic sensor gain")}
-                  busy={disabled || pending}
+                  busy={disabled}
                   enabled={(settings.sensor_gain ?? -1) === -1}
                   change={(auto) =>
                     set({ ...settings, sensor_gain: auto ? -1 : 0 })
@@ -292,20 +291,8 @@ export function PhotoControls({
           )}
           <Button
             className="button secondary"
-            isDisabled={disabled || pending}
-            onPress={() =>
-              set({
-                flash: 0,
-                brightness: 100,
-                sharpness: 100,
-                contrast: 100,
-                exposure_mode: "auto",
-                exposure_value: 300,
-                exposure_compensation: 0,
-                sensor_gain: -1,
-                light_settle_ms: 750,
-              })
-            }
+            isDisabled={disabled || !dirty}
+            onPress={reset}
           >
             {t("Reset controls")}
           </Button>

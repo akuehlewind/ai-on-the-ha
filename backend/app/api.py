@@ -10,7 +10,7 @@ import logging
 import os
 from collections import Counter, defaultdict
 from contextlib import asynccontextmanager, contextmanager, suppress
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -230,6 +230,10 @@ class ProfileCreate(PhotoOrientation):
     expected_revision: int = Field(ge=0)
     reference_capture_id: str
     regions: list[Region] = Field(max_length=16)
+    # Save the light of this trial photo as well and use the photo as the reference.
+    trial_id: str | None = None
+    # Areas without a clear digit that a person accepted. The meter is only checked with a list.
+    accepted_unclear: list[str] | None = Field(default=None, max_length=16)
 
 
 class PreviewRequest(InputModel):
@@ -238,16 +242,32 @@ class PreviewRequest(InputModel):
 
 class SuggestionRequest(PhotoOrientation):
     capture_id: str
+    # Look at this unsaved trial photo of the same camera instead.
+    trial_id: str | None = None
 
 
 class AreaSuggestions(BaseModel):
     orientation: PhotoOrientation | None = None
     regions: list[Region]
     uncertain_places: list[str]
+    # Whether every area shows a clear digit in this photo.
+    readable: bool = False
 
 
 class DraftPreview(SuggestionRequest):
     regions: list[Region] = Field(min_length=1, max_length=16)
+
+
+class TrialAcceptance(DraftPreview):
+    trial_id: str
+    accepted_unclear: list[str] = Field(default=[], max_length=16)
+
+
+@dataclass(frozen=True)
+class TrialPhoto:
+    id: str
+    settings: PhotoSettings
+    jpeg: bytes
 
 
 class ExampleRequest(PreviewRequest):
@@ -898,6 +918,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # The last unprocessed photo of each camera, to show other picture settings without a new one.
     raw_photos: dict[str, tuple[dict[str, int], float, bytes]] = {}
+    # Only the latest trial photo of a camera can be checked and saved.
+    trial_photos: dict[str, TrialPhoto] = {}
 
     @app.post(
         "/api/v1/devices/{device_id}/trial-photo",
@@ -908,6 +930,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def trial_photo(
         device_id: str,
         body: PhotoSettings,
+        trial_id: Annotated[str | None, Query(max_length=64)] = None,
         rotation: Annotated[int, Query(ge=-180, le=180)] = 0,
         flip_horizontal: bool = False,
         flip_vertical: bool = False,
@@ -930,10 +953,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     if attempt or not isinstance(exc, brief):
                         code = capture_error_code(exc)
                         raise HTTPException(502, {"code": code, "message": str(exc)}) from exc
+        if trial_id:
+            trial_photos[device_id] = TrialPhoto(trial_id, body, encode_jpeg(image))
         return Response(
             encode_jpeg(orient(image, rotation, flip_horizontal, flip_vertical)),
             media_type="image/jpeg",
         )
+
+    def current_trial(meter_id, trial_id) -> TrialPhoto:
+        trial = trial_photos.get(item("meters", meter_id, "Meter")["device_id"])
+        if trial is None or trial.id != trial_id:
+            raise AnalysisError(409, "trial_outdated", "Take a new trial photo and try again.")
+        return trial
 
     def notify_capture_config():
         # Synchronous FastAPI handlers run outside the scheduler's event loop.
@@ -2200,8 +2231,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(
                 422, detail={"code": "duplicate_region", "message": "Region IDs must be distinct."}
             )
-        _, image = cap_image(body.reference_capture_id)
-        image = orient(image, body.rotation, body.flip_horizontal, body.flip_vertical)
+        trial = current_trial(meter_id, body.trial_id) if body.trial_id else None
+        photo = decode_jpeg(trial.jpeg) if trial else cap_image(body.reference_capture_id)[1]
+        image = orient(photo, body.rotation, body.flip_horizontal, body.flip_vertical)
         for region in body.regions:
             try:
                 crop(image, region.model_dump())
@@ -2213,6 +2245,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             align(image, image, tuple(Area(**r.model_dump()) for r in body.regions))
         except AlignmentError as exc:
             raise AnalysisError(422, "invalid_landmarks", str(exc)) from exc
+        if body.accepted_unclear is not None:
+            require_readable(meter_id, cap, image, body.regions, body.accepted_unclear)
+        reference_id = body.reference_capture_id
+        if trial:
+            device_id = meter_row(meter_id)["device_id"]
+            if meter_row(meter_id)["profile_revision"] == body.expected_revision:
+                save_photo_settings(device_id, trial.settings)
+                cap = save_photo(
+                    meter_id, trial.jpeg, photo, "snapshot", expected_device_id=device_id
+                )
+                reference_id = cap["id"]
         with store.lock, store.db:
             meter = item("meters", meter_id, "Meter")
             if (
@@ -2235,7 +2278,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
             if not body.regions and profile_has_regions(meter_id, current):
                 raise HTTPException(422, "Keep at least one reading area in a saved profile.")
-            if not store.capture_from_current_camera(meter_id, body.reference_capture_id):
+            if not store.capture_from_current_camera(meter_id, reference_id):
                 raise HTTPException(409, "Choose a photo from the replacement camera.")
             revision = (
                 store.one(
@@ -2249,7 +2292,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 (
                     meter_id,
                     revision,
-                    body.reference_capture_id,
+                    reference_id,
                     json.dumps([r.model_dump() for r in body.regions]),
                     now(),
                 ),
@@ -2275,7 +2318,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     raise HTTPException(422, "Mark the reading areas before confirming a reading.")
                 analysis.record_camera_reading(
                     meter_id,
-                    body.reference_capture_id,
+                    reference_id,
                     revision,
                     body.confirmed_initial_reading,
                     cap["created_at"],
@@ -2287,8 +2330,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "rotation": body.rotation,
             "flip_horizontal": body.flip_horizontal,
             "flip_vertical": body.flip_vertical,
-            "reference_capture_id": body.reference_capture_id,
-            "reference": capture_row(body.reference_capture_id),
+            "reference_capture_id": reference_id,
+            "reference": capture_row(reference_id),
             "regions": [r.model_dump() for r in body.regions],
         }
 
@@ -2426,13 +2469,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def preview(meter_id: str, body: PreviewRequest):
         return evaluate(analysis, meter_id, body.capture_id)
 
-    @app.post(
-        "/api/v1/meters/{meter_id}/area-suggestions",
-        response_model=AreaSuggestions,
-        response_model_exclude_none=True,
-        dependencies=[Depends(auth)],
-    )
-    def suggest_areas(meter_id: str, body: SuggestionRequest, auto_orient: bool = False):
+    def draft_photo(meter_id: str, body: SuggestionRequest):
         item("meters", meter_id, "Meter")
         cap = item("captures", body.capture_id, "Capture")
         if cap["meter_id"] != meter_id:
@@ -2441,7 +2478,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise AnalysisError(
                 409, "camera_changed", "Choose a photo from the replacement camera."
             )
-        _, image = cap_image(body.capture_id)
+        if body.trial_id:
+            return cap, decode_jpeg(current_trial(meter_id, body.trial_id).jpeg)
+        return cap_image(body.capture_id)
+
+    @app.post(
+        "/api/v1/meters/{meter_id}/area-suggestions",
+        response_model=AreaSuggestions,
+        response_model_exclude_none=True,
+        dependencies=[Depends(auth)],
+    )
+    def suggest_areas(meter_id: str, body: SuggestionRequest, auto_orient: bool = False):
+        _, image = draft_photo(meter_id, body)
         current = body.rotation, body.flip_horizontal, body.flip_vertical
         chosen = current
         if auto_orient and (upright := detect_orientation(image)) is not None:
@@ -2450,7 +2498,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if tilt > 3 or upright[1] != body.flip_horizontal or body.flip_vertical:
                 chosen = *upright, False
         regions, uncertain = suggest_regions(orient(image, *chosen))
-        if auto_orient and regions and not fully_read(orient(image, *chosen), regions):
+        readable = bool(regions) and fully_read(orient(image, *chosen), regions)
+        if auto_orient and regions and not readable:
             # A digit at the edge of legibility is often clear after a slightly different turn.
             for step in (1, -1, 2):
                 turned = (chosen[0] + step + 180) % 360 - 180, *chosen[1:]
@@ -2458,6 +2507,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 other, open_places = suggest_regions(candidate)
                 if len(other) == len(regions) and fully_read(candidate, other):
                     chosen, regions, uncertain = turned, other, open_places
+                    readable = True
                     break
         orientation = None
         if chosen != current:
@@ -2465,6 +2515,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "regions": [asdict(region) for region in regions],
             "uncertain_places": uncertain,
+            "readable": readable,
             "orientation": orientation,
         }
 
@@ -2474,27 +2525,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         dependencies=[Depends(auth)],
     )
     def preview_draft(meter_id: str, body: DraftPreview):
-        meter = item("meters", meter_id, "Meter")
-        cap = item("captures", body.capture_id, "Capture")
-        if cap["meter_id"] != meter_id:
-            raise AnalysisError(422, "capture_mismatch", "Choose a photo from this meter.")
-        if not store.capture_from_current_camera(meter_id, body.capture_id):
-            raise AnalysisError(
-                409, "camera_changed", "Choose a photo from the replacement camera."
-            )
-        _, image = cap_image(body.capture_id)
+        cap, image = draft_photo(meter_id, body)
         image = orient(image, body.rotation, body.flip_horizontal, body.flip_vertical)
-        areas = tuple(
-            Area(**region.model_dump()) for region in body.regions if region.kind != "anchor"
-        )
+        return read_draft(meter_id, cap, image, body.regions)
+
+    def read_draft(meter_id: str, cap, image, regions: list[Region]):
+        areas = tuple(Area(**region.model_dump()) for region in regions if region.kind != "anchor")
         for area in areas:
             if area.x + area.width > image.width or area.y + area.height > image.height:
                 raise AnalysisError(422, "region_invalid", "Region is outside the reference image.")
-        revision = meter["profile_revision"]
+        revision = item("meters", meter_id, "Meter")["profile_revision"]
         return analyze(
             Frame(
                 meter_id,
-                body.capture_id,
+                cap["id"],
                 revision,
                 areas,
                 image,
@@ -2505,6 +2549,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 None,
             )
         )
+
+    def require_readable(meter_id: str, cap, image, regions: list[Region], accepted: list[str]):
+        """Settings that hide the meter must not be saved, also not with an outdated result."""
+        result = read_draft(meter_id, cap, image, regions)
+        unclear = [region.id for region in result.regions if region.digit is None]
+        if not result.regions or len(unclear) > 1 or set(unclear) - set(accepted):
+            raise AnalysisError(
+                422, "meter_unreadable", "The meter is not readable. Nothing was saved."
+            )
+
+    @app.put("/api/v1/meters/{meter_id}/photo-settings", dependencies=[Depends(auth)])
+    def accept_trial(meter_id: str, body: TrialAcceptance) -> PhotoSettings:
+        """Save the light of a trial photo that still shows a readable meter."""
+        trial = current_trial(meter_id, body.trial_id)
+        cap, image = draft_photo(meter_id, body)
+        image = orient(image, body.rotation, body.flip_horizontal, body.flip_vertical)
+        require_readable(meter_id, cap, image, body.regions, body.accepted_unclear)
+        return save_photo_settings(meter_row(meter_id)["device_id"], trial.settings)
 
     @app.get("/api/v1/meters/{meter_id}/regions/{region_id}/image", dependencies=[Depends(auth)])
     def region_image(meter_id: str, region_id: str, capture_id: str):

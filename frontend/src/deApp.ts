@@ -64,7 +64,6 @@ export const deApp: Record<string, string> = {
     "Einige Kameras haben einzeln gespeicherte WLAN-Daten.",
   "This removes all saved Wi-Fi details and turns off automatic firmware updates for every camera.":
     "Damit werden alle gespeicherten WLAN-Daten gelöscht und die automatischen Firmware-Updates für alle Kameras ausgeschaltet.",
-  "Confirm positions": "Stellenwerte bestätigen",
   "Detect reading areas again": "Bereiche neu erkennen",
   "Detecting reading areas…": "Bereiche werden erkannt…",
   "No reading areas found. Try a new photo or mark areas manually.":
@@ -83,6 +82,21 @@ export const deApp: Record<string, string> = {
     "Fertig eingerichtet. Die App liest deinen Zähler jetzt automatisch ab. Abstand: {interval}.",
   "Saving settings…": "Einstellungen werden gespeichert …",
   "Trial photo": "Probefoto",
+  "Detected value": "Erkannter Wert",
+  "Not readable": "Nicht lesbar",
+  "Finish the open frame first.": "Schließe zuerst den offenen Rahmen ab.",
+  "There is no photo in this light yet. Take a new photo or reset the controls.":
+    "Zu diesem Licht gibt es noch kein Foto. Nimm ein neues Foto auf oder setze die Regler zurück.",
+  "The meter is not readable in this light. Reset the controls or try another setting.":
+    "Der Zähler ist in diesem Licht nicht lesbar. Setze die Regler zurück oder probiere eine andere Einstellung.",
+  "The meter is not readable. Take a new photo or adjust the frames.":
+    "Der Zähler ist nicht lesbar. Nimm ein neues Foto auf oder passe die Rahmen an.",
+  "No reading areas yet. Detect them automatically or mark them yourself.":
+    "Noch keine Ablesebereiche. Lass sie automatisch erkennen oder markiere sie selbst.",
+  "One digit is unclear. Compare it with your meter and confirm the position.":
+    "Eine Ziffer ist unklar. Vergleiche sie mit deinem Zähler und bestätige die Stelle.",
+  "One digit is unclear. You confirmed its position.":
+    "Eine Ziffer ist unklar. Du hast die Stelle bestätigt.",
   "Trial photo, not saved yet": "Probefoto, noch nicht gespeichert",
   "The trial photo failed. The previous photo is still shown.":
     "Das Probefoto hat nicht geklappt. Du siehst weiter das vorherige Foto.",
@@ -93,7 +107,6 @@ export const deApp: Record<string, string> = {
     "Vergleiche Ziffern und Komma mit deinem Zähler.",
   "Move the frames in the photo or the digits above.":
     "Verschiebe die Rahmen im Foto oder die Stellen oben.",
-  "Looks right, accept": "Passt so, übernehmen",
   "Adjust manually": "Manuell anpassen",
   "Show detected values": "Erkannte Werte anzeigen",
   "Reading areas detected. Compare the values with your meter.":

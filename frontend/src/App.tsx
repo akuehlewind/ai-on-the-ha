@@ -236,15 +236,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const [busy, setBusy] = useState(false);
   const photoSettingsRef = useRef<PhotoControlsHandle>(null);
   const [photoSettingsDirty, setPhotoSettingsDirty] = useState(false);
-  const [photoSettingsPending, setPhotoSettingsPending] = useState(false);
   const savingSettingsRef = useRef(false);
   const [savedHasRegions, setSavedHasRegions] = useState(false);
-  const [savedOrientation, setSavedOrientation] = useState("0/false/false");
-  const photoSettingsPendingRef = useRef(false);
-  const onPhotoSettingsPending = useCallback((pending: boolean) => {
-    photoSettingsPendingRef.current = pending;
-    setPhotoSettingsPending(pending);
-  }, []);
   const [dismissedLastFailure, dismissLastFailure] = useState(false);
   const [dismissedReadingWarning, dismissReadingWarning] = useState("");
   const [error, setError] = useState("");
@@ -268,12 +261,12 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const [autoRegister, setAutoRegister] = useState(false);
   const [loadedProfile, setLoadedProfile] = useState("");
   const [proposal, setProposal] = useState<{
+    /** The areas as they were found, to notice manual changes. */
+    regions: Region[];
     manuallyOriented: boolean;
     previous: Region[];
     dirty: boolean;
     whole: number;
-    uncertain: string[];
-    confirmed: string[];
     rotation: number;
     flipHorizontal: boolean;
     flipVertical: boolean;
@@ -304,7 +297,22 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const [captureRequested, setCaptureRequested] = useState(false);
   const [expectedPhoto, setExpectedPhoto] = useState("");
   // A photo with changed controls. It is only shown and never stored.
-  const [trial, setTrial] = useState("");
+  const [trial, setTrial] = useState<{
+    id: string;
+    url: string;
+    settings: Schema["PhotoSettings"];
+    orientation: string;
+  } | null>(null);
+  // Controls that changed after the last trial photo was requested.
+  const [lightEditing, setLightEditing] = useState(false);
+  // Areas without a clear digit that were accepted for exactly this photo.
+  const [acceptedUnclear, setAcceptedUnclear] = useState({
+    context: "",
+    profile: [] as Region[],
+    ids: [] as string[],
+  });
+  const savedLightReadable = useRef(false);
+  const [readableLight, setReadableLight] = useState<Schema["PhotoSettings"]>();
   const [trialSettings, setTrialSettings] = useState<Schema["PhotoSettings"]>();
   const [trialPending, setTrialPending] = useState(false);
   const trialRequest = useRef<AbortController | null>(null);
@@ -394,6 +402,16 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     flip_vertical: String(flipVertical),
   }).toString();
   const [orientationPreview, setOrientationPreview] = useState(0);
+  // A changed light also changes what can be read, so all checks use its trial photo.
+  const trialReady =
+    !!trial &&
+    photoSettingsDirty &&
+    !lightEditing &&
+    !trialPending &&
+    trial.settings === trialSettings &&
+    trial.orientation === orientationQuery;
+  const lightChecked = !photoSettingsDirty || trialReady;
+  const trialId = photoSettingsDirty && trial ? trial.id : undefined;
   const [imageSize, setImageSize] = useState({ width: 1, height: 1 });
   const [loadedImage, setLoadedImage] = useState("");
   const [showWizard, setShowWizard] = useState(false);
@@ -418,7 +436,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     dirtyRef.current ||
     !!regionDraftRef.current ||
     photoSettingsDirty ||
-    photoSettingsPending ||
     capturing ||
     !!document.querySelector("[role=dialog], [role=alertdialog]") ||
     !!document.activeElement?.matches("input, textarea");
@@ -683,9 +700,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
             }
             setRevision(p.revision);
             setSavedHasRegions(!!p.regions.length);
-            setSavedOrientation(
-              `${p.rotation ?? 0}/${p.flip_horizontal ?? false}/${p.flip_vertical ?? false}`,
-            );
             setAutoRegister(p.auto_register ?? false);
             setRotation(p.rotation ?? 0);
             setFlipHorizontal(p.flip_horizontal ?? false);
@@ -703,7 +717,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
             setFlipVertical(false);
             setRevision(0);
             setSavedHasRegions(false);
-            setSavedOrientation("0/false/false");
             setAutoRegister(false);
             setReference(null);
             setProfileReference("");
@@ -748,7 +761,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     setProfileReference("");
     setRevision(0);
     setSavedHasRegions(false);
-    setSavedOrientation("0/false/false");
     setAutoRegister(false);
     setPreview(null);
     setJob(null);
@@ -776,10 +788,15 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     editingMeterId,
     activeCapture,
     orientationQuery,
+    ...(trialId ? [trialId] : []),
   ].join("/");
   const proposalContextRef = useRef(proposalContext);
   proposalContextRef.current = proposalContext;
-  const requestAreas = (afterOrientation = false) => {
+  // Areas that a person placed, moved or saved are never replaced without asking.
+  const automaticAreas =
+    !profile.some((area) => area.kind !== "anchor") ||
+    (!!proposal && profile === proposal.regions);
+  const requestAreas = (afterOrientation = false, light = false) => {
     window.clearTimeout(orientationTimer.current);
     if (
       !editingMeterId ||
@@ -814,6 +831,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           signal: controller.signal,
           body: JSON.stringify({
             capture_id: activeCapture,
+            trial_id: trialId,
             rotation,
             flip_horizontal: flipHorizontal,
             flip_vertical: flipVertical,
@@ -824,17 +842,26 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     )
       .then((result) => {
         if (!current()) return;
+        // Worse light must not replace areas that were found in better light.
+        if (light && !result.readable) return;
         if (!result.regions.length) {
           setProposalStatus("empty");
           return;
         }
+        const regions = afterOrientation
+          ? [
+              ...previous.filter((r) => r.kind === "anchor"),
+              ...result.regions.filter((r) => r.kind !== "anchor"),
+            ]
+          : result.regions;
         setProposal({
-          manuallyOriented: afterOrientation,
+          regions,
+          manuallyOriented: light
+            ? !!proposal?.manuallyOriented
+            : afterOrientation,
           previous: proposal?.previous ?? previous,
           dirty: proposal?.dirty ?? dirty,
           whole: proposal?.whole ?? wholeDigits,
-          uncertain: result.uncertain_places,
-          confirmed: [],
           rotation: proposal?.rotation ?? rotation,
           flipHorizontal: proposal?.flipHorizontal ?? flipHorizontal,
           flipVertical: proposal?.flipVertical ?? flipVertical,
@@ -845,6 +872,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           const angle = ((rotation - target + 540) % 360) - 180;
           const turns =
             !!image &&
+            !trialId &&
             Math.abs(angle) >= 1 &&
             (result.orientation.flip_horizontal ?? false) === flipHorizontal &&
             (result.orientation.flip_vertical ?? false) === flipVertical &&
@@ -859,14 +887,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         }
         dirtyRef.current = true;
         setProfileDirty(true);
-        setProfile(
-          afterOrientation
-            ? [
-                ...previous.filter((r) => r.kind === "anchor"),
-                ...result.regions.filter((r) => r.kind !== "anchor"),
-              ]
-            : result.regions,
-        );
+        setProfile(regions);
         setPreview(null);
         setRemovedDigits(null);
         setWholeDigits(
@@ -880,7 +901,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         setDigitPlace(null);
         setDigitKind(null);
         if (!afterOrientation) {
-          setLightMode(false);
+          if (!trialId) setLightMode(false);
           setCalibration(true);
         }
         setProposalStatus(null);
@@ -925,6 +946,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       !selectedCapture ||
       capturing ||
       busy ||
+      !lightChecked ||
       !(emptyDraft || misaligned) ||
       regionDraft ||
       proposal ||
@@ -945,6 +967,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     regionDraft,
     proposal,
     projectedPhoto,
+    lightChecked,
   ]);
   useEffect(() => {
     if (!retake || busy || capturing) return;
@@ -1023,6 +1046,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
 
   function queueOrientationDetection() {
     cancelAreaRequest();
+    if (!automaticAreas) return;
     setRedetectedCapture(activeCapture);
     orientationChanged.current = true;
   }
@@ -1044,6 +1068,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       editingMeterId,
       activeCapture,
       restoredQuery,
+      ...(trialId ? [trialId] : []),
     ].join("/");
     setProfile(proposal.previous);
     dirtyRef.current = proposal.dirty;
@@ -1138,8 +1163,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       if (url) URL.revokeObjectURL(url);
     };
   }, [activeCapture, meter?.id, api, orientationQuery, alignmentPath]);
+  // A trial photo follows the photo that is shown, so its areas are already in place.
   const alignedDraft =
     !profileDirty &&
+    !trialReady &&
     (registrationReady ||
       (hasLandmarks && alignmentCandidate) ||
       projectedCurrent);
@@ -1156,6 +1183,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     !!activeCapture &&
     !!profile.length &&
     !draftBlocked &&
+    lightChecked &&
     orientationPreview === 0;
   // Recognition on a different photo, profile revision, orientation or alignment
   // must never reuse cached digits. Raw draft crops on the same photo are independent
@@ -1170,6 +1198,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     alignedDraft,
     alignmentCandidate,
     projectedCurrent,
+    trialId,
   ]);
   // The frame editor can display an uncommitted region before applying it.
   const draftDisplayProfile =
@@ -1224,6 +1253,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
               ? { capture_id: activeCapture }
               : {
                   capture_id: activeCapture,
+                  trial_id: trialId,
                   regions: profile,
                   rotation,
                   flip_horizontal: flipHorizontal,
@@ -1592,7 +1622,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const clearTrial = useCallback(() => {
     trialRequest.current?.abort();
     trialRequest.current = null;
-    setTrial("");
+    setTrial(null);
     setTrialSettings(undefined);
     setTrialPending(false);
   }, []);
@@ -1603,7 +1633,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   }, [activeCapture]);
   useEffect(
     () => () => {
-      if (trial) URL.revokeObjectURL(trial);
+      if (trial) URL.revokeObjectURL(trial.url);
     },
     [trial],
   );
@@ -1623,16 +1653,26 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     trialRequest.current = controller;
     setTrialPending(true);
     setError("");
+    const id = randomId();
     void withDeadline(
-      api<Blob>(`/devices/${trialDevice}/trial-photo?${orientationQuery}`, {
-        method: "POST",
-        signal: controller.signal,
-        body: JSON.stringify(trialSettings),
-      }),
+      api<Blob>(
+        `/devices/${trialDevice}/trial-photo?trial_id=${id}&${orientationQuery}`,
+        {
+          method: "POST",
+          signal: controller.signal,
+          body: JSON.stringify(trialSettings),
+        },
+      ),
       120,
     )
       .then((photo) => {
-        if (!controller.signal.aborted) setTrial(URL.createObjectURL(photo));
+        if (!controller.signal.aborted)
+          setTrial({
+            id,
+            url: URL.createObjectURL(photo),
+            settings: trialSettings,
+            orientation: orientationQuery,
+          });
       })
       .catch((e) => {
         if (!controller.signal.aborted)
@@ -1688,7 +1728,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       setBusy(false);
     }
   };
-  const saveProfile = async (finishing: boolean) => {
+  const saveProfile = async () => {
     if (!meter || !activeCapture) return;
     const p = await api<Schema["ProfileOut"]>(`/meters/${meter.id}/profiles`, {
       method: "POST",
@@ -1697,6 +1737,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         confirmed_initial_reading: initialReading ?? undefined,
         auto_register: !!proposal || autoRegister,
         reference_capture_id: activeCapture,
+        trial_id: trialId,
+        accepted_unclear: accepted,
         regions: profile,
         rotation,
         flip_horizontal: flipHorizontal,
@@ -1706,19 +1748,23 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     if (activeMeterRef.current !== meter.id) return;
     setRevision(p.revision);
     setSavedHasRegions(!!p.regions.length);
-    setSavedOrientation(
-      `${p.rotation ?? 0}/${p.flip_horizontal ?? false}/${p.flip_vertical ?? false}`,
-    );
     setAutoRegister(!!proposal || autoRegister);
     setProposal(null);
     setProfileDirty(profileRef.current !== profile);
     setRemovedDigits(null);
     setReference(p.reference);
-    setProfileReference(activeCapture);
+    setProfileReference(p.reference_capture_id);
+    if (p.reference_capture_id !== activeCapture) {
+      // The checked trial photo became the reference.
+      photoSettingsRef.current?.saved();
+      setCaptures((current) => [p.reference, ...current]);
+      activeCaptureRef.current = p.reference_capture_id;
+      setExpectedPhoto(p.reference_capture_id);
+      setImage("");
+      setActiveCapture(p.reference_capture_id);
+    }
     projectedPhotoRef.current = null;
     setProjectedPhoto(null);
-    if (proposal && !finishing)
-      document.querySelector<HTMLElement>(".automatic-reading h2")?.focus();
   };
   const offset =
     !projectedCurrent &&
@@ -2042,7 +2088,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     if (proposal) setProposal({ ...proposal, manuallyOriented: true });
     if (delta % 90 === 0) {
       const turns = delta / 90;
-      setProfile(
+      turnAreas(
         profile.map((region) => {
           let next = { ...region };
           let w = imageBox.width,
@@ -2091,7 +2137,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           : expanded(spanY, rawHeight);
       const signedDelta = delta * (flipHorizontal !== flipVertical ? -1 : 1);
       const rad = (signedDelta * Math.PI) / 180;
-      setProfile(
+      turnAreas(
         profile.map((region) => {
           const x = region.x + region.width / 2 - imageBox.width / 2;
           const y = region.y + region.height / 2 - imageBox.height / 2;
@@ -2133,10 +2179,16 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     return true;
   }
 
+  function turnAreas(areas: Region[]) {
+    setProfile(areas);
+    if (automaticAreas)
+      setProposal((current) => current && { ...current, regions: areas });
+  }
+
   function flipPhoto(horizontal: boolean) {
     queueOrientationDetection();
     if (proposal) setProposal({ ...proposal, manuallyOriented: true });
-    setProfile(
+    turnAreas(
       profile.map((region) => ({
         ...region,
         x: horizontal ? imageBox.width - region.x - region.width : region.x,
@@ -2259,6 +2311,28 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const editing = tab === "meter" && settings;
 
   const displayedValue = draftPreview?.candidate_value;
+  useEffect(() => {
+    // Go back to the last light in which the meter was readable.
+    if (!photoSettingsDirty) setReadableLight(undefined);
+    else if (trialReady && displayedValue && !savedLightReadable.current)
+      setReadableLight(trial.settings);
+    if (!photoSettingsDirty && canRecognizeDraft)
+      savedLightReadable.current = !!displayedValue;
+  }, [photoSettingsDirty, trialReady, displayedValue, canRecognizeDraft]);
+  // Other light can reveal more areas, so search again when the known ones fail.
+  useEffect(() => {
+    if (
+      !trialReady ||
+      !proposal ||
+      !automaticAreas ||
+      !draftPreview ||
+      displayedValue ||
+      regionDraft ||
+      attemptedProposal.current === proposalContext
+    )
+      return;
+    requestAreas(true, true);
+  }, [trialReady, proposal, draftPreview, proposalContext]);
   const selectMeter = (m: Meter) => {
     if (
       m.id !== selected &&
@@ -2398,35 +2472,40 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       </ToggleButton>
     </div>
   );
-  const pendingUncertain =
-    proposal?.uncertain.filter(
-      (id) =>
-        profile.some((r) => r.id === id) && !proposal.confirmed.includes(id),
-    ) ?? [];
   const initialReading =
-    !lightMode &&
-    meter?.baseline_value === null &&
-    draftPreview?.capture_id === activeCapture
+    meter?.baseline_value === null && draftPreview?.capture_id === activeCapture
       ? displayedValue
       : null;
-  const canSaveProfile =
-    (profileDirty || !!initialReading) &&
+  const unclear = draftPreview
+    ? readingAreas
+        .filter(
+          (area) =>
+            draftPreview.regions.find((digit) => digit.id === area.id)?.digit ==
+            null,
+        )
+        .map((area) => area.id)
+    : [];
+  const accepted =
+    acceptedUnclear.context === draftContext &&
+    acceptedUnclear.profile === profile
+      ? acceptedUnclear.ids
+      : [];
+  // A complete reading also confirms its decimal places. A single digit between
+  // two numbers can be confirmed by a person, but not a photo without a meter.
+  const readable =
+    !!displayedValue || (unclear.length === 1 && accepted.includes(unclear[0]));
+  const profileChanged = profileDirty || !!initialReading;
+  const canSave =
+    (profileChanged || photoSettingsDirty) &&
     !!selectedCapture &&
-    // Accepting a complete reading also confirms its decimal places.
-    (pendingUncertain.length === 0 || (!lightMode && !!displayedValue)) &&
-    proposalStatus !== "loading" &&
+    lightChecked &&
+    readable &&
     orientationPreview === 0 &&
     !regionDraft &&
-    (!proposal || !lightMode) &&
-    ((!profile.length &&
-      !savedHasRegions &&
-      !proposal &&
-      savedOrientation !== `${rotation}/${flipHorizontal}/${flipVertical}`) ||
-      (!gaps &&
-        missingDigits.length === 0 &&
-        landmarkCount !== 1 &&
-        landmarkCount <= 2 &&
-        !!readingAreas.length));
+    !gaps &&
+    !missingDigits.length &&
+    landmarkCount !== 1 &&
+    landmarkCount <= 2;
   const saveInterval = async (seconds: number) => {
     if (!meter) throw new Error(t("Select a meter"));
 
@@ -2463,44 +2542,39 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         ? "Detecting reading areas…"
         : "";
   const saveSettings = async () => {
-    if (
-      savingSettingsRef.current ||
-      photoSettingsPendingRef.current ||
-      busy ||
-      capturing
-    )
-      return;
+    if (savingSettingsRef.current || busy || capturing || !canSave) return;
     savingSettingsRef.current = true;
     setSavingSettings(true);
     setBusy(true);
     setError("");
     setNotice("");
-    const errors: string[] = [];
     // Accepting the first reading completes the setup and starts automatic reading.
     const finishing =
-      firstSetup && canSaveProfile && !!proposal && !!displayedValue;
+      firstSetup && profileChanged && !!proposal && !!displayedValue;
     const interval = meter?.interval_seconds || 300;
     try {
-      if (photoSettingsDirty) {
-        try {
-          await photoSettingsRef.current?.save();
-          // Continue with a real photo that shows the saved light.
-          setRetake(true);
-        } catch (e) {
-          errors.push((e as Error).message);
-        }
+      if (profileChanged) {
+        await saveProfile();
+        if (finishing) await saveInterval(interval);
+      } else if (meter) {
+        await api(`/meters/${meter.id}/photo-settings`, {
+          method: "PUT",
+          body: JSON.stringify({
+            capture_id: activeCapture,
+            trial_id: trialId,
+            accepted_unclear: accepted,
+            regions: profile,
+            rotation,
+            flip_horizontal: flipHorizontal,
+            flip_vertical: flipVertical,
+          }),
+        });
+        photoSettingsRef.current?.saved();
+        // Continue with a real photo that shows the saved light.
+        setRetake(true);
       }
-      if (canSaveProfile) {
-        try {
-          await saveProfile(finishing);
-          if (finishing) await saveInterval(interval);
-          await refresh();
-        } catch (e) {
-          errors.push((e as Error).message);
-        }
-      }
-      if (errors.length) setError(errors.join(" "));
-      else if (finishing && meter && activeMeterRef.current === meter.id) {
+      await refresh();
+      if (finishing && meter && activeMeterRef.current === meter.id) {
         configure(false);
         setCalibration(false);
         setFeedback({
@@ -2514,24 +2588,25 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         });
       } else
         setNotice(
-          canSaveProfile && !photoSettingsDirty && profile.length
+          profileChanged && !photoSettingsDirty
             ? "Reading areas saved."
             : "Settings saved.",
-          Boolean(
-            canSaveProfile &&
-              displayedValue &&
-              readingAreas.length &&
-              !meter?.enabled,
-          ),
+          profileChanged && !!displayedValue && !meter?.enabled,
         );
+    } catch (e) {
+      setError((e as Error).message);
     } finally {
       savingSettingsRef.current = false;
       setSavingSettings(false);
       setBusy(false);
     }
   };
-  const reviewing = !!proposal && !lightMode;
-  const shownImage = (lightMode && trial) || image;
+  const shownTrial =
+    (photoSettingsDirty || retake || capturing) &&
+    trial?.orientation === orientationQuery
+      ? trial
+      : null;
+  const shownImage = image && (shownTrial?.url ?? image);
   const settingUp =
     firstSetup &&
     !cameraUnavailable &&
@@ -2542,25 +2617,57 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       (detecting && redetectedCapture !== activeCapture) ||
       (!!selectedCapture && attemptedProposal.current !== proposalContext));
   const recognizing =
-    !missingDigits.length &&
-    landmarkCount !== 1 &&
-    !draftPreview &&
-    !draftError;
-  const areaProblem = missingDigits.length
-    ? t("Mark the missing positions: {values}.", {
-        values: new Intl.ListFormat(locale).format(
-          missingDigits.map((p) => placeValue(p) + " " + meter?.unit),
-        ),
-      })
-    : landmarkCount === 1
-      ? t("Add a second fixed landmark before saving.")
-      : displayedValue
-        ? ""
-        : draftError
-          ? t("Recognition unavailable")
-          : !draftPreview
-            ? t("Recognizing…")
-            : t("Check the unclear digits in the photo.");
+    !!readingAreas.length && canRecognizeDraft && !draftPreview && !draftError;
+  const resetHint = photoSettingsDirty && !lightEditing;
+  // Says why saving is not possible and what to do next.
+  const saveProblem = regionDraft
+    ? t("Finish the open frame first.")
+    : resetHint && !lightChecked
+      ? t(
+          "There is no photo in this light yet. Take a new photo or reset the controls.",
+        )
+      : !readingAreas.length
+        ? t(
+            resetHint
+              ? "The meter is not readable in this light. Reset the controls or try another setting."
+              : "No reading areas yet. Detect them automatically or mark them yourself.",
+          )
+        : missingDigits.length
+          ? t("Mark the missing positions: {values}.", {
+              values: new Intl.ListFormat(locale).format(
+                missingDigits.map((p) => placeValue(p) + " " + meter?.unit),
+              ),
+            })
+          : landmarkCount === 1
+            ? t("Add a second fixed landmark before saving.")
+            : readable
+              ? ""
+              : unclear.length === 1
+                ? t(
+                    "One digit is unclear. Compare it with your meter and confirm the position.",
+                  )
+                : t(
+                    resetHint
+                      ? "The meter is not readable in this light. Reset the controls or try another setting."
+                      : "The meter is not readable. Take a new photo or adjust the frames.",
+                  );
+  const detectedValue = photoWait ? (
+    <BusyStatus label={t(photoWait)} />
+  ) : recognizing || lightEditing ? (
+    <BusyStatus label={t("Recognizing…")} />
+  ) : displayedValue && lightChecked ? (
+    <p className="area-suggestion-value" role="status">
+      {reading(displayedValue)} {meter?.unit}
+    </p>
+  ) : (
+    <p className="area-review-status warning" role="status">
+      {t(
+        unclear.length === 1
+          ? "Check the unclear digits in the photo."
+          : "Not readable",
+      )}
+    </p>
+  );
   const viewToggle = areaView && !!profile.length && (
     <button
       type="button"
@@ -2606,15 +2713,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     <button
       className="button primary"
       onClick={() => void saveSettings()}
-      disabled={
-        !connectedCamera ||
-        busy ||
-        !!photoWait ||
-        photoSettingsPending ||
-        (reviewing ? !canSaveProfile : !canSaveProfile && !photoSettingsDirty)
-      }
+      disabled={!connectedCamera || busy || !!photoWait || !canSave}
     >
-      {t(reviewing ? "Looks right, accept" : "Save settings")}
+      {t("Save settings")}
     </button>
   );
   const photoProgress = photoWait && (
@@ -2626,13 +2727,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     <button
       type="button"
       className="button secondary small"
-      disabled={
-        busy || !!photoWait || photoSettingsPending || cameraUnavailable
-      }
+      disabled={busy || !!photoWait || cameraUnavailable}
       onClick={async () => {
         try {
-          if (lightMode && photoSettingsDirty)
-            photoSettingsRef.current?.tryAgain();
+          if (photoSettingsDirty) photoSettingsRef.current?.tryAgain();
           else await capture();
         } catch (e) {
           setError((e as Error).message);
@@ -3231,7 +3329,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                 )}
                 <fieldset
                   className="calibration-lock"
-                  disabled={busy || photoSettingsPending || !connectedCamera}
+                  disabled={busy || !connectedCamera}
                 >
                   <div className="workspace-grid calibration-grid">
                     <section className="panel image-panel">
@@ -3243,7 +3341,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                           <strong>{t("Photo")}</strong>
                           {selectedCapture && (
                             <span>
-                              {lightMode && trial
+                              {shownTrial
                                 ? t(
                                     photoSettingsDirty
                                       ? "Trial photo, not saved yet"
@@ -3570,6 +3668,12 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                         </button>
                       </div>
                       <div hidden={!lightMode}>
+                        {lightMode && !!readingAreas.length && (
+                          <section className="area-suggestion-review light-review">
+                            <h3>{t("Detected value")}</h3>
+                            {detectedValue}
+                          </section>
+                        )}
                         {camera?.native_host ? (
                           <PhotoControls
                             key={camera.id}
@@ -3577,7 +3681,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                             deviceId={camera.id}
                             settingsRef={photoSettingsRef}
                             onDirtyChange={setPhotoSettingsDirty}
-                            onPendingChange={onPhotoSettingsPending}
+                            onEditing={setLightEditing}
+                            readableSettings={readableLight}
                             onTry={tryPhoto}
                             dim={camera.dimmable}
                             autonomous={camera.autonomous_capture}
@@ -3632,23 +3737,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                               proposal ? (
                                 <section className="area-suggestion-review">
                                   <h3>{t("Does this look right?")}</h3>
-                                  {displayedValue && !areaProblem ? (
-                                    <p
-                                      className="area-suggestion-value"
-                                      role="status"
-                                    >
-                                      {reading(displayedValue)} {meter?.unit}
-                                    </p>
-                                  ) : recognizing ? (
-                                    <BusyStatus label={areaProblem} />
-                                  ) : (
-                                    <p
-                                      className="area-review-status warning"
-                                      role="status"
-                                    >
-                                      {areaProblem}
-                                    </p>
-                                  )}
+                                  {detectedValue}
                                   <p>
                                     {t(
                                       showResult
@@ -3656,36 +3745,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                         : "Move the frames in the photo or the digits above.",
                                     )}
                                   </p>
-                                  {savingSettings && (
-                                    <BusyStatus label={t("Saving settings…")} />
-                                  )}
                                   <div className="proposal-actions">
-                                    {pendingUncertain.length > 0 &&
-                                      !displayedValue &&
-                                      !!(draftPreview || draftError) && (
-                                        <button
-                                          type="button"
-                                          className="button secondary small"
-                                          onClick={() =>
-                                            setProposal(
-                                              (current) =>
-                                                current && {
-                                                  ...current,
-                                                  confirmed: [
-                                                    ...current.uncertain,
-                                                  ],
-                                                },
-                                            )
-                                          }
-                                        >
-                                          {t(
-                                            pendingUncertain.length === 1
-                                              ? "Confirm position"
-                                              : "Confirm positions",
-                                          )}
-                                        </button>
-                                      )}
-                                    {saveButton}
                                     {viewToggle}
                                     <button
                                       type="button"
@@ -3751,7 +3811,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                     ].join(" ")}
                                   >
                                     <image
-                                      href={image}
+                                      href={shownImage}
                                       width={imageBox.width}
                                       height={imageBox.height}
                                     />
@@ -3847,39 +3907,70 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                         </section>
                       </div>
                     </aside>
-                    <div className="calibration-footer" hidden={reviewing}>
-                      {reviewing ? null : lightMode ? (
-                        <>
-                          {savingSettings && (
-                            <BusyStatus label={t("Saving settings…")} />
+                    <div className="calibration-footer">
+                      {savingSettings || photoWait || recognizing ? (
+                        <BusyStatus
+                          label={t(
+                            savingSettings
+                              ? "Saving settings…"
+                              : photoWait || "Recognizing…",
                           )}
-                          {saveButton}
-                        </>
+                        />
                       ) : (
+                        selectedCapture &&
+                        loadedProfile === meter?.id &&
+                        !lightEditing &&
+                        !alignmentCandidate && (
+                          <div
+                            className={
+                              "digit-status " +
+                              (saveProblem ? "warning" : "ready")
+                            }
+                            role="status"
+                          >
+                            {saveProblem ||
+                              (displayedValue
+                                ? t("Preview · {value}", {
+                                    value:
+                                      reading(displayedValue) +
+                                      " " +
+                                      meter?.unit,
+                                  })
+                                : t(
+                                    "One digit is unclear. You confirmed its position.",
+                                  ))}
+                          </div>
+                        )
+                      )}
+                      {!photoWait && !recognizing && !savingSettings && (
                         <>
-                          {(profileDirty || !!profile.length) && (
-                            <div
-                              className={
-                                "digit-status " +
-                                (areaProblem ? "warning" : "ready")
-                              }
-                              role="status"
+                          {resetHint && saveProblem && !lightMode && (
+                            <button
+                              type="button"
+                              className="button secondary"
+                              onClick={() => photoSettingsRef.current?.reset()}
                             >
-                              {areaProblem ||
-                                t("Preview · {value}", {
-                                  value:
-                                    reading(displayedValue!) +
-                                    " " +
-                                    meter?.unit,
-                                })}
-                            </div>
+                              {t("Reset controls")}
+                            </button>
                           )}
-                          {savingSettings && (
-                            <BusyStatus label={t("Saving settings…")} />
+                          {saveProblem && unclear.length === 1 && (
+                            <button
+                              type="button"
+                              className="button secondary"
+                              onClick={() =>
+                                setAcceptedUnclear({
+                                  context: draftContext,
+                                  profile,
+                                  ids: unclear,
+                                })
+                              }
+                            >
+                              {t("Confirm position")}
+                            </button>
                           )}
-                          {saveButton}
                         </>
                       )}
+                      {saveButton}
                     </div>
                   </div>
                 </fieldset>
