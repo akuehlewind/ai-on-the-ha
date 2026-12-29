@@ -43,7 +43,7 @@ from backend.recognition.proposals import suggest_regions
 from backend.recognition.templates import signature
 from firmware.generator import BOARD_PROFILES
 
-from . import diagnostics, native_camera, retention
+from . import camera_networks, diagnostics, native_camera, retention
 from .analysis_store import AnalysisError, AnalysisStore, reading_limit
 from .builds import FIRMWARE_VERSION, Builds, BuildStatus, Network, hostname, newer_than
 from .config import Settings
@@ -570,6 +570,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     local_pairing = config.local_camera and not config.ingress and not config.camera_networks
     builds = Builds(config.data_dir)
     credentials = Credentials(builds.keys)
+    detected_networks: list[str] = []
     camera_capture_locks = defaultdict(Lock)
     # Background access pauses while a photo waits for its camera.
     waiting_photos: Counter[str] = Counter()
@@ -618,6 +619,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     tasks: list[asyncio.Task[None]] = []
     deleting_cameras: set[str] = set()
 
+    def allowed_networks() -> list[str]:
+        # A configured value always replaces the detected networks.
+        return config.camera_networks or detected_networks
+
+    async def detect_networks() -> None:
+        networks = await asyncio.to_thread(camera_networks.detect)
+        # Keep the last known networks while the Supervisor does not answer.
+        if networks is not None:
+            detected_networks[:] = networks
+
+    async def monitor_networks() -> None:
+        while True:
+            await asyncio.sleep(600 if detected_networks else 30)
+            await detect_networks()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         nonlocal capture_loop
@@ -628,6 +644,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             (now(),),
         )
         store.execute("UPDATE update_plans SET result='interrupted' WHERE result='running'")
+        if config.ingress and not config.camera_networks:
+            await detect_networks()
+            tasks.append(asyncio.create_task(monitor_networks()))
         tasks.append(asyncio.create_task(monitor_camera_reachability()))
         if config.worker_enabled:
             queued = store.rows("SELECT id FROM jobs WHERE state='queued' ORDER BY created_at")
@@ -867,7 +886,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "version": APP_VERSION,
             "recognition_available": True,
-            "camera_networks_configured": bool(config.camera_networks),
+            "camera_networks_configured": bool(allowed_networks()),
             "features": {
                 "image_upload": False,
                 "calibration": True,
@@ -920,7 +939,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def allowed(host):
         address = ipaddress.ip_address(host)
-        return any(address in ipaddress.ip_network(n, strict=False) for n in config.camera_networks)
+        return any(address in ipaddress.ip_network(n, strict=False) for n in allowed_networks())
 
     @app.get("/api/v1/devices/{device_id}/photo-settings", dependencies=[Depends(auth)])
     def photo_settings(device_id: str) -> PhotoSettings:
@@ -1478,7 +1497,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/v1/devices/{device_id}/discover", dependencies=[Depends(auth)])
     async def discover_camera(device_id: str) -> CameraAddress:
         item("devices", device_id, "Device")
-        if not local_pairing and not config.camera_networks:
+        if not local_pairing and not allowed_networks():
             raise HTTPException(422, "Allow this camera network in the app settings first.")
         saved_host = native_host(device_id)
         if saved_host and (local_pairing or allowed(saved_host)):
@@ -1662,7 +1681,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 except (OSError, TimeoutError):
                     return "offline"
                 return "address_reachable"
-            if not local_pairing and not config.camera_networks:
+            if not local_pairing and not allowed_networks():
                 return "unknown"
             try:
                 key = builds.identity(device_id)["api_encryption_key"]

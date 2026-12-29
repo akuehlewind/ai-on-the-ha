@@ -20,7 +20,10 @@ class ReleasePreparationTests(unittest.TestCase):
             self.assertIn("ingress: true", config)
             self.assertIn("ingress_port: 8099", config)
             self.assertNotIn("api_token", config)
-            self.assertIn("camera_networks: str", config)
+            self.assertIn("camera_networks: str?", config)
+            # Needed to read which network Home Assistant is connected to.
+            self.assertIn("hassio_api: true", config)
+            self.assertNotIn("hassio_role", config)
             self.assertNotIn("\nmap:", config)
             self.assertIn(
                 "https://github.com/ExampleOwner/meter-addon",
