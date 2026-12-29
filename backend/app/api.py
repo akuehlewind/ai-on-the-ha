@@ -495,6 +495,28 @@ export default null;
 """
 
 
+CAPTURE_ERRORS = (
+    (native_camera.CameraUnavailable, "camera_unreachable"),
+    (native_camera.CameraIdentityError, "camera_identity_mismatch"),
+    (native_camera.CameraAuthenticationError, "camera_key_rejected"),
+    (native_camera.InvalidCameraImage, "camera_invalid_jpeg"),
+    (native_camera.LightCaptureError, "light_capture_failed"),
+    (native_camera.LitPhotoTimeout, "lit_photo_timeout"),
+    (native_camera.PhotoDisconnected, "photo_disconnected"),
+    (native_camera.CaptureDeadline, "capture_deadline"),
+    (native_camera.PhotoTimeout, "photo_timeout"),
+)
+
+
+def capture_error_code(exc: Exception) -> str:
+    """Name the reason of a failed photo for the interface."""
+    for kind, code in CAPTURE_ERRORS:
+        if isinstance(exc, kind):
+            return code
+    known = {"camera_network_denied", "image_too_large"}
+    return str(exc) if str(exc) in known else "snapshot_failed"
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings()
     config.data_dir.mkdir(parents=True, exist_ok=True)
@@ -856,6 +878,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.put("/api/v1/devices/{device_id}/photo-settings", dependencies=[Depends(auth)])
     def save_photo_settings(device_id: str, body: PhotoSettings) -> PhotoSettings:
+        check_photo_settings(device_id, body)
+        store.execute(
+            "INSERT OR REPLACE INTO photo_settings VALUES(?,?)", (device_id, body.model_dump_json())
+        )
+        notify_capture_config()
+        return body
+
+    def check_photo_settings(device_id: str, body: PhotoSettings):
         device = item("devices", device_id, "Device")
         profile = BOARD_PROFILES.get(device["board"])
         if body.flash and (not profile or profile.led_pin is None):
@@ -865,11 +895,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(409, "Connect a camera first.")
         if body.flash not in (0, 100) and not supports_dimming(identity["version"]):
             raise HTTPException(409, "Update camera firmware to adjust light intensity.")
-        store.execute(
-            "INSERT OR REPLACE INTO photo_settings VALUES(?,?)", (device_id, body.model_dump_json())
+
+    # The last unprocessed photo of each camera, to show other picture settings without a new one.
+    raw_photos: dict[str, tuple[dict[str, int], float, bytes]] = {}
+
+    @app.post(
+        "/api/v1/devices/{device_id}/trial-photo",
+        dependencies=[Depends(auth)],
+        response_class=Response,
+        responses={200: {"content": {"image/jpeg": {}}}},
+    )
+    def trial_photo(
+        device_id: str,
+        body: PhotoSettings,
+        rotation: Annotated[int, Query(ge=-180, le=180)] = 0,
+        flip_horizontal: bool = False,
+        flip_vertical: bool = False,
+    ):
+        """Show the effect of photo settings without saving them or storing the photo."""
+        check_photo_settings(device_id, body)
+        host = native_host(device_id)
+        if not (local_pairing or allowed(host)):
+            raise HTTPException(409, "Connect a camera first.")
+        raw = raw_photos.get(device_id)
+        if raw and raw[0] == body.device_parameters(0) and monotonic() - raw[1] < 300:
+            image = body.enhance(decode_jpeg(raw[2]))
+        else:
+            for attempt in range(2):
+                try:
+                    _, image, _ = camera_image(device_id, host, settings=body)
+                    break
+                except native_camera.CameraError as exc:
+                    brief = (native_camera.PhotoDisconnected, native_camera.CameraUnavailable)
+                    if attempt or not isinstance(exc, brief):
+                        code = capture_error_code(exc)
+                        raise HTTPException(502, {"code": code, "message": str(exc)}) from exc
+        return Response(
+            encode_jpeg(orient(image, rotation, flip_horizontal, flip_vertical)),
+            media_type="image/jpeg",
         )
-        notify_capture_config()
-        return body
 
     def notify_capture_config():
         # Synchronous FastAPI handlers run outside the scheduler's event loop.
@@ -946,6 +1010,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             original = decode_jpeg(data)
         except ImageError as exc:
             raise native_camera.InvalidCameraImage("The camera sent an invalid JPEG.") from exc
+        if not pairing:
+            raw_photos[device_id] = settings.device_parameters(0), monotonic(), data
         image = settings.enhance(original)
         if image is not original:
             data = encode_jpeg(image)
@@ -994,6 +1060,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         notify_capture_config()
         return data, image, frame.version
 
+    def fully_read(image, regions):
+        frame = Frame("", "", 0, tuple(regions), image, image, (), datetime_now(), None, None)
+        return all(region.digit is not None for region in analyze(frame).regions)
+
+    def has_reading_areas(image):
+        upright = detect_orientation(image)
+        return bool(suggest_regions(orient(image, *upright, False) if upright else image)[0])
+
     def improve_first_photos(meter, host, photo):
         """Find usable light during setup, unless the controls were already adjusted."""
         device_id = meter["device_id"]
@@ -1006,8 +1080,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             or not native_camera.supports_autonomous_capture(identity["version"])
         ):
             return photo
+        kept = photo, settings
         for _ in range(2):
             better = settings.corrected_for(photo[1])
+            guess = better is None
+            if guess:
+                if has_reading_areas(photo[1]):
+                    break
+                better = settings.other_light()
             if better is None:
                 break
             try:
@@ -1016,6 +1096,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 logger.warning("Light correction stopped, the previous photo is kept")
                 break
             settings = better
+            # Different light is only an attempt, so it has to show the meter.
+            if not guess or has_reading_areas(photo[1]):
+                kept = photo, settings
+        photo, settings = kept
         if settings != PhotoSettings(flash=100):
             with store.lock:
                 # Do not overwrite a change made while the photos were taken.
@@ -2366,6 +2450,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if tilt > 3 or upright[1] != body.flip_horizontal or body.flip_vertical:
                 chosen = *upright, False
         regions, uncertain = suggest_regions(orient(image, *chosen))
+        if auto_orient and regions and not fully_read(orient(image, *chosen), regions):
+            # A digit at the edge of legibility is often clear after a slightly different turn.
+            for step in (1, -1, 2):
+                turned = (chosen[0] + step + 180) % 360 - 180, *chosen[1:]
+                candidate = orient(image, *turned)
+                other, open_places = suggest_regions(candidate)
+                if len(other) == len(regions) and fully_read(candidate, other):
+                    chosen, regions, uncertain = turned, other, open_places
+                    break
         orientation = None
         if chosen != current:
             orientation = PhotoOrientation(rotation=chosen[0], flip_horizontal=chosen[1])
@@ -2813,30 +2906,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         processed - frame_ready,
                     )
             except Exception as exc:
-                if isinstance(exc, native_camera.CameraUnavailable):
-                    code = "camera_unreachable"
-                elif isinstance(exc, native_camera.CameraIdentityError):
-                    code = "camera_identity_mismatch"
-                elif isinstance(exc, native_camera.CameraAuthenticationError):
-                    code = "camera_key_rejected"
-                elif isinstance(exc, native_camera.InvalidCameraImage):
-                    code = "camera_invalid_jpeg"
-                elif isinstance(exc, native_camera.LightCaptureError):
-                    code = "light_capture_failed"
-                elif isinstance(exc, native_camera.LitPhotoTimeout):
-                    code = "lit_photo_timeout"
-                elif isinstance(exc, native_camera.PhotoDisconnected):
-                    code = "photo_disconnected"
-                elif isinstance(exc, native_camera.CaptureDeadline):
-                    code = "capture_deadline"
-                elif isinstance(exc, native_camera.PhotoTimeout):
-                    code = "photo_timeout"
-                else:
-                    code = (
-                        str(exc)
-                        if str(exc) in {"camera_network_denied", "image_too_large"}
-                        else "snapshot_failed"
-                    )
+                code = capture_error_code(exc)
                 logger.warning(
                     "Snapshot capture failed (%s)", code, extra={"job_id": jid, "error_code": code}
                 )

@@ -1,3 +1,4 @@
+import { BusyStatus } from "./BusyStatus";
 import { ChoiceCard, ChoiceCardText } from "./ChoiceCard";
 import { Modal as GuidedModal } from "./Modal";
 import { InputField } from "./FormField";
@@ -98,6 +99,7 @@ export function Firmware({
   const [error, setError] = useState("");
   const [dismissedBuild, dismissBuild] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [task, setTask] = useState("");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [discardError, setDiscardError] = useState("");
   const [percent, setPercent] = useState<number>();
@@ -171,6 +173,7 @@ export function Firmware({
     const exit = action === "discard" ? onDiscardSetup : onKeepSetup;
     if (busy || !exit) return;
     setBusy(true);
+    setTask(action === "keep" ? "Saving…" : "Deleting…");
     setError("");
     setDiscardError("");
     try {
@@ -242,6 +245,7 @@ export function Firmware({
     )
       return;
     setBusy(true);
+    setTask("Starting…");
     setError("");
     try {
       const started = await api<FirmwareState>(
@@ -283,6 +287,7 @@ export function Firmware({
   const cancelBuild = async () => {
     if (!state?.cancellable || !state.build_id || busy) return;
     setBusy(true);
+    setTask("Stopping…");
     setError("");
     try {
       const result = await api<FirmwareState>(
@@ -304,6 +309,7 @@ export function Firmware({
   const download = async () => {
     if (!state?.build_id) return;
     setBusy(true);
+    setTask("Preparing download…");
     setError("");
     try {
       const blob = await api<Blob>(
@@ -343,6 +349,7 @@ export function Firmware({
     const { signal } = controller;
     flashOperation.current = controller;
     setBusy(true);
+    setTask("");
     setError("");
     setProgress(t("Choose the device's USB serial port…"));
     setPercent(undefined);
@@ -504,6 +511,7 @@ export function Firmware({
       return;
     }
     setBusy(true);
+    setTask("");
     setError("");
     confirmHost(null);
     setProgress(
@@ -809,6 +817,7 @@ export function Firmware({
             )}
             {building && state.cancellable && !wireless && (
               <div className="modal-actions">
+                {busy && task && <BusyStatus label={t(task)} />}
                 <Button
                   className="button secondary"
                   onPress={cancelBuild}
@@ -829,8 +838,14 @@ export function Firmware({
                   </Button>
                 </div>
               )}
+            {!state && !error && (
+              <p>
+                <BusyStatus label={t("Loading…")} />
+              </p>
+            )}
             {!operating && (
               <div className="modal-actions">
+                {busy && task && <BusyStatus label={t(task)} />}
                 {onKeepSetup && step !== "install" && (
                   <Button
                     className="text-button firmware-defer"
@@ -858,6 +873,7 @@ export function Firmware({
                     isDisabled={blocked || !state}
                     onPress={async () => {
                       setBusy(true);
+                      setTask("Loading…");
                       try {
                         if (!(await onPrevious()))
                           setError(t("Could not return to board selection."));
@@ -1044,6 +1060,7 @@ export function Firmware({
             />
           )}
           <div className="modal-actions">
+            {busy && <BusyStatus label={t("Deleting…")} />}
             <Button
               className="button secondary"
               autoFocus

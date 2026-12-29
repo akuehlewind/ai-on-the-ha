@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Clock, Wifi } from "lucide-react";
+import { BusyStatus } from "./BusyStatus";
 import { AlertBanner } from "./AlertBanner";
 import { FormField, InputField } from "./FormField";
 import { IconHeading } from "./IconHeading";
@@ -130,12 +131,14 @@ export function FirmwareSettings({ api }: { api: Api }) {
         />
       )}
       {busy && (
-        <p role="status">
-          {t(
-            operation === "load"
-              ? "Loading update settings…"
-              : "Saving update settings…",
-          )}
+        <p>
+          <BusyStatus
+            label={t(
+              operation === "load"
+                ? "Loading update settings…"
+                : "Saving update settings…",
+            )}
+          />
         </p>
       )}
     </>
@@ -224,6 +227,11 @@ export function FirmwareSettings({ api }: { api: Api }) {
           )}
         </div>
         {operation === "save" && feedbackArea === "network" && feedback}
+        {busy && operation === "load" && (
+          <p>
+            <BusyStatus label={t("Loading…")} />
+          </p>
+        )}
         {settings && (
           <>
             {!!settings.legacy_saved && !settings.saved && (
@@ -291,6 +299,7 @@ export function FirmwareSettings({ api }: { api: Api }) {
               )}
             </p>
             <div className="modal-actions">
+              {busy && <BusyStatus label={t("Deleting…")} />}
               <button
                 type="button"
                 className="button secondary"

@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { Camera } from "lucide-react";
+import { BusyStatus } from "./BusyStatus";
 import { t } from "./i18n";
 const stageRatio = 1.55;
 type Box = { x: number; y: number; width: number; height: number };
@@ -196,8 +197,12 @@ export function Photo({
       }
     />
   ) : showStatus ? (
-    <p role="status">
-      {t(failed ? "Photo could not be loaded." : "Loading photo…")}
+    <p role={failed ? "status" : undefined}>
+      {failed ? (
+        t("Photo could not be loaded.")
+      ) : (
+        <BusyStatus label={t("Loading photo…")} />
+      )}
     </p>
   ) : (
     <div className="device-icon">

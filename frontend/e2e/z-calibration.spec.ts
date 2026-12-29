@@ -335,7 +335,7 @@ test("insert a digit between assignments and show a new reference directly witho
   await button("Light and picture").click();
   const take = button("Take new photo");
   const picker = page.locator(".reference-head");
-  const progress = page.locator(".capture-progress");
+  const progress = page.locator(".photo-progress");
   const greenNotice = page.locator(".alert.success");
   const stage = page.locator(".image-stage");
   await expect(picker).toHaveAttribute("data-capture-id", original.id);
@@ -537,9 +537,9 @@ test("camera setup keeps a 4:3 reference and its frames aligned on desktop and m
       expect(tools.y).toBeGreaterThan(bounds.y + bounds.height);
     }
   }
-  await page.locator(".camera-tabs button").first().click();
-  await expect(page.locator(".roi-box.overview-region")).toHaveCount(1);
   await page.locator(".camera-tabs button").last().click();
+  await expect(page.locator(".roi-box.overview-region")).toHaveCount(1);
+  await page.locator(".camera-tabs button").first().click();
   await expect(page.locator(".automatic-reading")).toBeVisible();
   await expect(page.locator(".sidebar")).toHaveCount(1);
   await expect(page.locator(".roi-box")).toBeVisible();

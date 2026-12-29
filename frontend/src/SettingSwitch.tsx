@@ -1,5 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { Switch } from "react-aria-components";
+import { BusyStatus } from "./BusyStatus";
+import { t } from "./i18n";
 
 export function SettingSwitch({
   label,
@@ -8,6 +10,7 @@ export function SettingSwitch({
   compact = false,
   enabled,
   busy,
+  saving = false,
   change,
 }: {
   label: string;
@@ -16,6 +19,7 @@ export function SettingSwitch({
   compact?: boolean;
   enabled: boolean;
   busy: boolean;
+  saving?: boolean;
   change: (enabled: boolean) => void;
 }) {
   const labelId = useId();
@@ -44,6 +48,7 @@ export function SettingSwitch({
           </span>
         )}
       </span>
+      {saving && <BusyStatus compact label={t("Saving…")} />}
       <span className="switch-track" aria-hidden="true">
         <span className="switch-thumb" />
       </span>

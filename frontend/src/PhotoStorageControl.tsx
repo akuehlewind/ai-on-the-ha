@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { HardDrive } from "lucide-react";
+import { BusyStatus } from "./BusyStatus";
+import { AlertBanner } from "./AlertBanner";
 import { IconHeading } from "./IconHeading";
 import { SelectField } from "./SelectField";
 import { reading, t } from "./i18n";
@@ -12,6 +14,7 @@ export function PhotoStorageControl({ api }: { api: Api }) {
   const [storage, setStorage] = useState<Storage | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
   const [reload, setReload] = useState(0);
   useEffect(() => {
     let active = true;
@@ -36,6 +39,7 @@ export function PhotoStorageControl({ api }: { api: Api }) {
 
   async function change(value: string) {
     setBusy(true);
+    setSaved(false);
     setError("");
     try {
       setStorage(
@@ -44,6 +48,7 @@ export function PhotoStorageControl({ api }: { api: Api }) {
           body: JSON.stringify({ keep_per_meter: Number(value) }),
         }),
       );
+      setSaved(true);
     } catch {
       setError("Could not save photo storage. Reload to check the setting.");
     } finally {
@@ -84,15 +89,26 @@ export function PhotoStorageControl({ api }: { api: Api }) {
         )}
       </p>
       {busy && (
-        <p role="status">
-          {t(
-            storage ? "Saving storage settings…" : "Loading storage settings…",
-          )}
+        <p>
+          <BusyStatus
+            label={t(
+              storage
+                ? "Saving storage settings…"
+                : "Loading storage settings…",
+            )}
+          />
         </p>
       )}
+      {saved && (
+        <AlertBanner
+          kind="success"
+          message="Settings saved."
+          dismiss={() => setSaved(false)}
+        />
+      )}
       {error && (
-        <div role="alert">
-          <p>{t(error)}</p>
+        <div>
+          <AlertBanner kind="danger" message={error} />
           <button
             type="button"
             className="text-button"

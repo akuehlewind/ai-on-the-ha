@@ -3,6 +3,7 @@ import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { SettingSwitch } from "./SettingSwitch";
 import { Sun } from "lucide-react";
 import { Button } from "react-aria-components";
+import { BusyStatus } from "./BusyStatus";
 import { t } from "./i18n";
 import type { components } from "./generated-api";
 type Options = components["schemas"]["PhotoSettings"];
@@ -13,7 +14,7 @@ type Props = {
 };
 export type PhotoControlsHandle = {
   save: () => Promise<void>;
-  takePhoto: () => Promise<void>;
+  tryAgain: () => void;
 };
 
 export function PhotoControls({
@@ -23,22 +24,21 @@ export function PhotoControls({
   autonomous,
   light = true,
   disabled,
-  capture,
   photoId,
   settingsRef,
   onDirtyChange,
   onPendingChange,
-  onPreparingPhoto,
+  onTry,
 }: Props & {
   settingsRef: React.Ref<PhotoControlsHandle>;
   onDirtyChange: (dirty: boolean) => void;
   onPendingChange: (pending: boolean) => void;
-  onPreparingPhoto: (pending: boolean) => void;
+  /** Asks for a photo with these unsaved controls, or none for the saved ones. */
+  onTry: (settings: Options | null) => void;
   dim: boolean;
   autonomous?: boolean;
   light?: boolean;
   disabled: boolean;
-  capture: () => Promise<void>;
   photoId?: string;
 }) {
   const url = "/devices/" + deviceId + "/photo-settings";
@@ -77,6 +77,45 @@ export function PhotoControls({
     return () => onDirtyChange(false);
   }, [dirty, onDirtyChange]);
 
+  // Show the effect once a control was released. Quick changes give one photo.
+  const [held, hold] = useState(false);
+  const form = useRef<HTMLFieldSetElement>(null);
+  const focused = useRef<HTMLElement | null>(null);
+  const tried = useRef<Options>();
+  useEffect(() => {
+    if (!held) return;
+    const release = () => hold(false);
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    return () => {
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+    };
+  }, [held]);
+  useEffect(() => {
+    if (held || !settings || settings === tried.current) return;
+    if (!dirty) {
+      // Saving keeps the trial photo until the next real one.
+      if (tried.current && settings !== savedSettings) onTry(null);
+      tried.current = undefined;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      tried.current = settings;
+      focused.current = form.current?.contains(document.activeElement)
+        ? (document.activeElement as HTMLElement)
+        : null;
+      onTry(settings);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [settings, savedSettings, dirty, held, onTry]);
+  // Waiting for the photo disables the controls, which drops the keyboard focus.
+  useEffect(() => {
+    if (disabled || !focused.current) return;
+    if (document.activeElement === document.body) focused.current.focus();
+    focused.current = null;
+  }, [disabled]);
+
   async function saveSettings() {
     if (!dirty) return;
     const saved = await api<Options>(url, {
@@ -86,26 +125,23 @@ export function PhotoControls({
     set(saved);
     setSavedSettings(saved);
   }
-  async function run(takePhoto: boolean) {
+  async function save() {
     if (pendingRef.current) return;
     pendingRef.current = true;
     wait(true);
     onPendingChange(true);
-    if (takePhoto) onPreparingPhoto(true);
     fail("");
     try {
       await saveSettings();
-      if (takePhoto) await capture();
     } finally {
       pendingRef.current = false;
       wait(false);
       onPendingChange(false);
-      if (takePhoto) onPreparingPhoto(false);
     }
   }
   useImperativeHandle(settingsRef, () => ({
-    save: () => run(false),
-    takePhoto: () => run(true),
+    save,
+    tryAgain: () => settings && onTry({ ...settings }),
   }));
   const slider = (
     key: "flash" | "brightness" | "contrast" | "sharpness",
@@ -118,6 +154,7 @@ export function PhotoControls({
         {label} <output>{settings[key]} %</output>
         <input
           type="range"
+          aria-label={label}
           min={min}
           max={max}
           value={settings[key]}
@@ -130,8 +167,21 @@ export function PhotoControls({
       <h2>
         <Sun size="1rem" /> {t("Light and picture")}
       </h2>
+      {!settings && !error && (
+        <BusyStatus label={t("Loading light settings…")} />
+      )}
       {settings && (
-        <fieldset disabled={disabled || pending}>
+        <fieldset
+          ref={form}
+          disabled={disabled || pending}
+          onPointerDown={(e) => {
+            if (
+              e.target instanceof HTMLInputElement &&
+              e.target.type === "range"
+            )
+              hold(true);
+          }}
+        >
           {light && (
             <>
               <label>
@@ -361,6 +411,7 @@ export function UpdatePlan({
               <SettingSwitch
                 label={t("Automatic updates")}
                 enabled={!!plan?.enabled}
+                saving={pending}
                 busy={pending || (!plan?.available && !plan?.enabled)}
                 change={(enabled) => void toggle(enabled)}
               />

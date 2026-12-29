@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { BusyStatus } from "./BusyStatus";
 import { OverviewDatePicker, usageCalendarLocale } from "./OverviewDatePicker";
 import { locale, reading, t } from "./i18n";
 import type { components } from "./generated-api";
@@ -306,12 +307,14 @@ export function UsageChart({
               ),
             )}
           </div>
-          <p role="status">
-            {failed
-              ? t("Could not load consumption.")
-              : usage
-                ? t("No consumption data yet")
-                : t("Loading readings…")}
+          <p role={failed || usage ? "status" : undefined}>
+            {failed ? (
+              t("Could not load consumption.")
+            ) : usage ? (
+              t("No consumption data yet")
+            ) : (
+              <BusyStatus label={t("Loading readings…")} />
+            )}
           </p>
         </div>
       )}

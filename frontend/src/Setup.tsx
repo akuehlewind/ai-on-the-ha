@@ -1,3 +1,4 @@
+import { BusyStatus } from "./BusyStatus";
 import { ChoiceCard, ChoiceCardText } from "./ChoiceCard";
 import { FormField, InputField } from "./FormField";
 import { SelectField } from "./SelectField";
@@ -411,6 +412,7 @@ export default function Setup({
         )}
         {error && <p role="alert">{t(error)}</p>}
         <div className="modal-actions">
+          {busy && <BusyStatus label={t("Saving…")} />}
           {step > 0 && (
             <Button
               className="button secondary"

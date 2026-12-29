@@ -5,7 +5,7 @@ export async function takeFixturePhoto(
   page: Page,
   meterId: string,
   jpeg: Buffer,
-  action = "Take new photo",
+  action: string | (() => Promise<void>) = "Take new photo",
 ) {
   const jobId = `fixture-${randomUUID()}`;
   let captureId: string;
@@ -43,7 +43,9 @@ export async function takeFixturePhoto(
       }),
     { times: 1 },
   );
-  await page.getByRole("button", { name: action, exact: true }).click();
+  if (typeof action === "string")
+    await page.getByRole("button", { name: action, exact: true }).click();
+  else await action();
   await expect
     .poll(
       async () =>

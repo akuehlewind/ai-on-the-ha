@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from "react";
 import type { components } from "./generated-api";
-import { locale, t } from "./i18n";
+import { locale, reading, t } from "./i18n";
 
 type Region = components["schemas"]["Region"];
 export function squareRegion(
@@ -50,6 +50,7 @@ export function RegionFrame({
   current,
   readOnly = false,
   overview = false,
+  result,
   disabled,
   edit,
   change,
@@ -63,6 +64,7 @@ export function RegionFrame({
   current: boolean;
   readOnly?: boolean;
   overview?: boolean;
+  result?: number | "pending" | "unclear";
   disabled: boolean;
   edit: () => void;
   change: (region: Region) => void;
@@ -170,6 +172,11 @@ export function RegionFrame({
         (current ? " current" : "") +
         (readOnly ? " readonly" : "") +
         (overview ? " overview-region" : "") +
+        (result !== undefined ? " result-region" : "") +
+        (result === "unclear" ? " unclear" : "") +
+        (result !== undefined && r.y + dy < height * 0.1
+          ? " value-below"
+          : "") +
         (r.kind === "anchor" ? " landmark" : "") +
         (r.kind === "dial" ? " dial-frame" : "")
       }
@@ -180,13 +187,23 @@ export function RegionFrame({
         width: `${(r.width / width) * 100}%`,
         height: `${(r.height / height) * 100}%`,
       }}
-      aria-label={t("{value}, x {a}, y {b}, width {c}, height {d}", {
-        value: r.label,
-        a: r.x + dx,
-        b: r.y + dy,
-        c: r.width,
-        d: r.height,
-      })}
+      aria-label={
+        t("{value}, x {a}, y {b}, width {c}, height {d}", {
+          value: r.label,
+          a: r.x + dx,
+          b: r.y + dy,
+          c: r.width,
+          d: r.height,
+        }) +
+        (result === undefined
+          ? ""
+          : " · " +
+            (result === "pending"
+              ? t("Recognizing…")
+              : result === "unclear"
+                ? t("Unclear · adjust the frame")
+                : t("Detected · {value}", { value: result })))
+      }
       onPointerDown={(e) => {
         if (e.button !== 0 || !e.isPrimary || disabled) return;
         moved.current = false;
@@ -226,6 +243,11 @@ export function RegionFrame({
         moved.current = false;
       }}
     >
+      {result !== undefined && result !== "pending" && (
+        <strong className="roi-value" aria-hidden="true">
+          {result === "unclear" ? "?" : reading(String(result))}
+        </strong>
+      )}
       <span className="roi-label">
         {r.kind === "anchor"
           ? r.label

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { BusyStatus } from "./BusyStatus";
 import { InlineEditAction } from "./InlineEditValue";
 import { t } from "./i18n";
 
@@ -89,7 +90,11 @@ export function InlineEditForm({
         disabled={pending}
         press={cancel}
       >
-        <X size="1.0625rem" aria-hidden="true" />
+        {pending ? (
+          <BusyStatus compact label={t("Saving…")} />
+        ) : (
+          <X size="1.0625rem" aria-hidden="true" />
+        )}
       </InlineEditAction>
       {trailingAction}
     </form>

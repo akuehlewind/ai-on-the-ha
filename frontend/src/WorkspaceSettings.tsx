@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Lock, LockOpen, Radio, X } from "lucide-react";
+import { BusyStatus } from "./BusyStatus";
 import { AlertBanner } from "./AlertBanner";
 import { InputField } from "./FormField";
 import { FirmwareSettings } from "./FirmwareSettings";
@@ -193,14 +194,16 @@ function MqttSettings({ api }: { api: Api }) {
         />
       )}
       {busy && (
-        <p role="status">
-          {t(
-            {
-              load: "Loading MQTT settings…",
-              save: "Saving MQTT settings…",
-              test: "Testing MQTT connection…",
-            }[operation],
-          )}
+        <p>
+          <BusyStatus
+            label={t(
+              {
+                load: "Loading MQTT settings…",
+                save: "Saving MQTT settings…",
+                test: "Testing MQTT connection…",
+              }[operation],
+            )}
+          />
         </p>
       )}
       {!broker && !busy && (

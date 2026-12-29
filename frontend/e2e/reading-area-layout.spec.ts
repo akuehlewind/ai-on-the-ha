@@ -137,60 +137,46 @@ async function expectDigitHeaderLayout(inspector: Locator, wraps: boolean) {
   expect(geometry.afterHeader).toBeLessThanOrEqual(20);
 }
 
-async function expectReviewLayout(
-  inspector: Locator,
-  actions: Locator,
-  wraps: boolean,
-) {
+async function expectReviewLayout(inspector: Locator, actions: Locator) {
   const review = await inspector.evaluate((element) => {
     const rect = (selector: string) =>
       element.querySelector(selector)!.getBoundingClientRect();
     const strip = rect(".digit-strip");
     const panel = rect(".area-suggestion-review");
-    const first = rect(".area-suggestion-review li:first-child");
-    const second = rect(".area-suggestion-review li:last-child");
-    const confirm = rect(".area-suggestion-review button");
     const advanced = rect(".camera-extras");
     return {
       belowStrip: panel.top - strip.bottom,
       sameWidth: Math.abs(panel.width - strip.width) < 1,
-      stepGap: second.top - first.bottom,
-      confirmFits:
-        confirm.left >= second.left && confirm.right <= panel.right - 12,
       beforeAdvanced: advanced.top >= panel.bottom,
     };
   });
   expect(review.belowStrip).toBeGreaterThanOrEqual(16);
   expect(review.sameWidth).toBe(true);
-  expect(review.stepGap).toBeGreaterThanOrEqual(10);
-  expect(review.confirmFits).toBe(true);
   expect(review.beforeAdvanced).toBe(true);
   const actionLayout = await actions.evaluate((element) => {
     const group = element.getBoundingClientRect();
-    const [confirm, discard] = [...element.querySelectorAll("button")].map(
-      (button) => button.getBoundingClientRect(),
-    );
+    const [accept, adjust, discard] = [
+      ...element.querySelectorAll("button"),
+    ].map((button) => button.getBoundingClientRect());
     return {
-      inside:
-        confirm.left >= group.left &&
-        discard.left >= group.left &&
-        confirm.right <= group.right + 1 &&
-        discard.right <= group.right + 1,
+      inside: [accept, adjust, discard].every(
+        (button) =>
+          button.left >= group.left && button.right <= group.right + 1,
+      ),
+      acceptWidth: Math.abs(accept.width - group.width) < 1,
+      acceptFirst: accept.bottom < Math.min(adjust.top, discard.top),
       aligned:
         Math.abs(
-          confirm.top + confirm.height / 2 - discard.top - discard.height / 2,
+          adjust.top + adjust.height / 2 - discard.top - discard.height / 2,
         ) < 1,
-      separate: discard.left - confirm.right >= 7,
-      wrapped: discard.top - confirm.bottom >= 7,
-      actionHeights: [confirm.height, discard.height],
+      separate: discard.left - adjust.right >= 7,
+      actionHeights: [accept.height, adjust.height, discard.height],
     };
   });
   expect(actionLayout.inside).toBe(true);
-  expect(
-    wraps
-      ? actionLayout.wrapped
-      : actionLayout.aligned && actionLayout.separate,
-  ).toBe(true);
+  expect(actionLayout.acceptWidth).toBe(true);
+  expect(actionLayout.acceptFirst).toBe(true);
+  expect(actionLayout.aligned && actionLayout.separate).toBe(true);
   expect(actionLayout.actionHeights.every((height) => height >= 44)).toBe(true);
 }
 
@@ -223,10 +209,6 @@ for (const viewport of [
       const action = inspector.getByRole("button", {
         name: "Bereiche neu erkennen",
       });
-      await expect(action).toBeHidden();
-      await inspector
-        .getByRole("button", { name: "Ablesebereiche", exact: true })
-        .click();
       await expect(action).toBeVisible();
       await expect(action).toBeEnabled();
       const section = inspector.locator(".digit-layout");
@@ -247,29 +229,30 @@ for (const viewport of [
       await compareSection(section, `meter-digits-${viewport.width}.png`);
       await action.click();
       const review = section.locator(".area-suggestion-review");
-      const confirm = review.getByRole("button", {
-        name: "Stellenwerte bestätigen",
-      });
+      const confirm = review.getByRole("button", { name: /bestätigen/ });
       const actions = review.locator(".proposal-actions");
       const discard = actions.getByRole("button", {
         name: "Vorschläge verwerfen",
       });
       const footer = page.locator(".calibration-footer");
-      const accept = footer.getByRole("button", {
-        name: "Übernehmen und weiter",
+      const accept = actions.getByRole("button", {
+        name: "Passt so, übernehmen",
       });
       await expect(
-        review.getByRole("heading", { name: "Vorschläge prüfen" }),
+        review.getByRole("heading", { name: "Passt das so?" }),
       ).toBeVisible();
-      await expect(review.getByRole("listitem")).toHaveCount(2);
-      await expect(confirm).toBeVisible();
+      await expect(review.getByRole("status")).toHaveText("25,64 m³");
+      await expect(confirm).toHaveCount(0);
+      await expect(
+        actions.getByRole("button", { name: "Manuell anpassen" }),
+      ).toBeVisible();
       await expect(discard).toBeVisible();
-      await expect(footer.getByRole("button")).toHaveCount(1);
-      await expect(accept).toBeDisabled();
+      await expect(footer).toBeHidden();
+      await expect(accept).toBeEnabled();
       await expect(section.locator(".digit-cell button").first()).toHaveText(
         "2",
       );
-      await expectReviewLayout(inspector, actions, viewport.width === 320);
+      await expectReviewLayout(inspector, actions);
       await page.mouse.move(0, 0);
       await page.evaluate(() =>
         (document.activeElement as HTMLElement)?.blur(),
@@ -282,14 +265,6 @@ for (const viewport of [
         actions,
         `meter-digits-actions-${viewport.width}.png`,
       );
-      await confirm.click();
-      await expect(
-        review.getByText(
-          "Stellenwerte bestätigt. Prüfe die Rahmen, bevor du übernimmst.",
-        ),
-      ).toBeVisible();
-      await expect(accept).toBeEnabled();
-      await expect(discard).toBeVisible();
       await section.locator(".digit-cell button").first().click();
       const kinds = section.locator(".digit-kinds");
       await expect(kinds).toBeVisible();

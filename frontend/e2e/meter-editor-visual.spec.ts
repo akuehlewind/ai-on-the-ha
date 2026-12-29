@@ -201,9 +201,9 @@ for (const viewport of [
         exact: true,
       });
       const fine = grid.getByLabel("Fein drehen");
-      await expect(
-        grid.getByRole("button", { name: "Licht und Bild", exact: true }),
-      ).toHaveAttribute("aria-pressed", "true");
+      await grid
+        .getByRole("button", { name: "Licht und Bild", exact: true })
+        .click();
       await expect(photo).toBeVisible();
       await expect(photoPanel.locator(".reference-head")).toHaveAttribute(
         "data-capture-id",

@@ -64,19 +64,7 @@ export const deApp: Record<string, string> = {
     "Einige Kameras haben einzeln gespeicherte WLAN-Daten.",
   "This removes all saved Wi-Fi details and turns off automatic firmware updates for every camera.":
     "Damit werden alle gespeicherten WLAN-Daten gelöscht und die automatischen Firmware-Updates für alle Kameras ausgeschaltet.",
-  "Review suggested reading areas": "Vorschläge prüfen",
-  "Check the frames on the photo and their assigned digit positions. Adjust the frames if needed.":
-    "Prüfe die Rahmen im Foto und die zugeordneten Zählerstellen. Verschiebe die Rahmen oder passe ihre Größe an.",
-  "Check the order of the meter digits and the decimal point. Move the digits if needed.":
-    "Prüfe das Komma und die Reihenfolge der Zählerstellen. Verschiebe die Stellen bei Bedarf.",
-  "Positions confirmed. Review the frames before accepting.":
-    "Stellenwerte bestätigt. Prüfe die Rahmen, bevor du übernimmst.",
-  "When everything looks right, accept the suggestions.":
-    "Wenn alles passt, kannst du die Vorschläge übernehmen.",
-  "Confirm the suggested positions before accepting.":
-    "Bestätige die vorgeschlagenen Stellenwerte, bevor du übernimmst.",
   "Confirm positions": "Stellenwerte bestätigen",
-  "Accept and continue": "Übernehmen und weiter",
   "Detect reading areas again": "Bereiche neu erkennen",
   "Detecting reading areas…": "Bereiche werden erkannt…",
   "No reading areas found. Try a new photo or mark areas manually.":
@@ -85,6 +73,31 @@ export const deApp: Record<string, string> = {
     "Die Bereichserkennung ist fehlgeschlagen. Versuche ein neues Foto oder markiere die Bereiche manuell.",
   "Confirm position": "Stellenwert bestätigen",
   "Discard suggestions": "Vorschläge verwerfen",
+  "Detect reading areas automatically": "Bereiche automatisch erkennen",
+  "The app finds the digits and dials in the photo by itself.":
+    "Die App findet Ziffern und Zeiger auf dem Foto selbst.",
+  "Setting up your meter…": "Dein Zähler wird eingerichtet…",
+  "The app takes a photo, turns it upright and reads the meter. This takes a moment.":
+    "Die App macht ein Foto, dreht es gerade und liest den Zähler ab. Das dauert einen Moment.",
+  "Setup complete. The app now reads your meter automatically. Interval: {interval}.":
+    "Fertig eingerichtet. Die App liest deinen Zähler jetzt automatisch ab. Abstand: {interval}.",
+  "Saving settings…": "Einstellungen werden gespeichert …",
+  "Trial photo": "Probefoto",
+  "Trial photo, not saved yet": "Probefoto, noch nicht gespeichert",
+  "The trial photo failed. The previous photo is still shown.":
+    "Das Probefoto hat nicht geklappt. Du siehst weiter das vorherige Foto.",
+  "Loading light settings…": "Lichteinstellungen werden geladen …",
+  "Or mark the positions yourself:": "Oder markiere die Stellen selbst:",
+  "Does this look right?": "Passt das so?",
+  "Compare the digits and the decimal point with your meter.":
+    "Vergleiche Ziffern und Komma mit deinem Zähler.",
+  "Move the frames in the photo or the digits above.":
+    "Verschiebe die Rahmen im Foto oder die Stellen oben.",
+  "Looks right, accept": "Passt so, übernehmen",
+  "Adjust manually": "Manuell anpassen",
+  "Show detected values": "Erkannte Werte anzeigen",
+  "Reading areas detected. Compare the values with your meter.":
+    "Bereiche erkannt. Vergleiche die Werte mit deinem Zähler.",
   Photo: "Foto",
   Settings: "Einstellungen",
   "Send meter readings to an MQTT broker.":
@@ -247,7 +260,6 @@ export const deApp: Record<string, string> = {
     "Derzeit nur ein oder aus. Aktualisiere die Firmware unter „Kameras“, um das Licht zu dimmen.",
   Contrast: "Kontrast",
   Sharpness: "Schärfe",
-  "Save and take photo": "Speichern und Foto aufnehmen",
   "Take new photo": "Neues Kamerafoto aufnehmen",
   "Reset controls": "Regler zurücksetzen",
   "Automatic updates": "Automatische Updates",
@@ -467,8 +479,8 @@ export const deApp: Record<string, string> = {
   "Add fixed landmark": "Markierung für die Ausrichtung setzen",
   Firmware: "Firmware",
   "Switch view": "Ansicht wechseln",
-  "Adjust lighting and image settings on the camera itself.":
-    "Licht und Bild kannst du direkt an dieser Kamera einstellen.",
+  "This camera is not controlled by the app. Change light and picture in the camera's own settings.":
+    "Diese Kamera wird nicht von der App gesteuert. Ändere Licht und Bild in den Einstellungen der Kamera.",
   "Drag to move. Resize with the handle.":
     "Zum Verschieben ziehen. Am Griff skalieren.",
   Reset: "Zurücksetzen",
@@ -477,4 +489,13 @@ export const deApp: Record<string, string> = {
   Digital: "Digital",
   Dial: "Rundskala",
   "Preview · {value}": "Vorschau · {value}",
+  "Saving…": "Wird gespeichert …",
+  "Deleting…": "Wird gelöscht …",
+  "Loading…": "Wird geladen …",
+  "Starting…": "Wird gestartet …",
+  "Stopping…": "Wird abgebrochen …",
+  "Refreshing data…": "Daten werden aktualisiert …",
+  "Preparing download…": "Download wird vorbereitet …",
+  "The server did not answer in time. Check the connection and try again.":
+    "Der Server hat nicht rechtzeitig geantwortet. Prüfe die Verbindung und versuche es noch einmal.",
 };

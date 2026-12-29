@@ -1813,3 +1813,38 @@ img.brand-mark {
   :is(.lucide-chevron-left, .lucide-chevron-right) {
   transform: scaleX(-1);
 }
+
+.busy-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.busy-status svg {
+  flex: none;
+  animation: busy-spin 1s linear infinite;
+}
+.modal-actions > .busy-status {
+  margin-inline-end: auto;
+}
+@media (max-width: 540px) {
+  .modal-actions > .busy-status {
+    flex-basis: 100%;
+  }
+}
+.icon-btn:disabled:has(> .busy-status) {
+  opacity: 1;
+}
+.panel > .busy-status {
+  margin-top: 10px;
+}
+@keyframes busy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .busy-status svg {
+    animation: none;
+  }
+}

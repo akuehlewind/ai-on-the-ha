@@ -48,3 +48,11 @@ class PhotoSettings(BaseModel):
         if ImageStat.Stat(gray).mean[0] < 25 and self.exposure_compensation < 2:
             return self.model_copy(update={"exposure_compensation": 2})
         return None
+
+    def other_light(self) -> "PhotoSettings | None":
+        """Return a clearly different light to try when nothing was found in a photo."""
+        if self.flash >= 40:
+            return self.model_copy(update={"flash": self.flash * 2 // 5})
+        if self.exposure_compensation < 2:
+            return self.model_copy(update={"exposure_compensation": 2})
+        return None

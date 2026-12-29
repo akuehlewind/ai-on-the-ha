@@ -74,6 +74,10 @@ async function openSettings(page: Page, meterId: string) {
   await page.goto(`/#/meters/${meterId}/settings/reading-setup`);
 }
 
+/** A new meter takes its first photo when its settings are opened. */
+const openWithPhoto = (page: Page, meterId: string, photo: Buffer) =>
+  takeFixturePhoto(page, meterId, photo, () => openSettings(page, meterId));
+
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
@@ -144,7 +148,7 @@ test("suggests reading areas only when an image is available and retries on a ne
     flip_vertical: false,
   });
   await expect(page.locator(".roi-box")).toHaveCount(2);
-  await expect(button(page, "Accept and continue")).toBeDisabled();
+  await expect(button(page, "Looks right, accept")).toBeDisabled();
   await button(page, "Confirm position").click();
   expect(
     (await page.request.get(`${path}/profile`, { headers })).status(),
@@ -167,7 +171,7 @@ test("suggests reading areas only when an image is available and retries on a ne
   await expect
     .poll(async () => (await frame.boundingBox())!.x)
     .toBeGreaterThan(before.x);
-  await button(page, "Accept and continue").click();
+  await button(page, "Looks right, accept").click();
   await expect(
     page.getByText("Reading areas saved.", { exact: true }),
   ).toBeVisible();
@@ -305,13 +309,13 @@ test("keeps saved reading areas until a replacement is explicitly accepted", asy
       .poll(async () => (await selected.boundingBox())!.x)
       .toBeGreaterThan(start.x);
   }
-  await expect(button(page, "Accept and continue")).toBeDisabled();
+  await expect(button(page, "Looks right, accept")).toBeDisabled();
   await button(page, "Confirm position").click();
   await expect(
     page.getByText("Check the unclear digits in the photo.", { exact: true }),
   ).toBeVisible();
-  await expect(button(page, "Accept and continue")).toBeEnabled();
-  await button(page, "Accept and continue").click();
+  await expect(button(page, "Looks right, accept")).toBeEnabled();
+  await button(page, "Looks right, accept").click();
   await expect(frame).toHaveCount(2);
   await expect.poll(async () => (await profile()).revision).toBe(2);
   expect((await profile()).regions).toEqual(updated);
@@ -338,8 +342,7 @@ test("moves a small selected unreadable proposal without grabbing its resize han
   const path = `/api/v1/meters/${meter.id}`;
   const initial = { ...suggested[1], width: 4, height: 5 };
   await mockSuggestions(page, path, [[initial]]);
-  await openSettings(page, meter.id);
-  await takeFixturePhoto(page, meter.id, await jpeg(page, false));
+  await openWithPhoto(page, meter.id, await jpeg(page, false));
   await expect(page.locator(".roi-box")).toHaveCount(1);
   await button(page, "Position 1").click();
   const frame = page.locator(".roi-box.current");
@@ -410,8 +413,7 @@ test("previews the detected orientation and restores the original on discard", a
       },
     });
   });
-  await openSettings(page, meter.id);
-  await takeFixturePhoto(page, meter.id, await jpeg(page, true));
+  await openWithPhoto(page, meter.id, await jpeg(page, true));
   const image = page.locator(".image-stage img");
   await expect(image).toHaveJSProperty("naturalWidth", 100);
   await expect(button(page, "Mirror horizontally")).toHaveAttribute(
@@ -462,12 +464,26 @@ for (const activate of [false, true]) {
           },
         });
       });
-      await openSettings(page, meter.id);
-      await takeFixturePhoto(page, meter.id, await jpeg(page, true));
-      const confirm = button(page, "Confirm position");
-      await confirm.click();
-      await expect(page.locator(".digit-status")).toContainText("Preview");
-      await button(page, "Accept and continue").click();
+      await openWithPhoto(page, meter.id, await jpeg(page, true));
+      await expect(page.locator(".area-suggestion-value")).toHaveText("25 m³");
+      const captures = await (
+        await page.request.get(path + "/captures", { headers })
+      ).json();
+      // Only the first setup starts automatic reading by itself.
+      const earlier = await page.request.post(path + "/profiles", {
+        headers,
+        data: {
+          expected_revision: 0,
+          reference_capture_id: captures.items[0].id,
+          regions: [],
+        },
+      });
+      expect(earlier.ok()).toBe(true);
+      await page.reload();
+      // A complete reading needs no separate confirmation of its positions.
+      await expect(page.locator(".area-suggestion-value")).toHaveText("25 m³");
+      await expect(button(page, "Confirm position")).toHaveCount(0);
+      await button(page, "Looks right, accept").click();
       const dialog = page.getByRole("dialog", {
         name: "Enable automatic reading?",
       });
@@ -522,8 +538,7 @@ test("keeps a late save confirmation out of the cameras view", async ({
   const meter = await createMeter(page, "Delayed confirmation");
   const path = "/api/v1/meters/" + meter.id;
   await mockSuggestions(page, path, [suggested], [suggested[0].id]);
-  await openSettings(page, meter.id);
-  await takeFixturePhoto(page, meter.id, await jpeg(page, true));
+  await openWithPhoto(page, meter.id, await jpeg(page, true));
   await button(page, "Confirm position").click();
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
@@ -536,7 +551,7 @@ test("keeps a late save confirmation out of the cameras view", async ({
   const pending = page.waitForRequest(
     (req) => req.method() === "POST" && req.url().endsWith(path + "/profiles"),
   );
-  await button(page, "Accept and continue").click();
+  await button(page, "Looks right, accept").click();
   await pending;
   await button(page, "Cameras").click();
   const saved = page.waitForResponse((resp) =>
@@ -563,8 +578,7 @@ test("coalesces orientation edits and detects on the final manually oriented pho
   const requests = await mockSuggestions(page, "/api/v1/meters/" + meter.id, [
     suggested,
   ]);
-  await openSettings(page, meter.id);
-  await takeFixturePhoto(page, meter.id, await jpeg(page, true));
+  await openWithPhoto(page, meter.id, await jpeg(page, true));
   await expect(page.locator(".roi-box")).toHaveCount(2);
   await button(page, "Rotate photo 90° clockwise").click();
   await button(page, "Mirror horizontally").click();
@@ -606,8 +620,7 @@ test("late mirrored suggestions cannot replace newer suggestions", async ({
       },
     });
   });
-  await openSettings(page, meter.id);
-  await takeFixturePhoto(page, meter.id, await jpeg(page, true));
+  await openWithPhoto(page, meter.id, await jpeg(page, true));
   await expect(page.locator(".roi-box")).toHaveCount(1);
   try {
     await button(page, "Mirror horizontally").click();
@@ -698,8 +711,7 @@ test("suggests areas on a new photo after the empty draft was rotated", async ({
     [],
     suggested,
   ]);
-  await openSettings(page, meter.id);
-  await takeFixturePhoto(page, meter.id, await jpeg(page, false));
+  await openWithPhoto(page, meter.id, await jpeg(page, false));
   await expect.poll(() => requests.length).toBe(1);
   await button(page, "Rotate photo 90° clockwise").click();
   await expect.poll(() => requests.length).toBe(2);
@@ -714,8 +726,7 @@ test("detecting areas again also corrects the orientation of a saved meter", asy
 }) => {
   const meter = await createMeter(page, "Turned register");
   const path = `/api/v1/meters/${meter.id}`;
-  await openSettings(page, meter.id);
-  await takeFixturePhoto(page, meter.id, await jpeg(page, true));
+  await openWithPhoto(page, meter.id, await jpeg(page, true));
   const captures = await (
     await page.request.get(`${path}/captures`, { headers })
   ).json();
@@ -751,7 +762,7 @@ test("detecting areas again also corrects the orientation of a saved meter", asy
   expect(requests).toHaveLength(1);
   expect(requests[0].searchParams.get("auto_orient")).toBe("true");
   expect((await profile()).rotation).toBe(90);
-  await button(page, "Accept and continue").click();
+  await button(page, "Looks right, accept").click();
   await expect.poll(async () => (await profile()).revision).toBe(2);
   expect((await profile()).rotation).toBe(0);
   expect((await profile()).regions).toEqual(suggested);
@@ -762,8 +773,7 @@ test("detects areas when the settings of a new meter are opened from the overvie
 }) => {
   const meter = await createMeter(page, "Untouched register");
   const path = `/api/v1/meters/${meter.id}`;
-  await openSettings(page, meter.id);
-  await takeFixturePhoto(page, meter.id, await jpeg(page, true));
+  await openWithPhoto(page, meter.id, await jpeg(page, true));
   let requests = 0;
   await page.route(`**${path}/area-suggestions*`, async (route) => {
     requests++;
@@ -783,4 +793,222 @@ test("detects areas when the settings of a new meter are opened from the overvie
   await button(page, "Meter settings").click();
   await expect(page.locator(".roi-box")).toHaveCount(2);
   expect(requests).toBe(1);
+});
+
+test("shows detected values in the photo until manual editing starts", async ({
+  page,
+}) => {
+  const meter = await createMeter(page, "Result register");
+  const path = `/api/v1/meters/${meter.id}`;
+  const dial: Region = {
+    ...suggested[1],
+    id: "dial-tenth",
+    label: "Tenths",
+    kind: "dial",
+    decimal_place: -1,
+    x: 100,
+    y: 30,
+    width: 24,
+  };
+  await mockSuggestions(page, path, [[...suggested, dial]]);
+  const digits: Record<string, number | null> = {
+    "digit-two": 2,
+    "digit-one": null,
+    "dial-tenth": 7,
+  };
+  await page.route(`**${path}/preview-draft`, (route) => {
+    const body = route.request().postDataJSON();
+    return route.fulfill({
+      json: {
+        capture_id: body.capture_id,
+        profile_revision: 0,
+        candidate_value: null,
+        status: "needs_review",
+        warnings: [],
+        dx: 0,
+        dy: 0,
+        learned_digits: [],
+        reason: "",
+        regions: body.regions.map((region: Region) => ({
+          id: region.id,
+          label: region.label,
+          width: region.width,
+          height: region.height,
+          mean_brightness: 50,
+          digit: digits[region.id],
+          example: null,
+          can_label: true,
+          guidance: "",
+        })),
+      },
+    });
+  });
+  await openWithPhoto(page, meter.id, await jpeg(page, true));
+
+  const results = page.locator(".result-region");
+  const zeroMarks = page.locator(".roi-zero");
+  await expect(page.locator(".roi-value")).toHaveText(["2", "?", "7"]);
+  await expect(results.nth(0)).toHaveAccessibleName(/Detected · 2$/);
+  await expect(results.nth(1)).toHaveAccessibleName(/Unclear/);
+  await expect(results.nth(1)).toHaveCSS("border-style", "dashed");
+  await expect(zeroMarks).toHaveCount(0);
+  await expect(page.locator(".roi-resize")).toHaveCount(0);
+
+  // The explicit switch opens the unchanged editing view and leads back.
+  await button(page, "Adjust manually").click();
+  await expect(results).toHaveCount(0);
+  await expect(zeroMarks).toHaveCount(1);
+  await button(page, "Show detected values").click();
+  await expect(results).toHaveCount(3);
+
+  // Selecting a frame edits it, and clearing the selection stays in that view.
+  await results.nth(2).click();
+  await expect(page.locator(".roi-box.current")).toHaveCount(1);
+  await expect(results).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".roi-box.current")).toHaveCount(0);
+  await expect(results).toHaveCount(0);
+
+  await button(page, "Discard suggestions").click();
+  await expect(button(page, "Show detected values")).toHaveCount(0);
+});
+
+test("blocks accepting suggestions with a missing position", async ({
+  page,
+}) => {
+  const meter = await createMeter(page, "Incomplete register");
+  const path = `/api/v1/meters/${meter.id}`;
+  await mockSuggestions(page, path, [
+    [suggested[1], { ...suggested[0], decimal_place: 2 }],
+  ]);
+  await openWithPhoto(page, meter.id, await jpeg(page, true));
+  const review = page.locator(".area-suggestion-review");
+  await expect(review.getByRole("status")).toHaveText(
+    "Mark the missing positions: 10 m³.",
+  );
+  await expect(button(page, "Looks right, accept")).toBeDisabled();
+  await expect(review.locator(".area-suggestion-value")).toHaveCount(0);
+});
+
+test("shows that detection is running and how it ended", async ({ page }) => {
+  const meter = await createMeter(page, "Feedback register");
+  const path = `/api/v1/meters/${meter.id}`;
+  let answer = (_: Region[]) => {};
+  await page.route(`**${path}/area-suggestions*`, async (route) => {
+    const regions = await new Promise<Region[]>((resolve) => {
+      answer = resolve;
+    });
+    await route.fulfill({ json: { regions, uncertain_places: [] } });
+  });
+  await openWithPhoto(page, meter.id, await jpeg(page, true));
+  const progress = page.locator(".photo-progress");
+  const outcome = page.locator(".area-detection-status");
+  await expect(progress).toHaveText("Detecting reading areas…");
+  await expect(
+    page.getByRole("heading", { name: "Setting up your meter…" }),
+  ).toBeVisible();
+  await expect(button(page, "Take new photo")).toBeDisabled();
+  await expect(button(page, "Save settings")).toBeDisabled();
+  await expect(outcome).toHaveCount(0);
+  answer([]);
+  await expect(progress).toHaveCount(0);
+  await expect(outcome).toHaveText(/^No reading areas found/);
+
+  // A retry replaces the previous outcome while it is running.
+  await button(page, "Detect reading areas automatically").click();
+  await expect(progress).toBeVisible();
+  await expect(
+    button(page, "Detect reading areas automatically"),
+  ).toBeDisabled();
+  await expect(outcome).toHaveCount(0);
+  answer(suggested);
+  await expect(progress).toHaveCount(0);
+  await expect(outcome).toHaveText(/^Reading areas detected/);
+  await expect(outcome).toHaveClass(/ready/);
+
+  // Rotating the photo starts another detection with the same feedback.
+  await button(page, "Rotate photo 90° clockwise").click();
+  await expect(progress).toBeVisible();
+  answer(suggested);
+  await expect(progress).toHaveCount(0);
+  await expect(outcome).toHaveText(/^Reading areas detected/);
+});
+
+test("sets up a new meter with a single confirmation", async ({ page }) => {
+  const meter = await createMeter(page, "Hands-free register");
+  const path = `/api/v1/meters/${meter.id}`;
+  await page.route(`**${path}/area-suggestions*`, (route) =>
+    route.fulfill({
+      json: {
+        regions: suggested,
+        uncertain_places: [suggested[0].id],
+        orientation: {
+          rotation: 90,
+          flip_horizontal: false,
+          flip_vertical: false,
+        },
+      },
+    }),
+  );
+  await page.route(`**${path}/preview-draft`, (route) => {
+    const draft = route.request().postDataJSON();
+    return route.fulfill({
+      json: {
+        capture_id: draft.capture_id,
+        profile_revision: 0,
+        candidate_value: "25",
+        regions: draft.regions.map((region: Region) => ({
+          ...region,
+          digit: region.decimal_place ? 2 : 5,
+        })),
+        warnings: [],
+        dx: 0,
+        dy: 0,
+      },
+    });
+  });
+  // The photo, the turn and the detection need no action.
+  await openWithPhoto(page, meter.id, await jpeg(page, true));
+  await expect(page.locator(".photo-turning")).toHaveCount(1);
+  await expect(page.locator(".photo-turning")).toHaveCount(0);
+  await expect(page.locator(".image-stage img")).toHaveJSProperty(
+    "naturalWidth",
+    100,
+  );
+  await expect(page.locator(".area-suggestion-value")).toHaveText("25 m³");
+  await button(page, "Looks right, accept").click();
+  await expect(page.locator(".alert.success")).toHaveText(
+    /^Setup complete\. .* Interval: 5 minutes\./,
+  );
+  await expect(button(page, "Meter settings")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const { items } = await (
+    await page.request.get("/api/v1/meters", { headers })
+  ).json();
+  expect(items.find((item: { id: string }) => item.id === meter.id)).toEqual(
+    expect.objectContaining({
+      enabled: true,
+      interval_seconds: 300,
+      baseline_value: "25",
+    }),
+  );
+});
+
+test("lets a person continue when the first photo fails", async ({ page }) => {
+  const meter = await createMeter(page, "Unreachable register");
+  await page.route(`**/meters/${meter.id}/capture`, (route) =>
+    route.fulfill({
+      status: 503,
+      json: {
+        error: { code: "queue_full", message: "Capture queue is full." },
+      },
+    }),
+  );
+  await openSettings(page, meter.id);
+  await expect(page.locator(".alert.danger")).toContainText(
+    "Capture queue is full.",
+  );
+  await expect(page.getByText("No camera photo yet")).toBeVisible();
+  await expect(page.locator(".photo-progress")).toHaveCount(0);
+  await expect(button(page, "Take new photo")).toBeEnabled();
 });

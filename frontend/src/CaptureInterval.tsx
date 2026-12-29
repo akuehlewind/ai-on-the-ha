@@ -8,6 +8,8 @@ import {
   Select,
   SelectValue,
 } from "react-aria-components";
+import { AlertBanner } from "./AlertBanner";
+import { BusyStatus } from "./BusyStatus";
 import { InlineEditValue } from "./InlineEditValue";
 import { reading, t } from "./i18n";
 
@@ -135,7 +137,8 @@ export function CaptureInterval({
       ) : (
         open && !connected && <p>{t("Connect a camera first.")}</p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {pending !== null && <BusyStatus label={t("Saving…")} />}
+      {error && <AlertBanner kind="danger" message={error} />}
     </section>
   );
 }

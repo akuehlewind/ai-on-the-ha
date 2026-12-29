@@ -37,8 +37,8 @@ def test_new_camera_uses_available_light(tmp_path, board, flash):
         assert client.get(path).json()["flash"] == flash
 
 
-def wait_for(client, path, states):
-    for _ in range(200):
+def wait_for(client, path, states, attempts=200):
+    for _ in range(attempts):
         result = client.get(path).json()
         if result["state"] in states:
             return result
@@ -1482,6 +1482,119 @@ def test_first_photos_find_usable_light_and_keep_later_choices(tmp_path, monkeyp
         assert client.get(photos).json() == initial
         failing = False
 
+        # The brighter photo shows no meter either, so other light is tried but not kept.
         dark = True
-        assert photo() == [(100, 0), (100, 2)]
+        assert photo() == [(100, 0), (100, 2), (40, 2)]
         assert client.get(photos).json()["exposure_compensation"] == 2
+
+
+def test_trial_photos_show_other_settings_without_saving_anything(tmp_path, monkeypatch):
+    from backend.app.builds import FIRMWARE_VERSION
+    from backend.app.imaging import decode_jpeg, encode_jpeg
+
+    requests = []
+    failures: list[Exception] = []
+
+    def snapshot(*args, flash=0, parameters=None, expected_mac=None):
+        if parameters is not None:
+            requests.append(parameters["flash_percent"])
+            if failures:
+                raise failures.pop(0)
+        image = Image.new("RGB", (160, 120), (flash, flash, flash))
+        return native_camera.CameraFrame(encode_jpeg(image), FIRMWARE_VERSION, "abc")
+
+    monkeypatch.setattr(native_camera, "probe", AsyncMock(return_value="abc"))
+    monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    app = create_app(Settings(data_dir=tmp_path, api_token="secret", local_camera=True))
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        device, meter = setup(client)
+        trial = device + "/trial-photo"
+        saved = client.get(device + "/photo-settings").json()
+        assert client.post(trial, json={**saved, "flash": 60}).status_code == 409
+        app.state.builds.identity(device.split("/")[-1], create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        saved = client.get(device + "/photo-settings").json()
+
+        photo = client.post(trial, json={**saved, "flash": 60}, params={"rotation": 90})
+        image = decode_jpeg(photo.content)
+        assert image.size == (120, 160)
+        assert abs(image.getpixel((60, 80))[0] - 60) < 3
+        # Brightness is applied on the server, so the same photo can be used again.
+        photo = client.post(trial, json={**saved, "flash": 60, "brightness": 200})
+        assert abs(decode_jpeg(photo.content).getpixel((60, 60))[0] - 120) < 3
+        assert requests == [60]
+
+        # A brief interruption is retried, a missing photo is reported.
+        failures.append(native_camera.CameraUnavailable("Away"))
+        assert client.post(trial, json={**saved, "flash": 30}).status_code == 200
+        failures.append(native_camera.PhotoTimeout("No photo"))
+        failed = client.post(trial, json={**saved, "flash": 20})
+        assert failed.status_code == 502
+        assert failed.json()["error"]["code"] == "photo_timeout"
+        assert requests == [60, 30, 30, 20]
+
+        assert client.get(device + "/photo-settings").json() == saved
+        assert client.get(meter + "/captures").json()["items"] == []
+
+
+def test_first_photo_tries_other_light_until_the_meter_is_found(tmp_path, monkeypatch):
+    from backend.app.builds import FIRMWARE_VERSION
+    from backend.app.imaging import encode_jpeg
+    from tests.test_layout import camera_photo, meter_face
+
+    readable = camera_photo(meter_face())
+    blank = Image.new("RGB", readable.size, (120, 120, 120))
+    requests = []
+
+    def snapshot(*args, flash=0, parameters=None, expected_mac=None):
+        if parameters is not None:
+            requests.append(flash)
+        image = readable if flash < 100 else blank
+        return native_camera.CameraFrame(encode_jpeg(image), FIRMWARE_VERSION, "abc")
+
+    monkeypatch.setattr(native_camera, "probe", AsyncMock(return_value="abc"))
+    monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    app = create_app(Settings(data_dir=tmp_path, api_token="secret", local_camera=True))
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        device, meter = setup(client)
+        app.state.builds.identity(device.split("/")[-1], create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        job = client.post(meter + "/capture").json()
+        result = wait_for(client, "/api/v1/jobs/" + job["id"], {"succeeded", "failed"}, 3000)
+        assert result["state"] == "succeeded"
+        assert requests == [100, 40]
+        assert client.get(device + "/photo-settings").json()["flash"] == 40
+
+
+def test_unclear_digits_are_read_again_after_a_slightly_different_turn(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from backend.app import api as backend_api
+    from backend.app.imaging import encode_jpeg
+    from tests.test_layout import camera_photo, meter_face
+
+    turns = []
+    turn = backend_api.orient
+
+    def orient(image, rotation, *flips):
+        turns.append(rotation)
+        return turn(image, rotation, *flips)
+
+    def analyze(frame):
+        return SimpleNamespace(regions=[SimpleNamespace(digit=5 if turns[-1] == -1 else None)])
+
+    monkeypatch.setattr(backend_api, "orient", orient)
+    monkeypatch.setattr(backend_api, "analyze", analyze)
+    app = create_app(Settings(data_dir=tmp_path, api_token="secret", worker_enabled=False))
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        _, meter = setup(client)
+        meter_id = meter.rsplit("/", 1)[-1]
+        photo = camera_photo(meter_face())
+        capture = app.state.save_photo(meter_id, encode_jpeg(photo), photo, "snapshot")
+        body = {"capture_id": capture["id"]}
+        result = client.post(meter + "/area-suggestions?auto_orient=true", json=body).json()
+        assert result["orientation"]["rotation"] == -1
+        assert result["regions"]
+        # A turn chosen by a person is never changed.
+        result = client.post(meter + "/area-suggestions", json=body).json()
+        assert "orientation" not in result

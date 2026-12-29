@@ -97,6 +97,8 @@ test("opens the selected area from the light photo without changing it", async (
   const digit = page.getByRole("button", { name: /^Tens, x/ });
   const dial = page.getByRole("button", { name: /^Ones, x/ });
   await expect(picker).toHaveAttribute("data-capture-id", newer.id);
+  await expect(reading).toHaveAttribute("aria-pressed", "true");
+  await light.click();
   await expect(light).toHaveAttribute("aria-pressed", "true");
   const toolbar = page.locator(".reference-head");
   await expect(
@@ -186,7 +188,7 @@ test("opens the selected area from the light photo without changing it", async (
     page.getByText("This photo could not be aligned.", { exact: false }),
   ).toBeVisible();
   await expect(frames).toHaveCount(0);
-  await expect(light).toHaveAttribute("aria-pressed", "true");
+  await expect(reading).toHaveAttribute("aria-pressed", "true");
   await button("Add fixed landmark").click();
   await expect(
     page.getByText(/Draw a frame around a fixed mark/),

@@ -1,5 +1,6 @@
 import { Camera, BadgePlus } from "lucide-react";
 import { RadioGroup } from "react-aria-components";
+import { BusyStatus } from "./BusyStatus";
 import { ChoiceCard, ChoiceCardText } from "./ChoiceCard";
 import { useState } from "react";
 import { AlertBanner } from "./AlertBanner";
@@ -163,6 +164,7 @@ export function CameraRegistration({
           )}
         </fieldset>
         <div className="modal-actions">
+          {busy && <BusyStatus label={t("Saving…")} />}
           <button
             type="button"
             className="button secondary"

@@ -1,3 +1,4 @@
+import { BusyStatus } from "./BusyStatus";
 import { FormField, InputField } from "./FormField";
 import { AlertBanner } from "./AlertBanner";
 import { locateInstalledCamera, type CameraPort } from "./usb";
@@ -356,7 +357,9 @@ export function Connection({
                   </Button>
                 </>
               ) : (
-                <p role="status">{t("Loading secured image…")}</p>
+                <p>
+                  <BusyStatus label={t("Loading secured image…")} />
+                </p>
               )}
               <small>
                 {result.capture.width} × {result.capture.height} px · Firmware{" "}
@@ -378,6 +381,7 @@ export function Connection({
                 </p>
               )}
               <div className="modal-actions">
+                {savingDraft && <BusyStatus label={t("Saving…")} />}
                 {keep && (
                   <Button
                     className="text-button connection-keep"
@@ -432,14 +436,23 @@ export function Connection({
                 />
               )}
               {stopped && (
-                <p className="setup-field-help" role="status">
-                  {stopped === "checking"
-                    ? t(
-                        "Check stopped. A requested photo may still appear in the history.",
-                      )
-                    : settling
-                      ? t("Waiting for the USB connection to close.")
-                      : t("Operation stopped. You can try again.")}
+                <p
+                  className="setup-field-help"
+                  role={
+                    settling && stopped !== "checking" ? undefined : "status"
+                  }
+                >
+                  {stopped === "checking" ? (
+                    t(
+                      "Check stopped. A requested photo may still appear in the history.",
+                    )
+                  ) : settling ? (
+                    <BusyStatus
+                      label={t("Waiting for the USB connection to close.")}
+                    />
+                  ) : (
+                    t("Operation stopped. You can try again.")
+                  )}
                 </p>
               )}
               <RadioGroup
@@ -511,6 +524,7 @@ export function Connection({
                 </p>
               )}
               <div className="modal-actions">
+                {savingDraft && <BusyStatus label={t("Saving…")} />}
                 {keep && (
                   <Button
                     className="text-button connection-keep"
@@ -587,6 +601,7 @@ export function Connection({
           <p>{t("The unfinished meter and its camera will be removed.")}</p>
           {discardError && <AlertBanner kind="danger" message={discardError} />}
           <div className="modal-actions">
+            {savingDraft && <BusyStatus label={t("Deleting…")} />}
             <Button
               autoFocus
               className="button secondary"

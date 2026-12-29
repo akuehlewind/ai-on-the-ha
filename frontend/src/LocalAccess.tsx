@@ -1,3 +1,4 @@
+import { BusyStatus } from "./BusyStatus";
 import logo from "./assets/logo.png";
 import { useRef, useState, type ReactNode } from "react";
 import { FileKey2 } from "lucide-react";
@@ -41,7 +42,9 @@ export function LocalAccess({
         <img className="brand-mark" src={logo} alt="" width={37} height={37} />
         <h1>AI on the HA</h1>
         {access === "checking" ? (
-          <p role="status">{t("Checking access…")}</p>
+          <p>
+            <BusyStatus label={t("Checking access…")} />
+          </p>
         ) : access === "offline" || access === "forbidden" ? (
           <>
             <p role="alert">

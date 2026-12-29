@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useId, useState } from "react";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { BusyStatus } from "./BusyStatus";
 import { AlertBanner } from "./AlertBanner";
 import { InlineEditForm } from "./InlineEditForm";
 import { InlineEditAction, InlineEditTrigger } from "./InlineEditValue";
@@ -86,7 +87,9 @@ export function ReadingHistory({
       {loadError ? (
         <AlertBanner kind="danger" message={loadError} />
       ) : !data ? (
-        <p role="status">{t("Loading readings…")}</p>
+        <p>
+          <BusyStatus label={t("Loading readings…")} />
+        </p>
       ) : data.items.length === 0 ? (
         <p>{t("No valid reading yet")}</p>
       ) : (
@@ -269,6 +272,7 @@ export function ReadingHistory({
           </p>
           {error && <AlertBanner kind="danger" message={error} />}
           <div className="modal-actions">
+            {busy && <BusyStatus label={t("Deleting…")} />}
             <button
               type="button"
               className="button secondary"
