@@ -6,6 +6,8 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
+from PIL import Image
+
 from backend.recognition.alignment import Area
 from backend.recognition.analysis import Estimate, Frame, analyze
 from backend.recognition.validation import exceeds_rate
@@ -42,7 +44,8 @@ class AnalysisStore:
         )
         return tuple((r["capture_id"], r["region_id"], r["digit"], r["feature"]) for r in rows)
 
-    def load(self, meter_id: str, capture_id: str) -> Frame:
+    def load(self, meter_id: str, capture_id: str, other_photo: Image.Image | None = None) -> Frame:
+        """Load a saved photo, or another one of the same meter that is not saved yet."""
         with self.store.lock:
             meter = self.store.one("SELECT * FROM meters WHERE id=?", (meter_id,))
             if not meter:
@@ -68,7 +71,8 @@ class AnalysisStore:
                 raise AnalysisError(
                     409, "camera_changed", "Choose a photo from the replacement camera."
                 )
-            if any(cap[key] != profile[key] for key in ("width", "height")):
+            size = other_photo.size if other_photo else (cap["width"], cap["height"])
+            if size != (profile["width"], profile["height"]):
                 raise AnalysisError(
                     422,
                     "dimensions_mismatch",
@@ -79,11 +83,14 @@ class AnalysisStore:
                 profile["auto_register"]
                 or any(a.kind == "anchor" for a in areas)
                 or any(a.kind == "dial" and a.width >= 40 for a in areas)
-            ) and cap["artifact"] != profile["artifact"]
+            ) and (other_photo is not None or cap["artifact"] != profile["artifact"])
             try:
-                if not cap["artifact"] or (needs_ref and not profile["artifact"]):
+                released = other_photo is None and not cap["artifact"]
+                if released or (needs_ref and not profile["artifact"]):
                     raise FileNotFoundError("Photo was released")
-                raw = (self.artifacts / cap["artifact"]).read_bytes()
+                raw = (
+                    (self.artifacts / cap["artifact"]).read_bytes() if other_photo is None else b""
+                )
                 ref = (self.artifacts / profile["artifact"]).read_bytes() if needs_ref else None
             except OSError as exc:
                 raise AnalysisError(
@@ -96,7 +103,7 @@ class AnalysisStore:
                 profile["flip_horizontal"],
                 profile["flip_vertical"],
             )
-            image = orient(decode_jpeg(raw), *orientation)
+            image = orient(decode_jpeg(raw) if other_photo is None else other_photo, *orientation)
             reference = orient(decode_jpeg(ref), *orientation) if ref is not None else image
         except ImageError as exc:
             raise AnalysisError(409, "artifact_unavailable", "The saved image is damaged.") from exc

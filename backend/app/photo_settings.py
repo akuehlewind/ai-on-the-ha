@@ -42,17 +42,34 @@ class PhotoSettings(BaseModel):
         """Return better camera settings when a photo has large areas without any detail."""
         gray = image.convert("L")
         gray.thumbnail((160, 160))
-        glare = sum(gray.histogram()[250:]) / (gray.width * gray.height)
-        if glare > 0.15 and self.flash >= 40:
+        if self.has_glare(image) and self.flash >= 40:
             return self.model_copy(update={"flash": self.flash * 2 // 5})
-        if ImageStat.Stat(gray).mean[0] < 25 and self.exposure_compensation < 2:
-            return self.model_copy(update={"exposure_compensation": 2})
+        if ImageStat.Stat(gray).mean[0] < 25:
+            return self.longer_exposure()
         return None
 
     def other_light(self) -> "PhotoSettings | None":
         """Return a clearly different light to try when nothing was found in a photo."""
         if self.flash >= 40:
             return self.model_copy(update={"flash": self.flash * 2 // 5})
+        return self.longer_exposure()
+
+    def longer_exposure(self) -> "PhotoSettings | None":
+        """Return a brighter exposure. Compensation only affects the automatic mode."""
+        if self.exposure_mode == "manual":
+            longer = min(1200, self.exposure_value * 2)
+            return (
+                self.model_copy(update={"exposure_value": longer})
+                if longer != self.exposure_value
+                else None
+            )
         if self.exposure_compensation < 2:
             return self.model_copy(update={"exposure_compensation": 2})
         return None
+
+    @staticmethod
+    def has_glare(image: Image.Image) -> bool:
+        """Overexposed digits can be mistaken for others."""
+        gray = image.convert("L")
+        gray.thumbnail((160, 160))
+        return sum(gray.histogram()[250:]) / (gray.width * gray.height) > 0.15

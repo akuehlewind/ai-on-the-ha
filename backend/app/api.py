@@ -36,7 +36,7 @@ from backend.recognition.alignment import (
     registered_photo,
     registration_transform,
 )
-from backend.recognition.analysis import Frame, analyze, evaluate
+from backend.recognition.analysis import Frame, analyze, evaluate, light_may_help
 from backend.recognition.layout import detect_orientation
 from backend.recognition.outline import find_outline
 from backend.recognition.proposals import suggest_regions
@@ -48,6 +48,7 @@ from .analysis_store import AnalysisError, AnalysisStore, reading_limit
 from .builds import FIRMWARE_VERSION, Builds, BuildStatus, Network, hostname, newer_than
 from .config import Settings
 from .imaging import ImageError, crop, decode_jpeg, encode_jpeg, orient
+from .light_search import LightSearch
 from .mqtt_settings import BrokerInput, BrokerSettings, BrokerStatus, BrokerTest
 from .photo_settings import PhotoSettings
 from .publication import Publications
@@ -576,6 +577,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     reachability_tasks: dict[str, asyncio.Task] = {}
     collection_transfers: dict[str, asyncio.Task] = {}
     idle_synced: dict[str, tuple] = {}
+    light_searches: dict[str, LightSearch] = defaultdict(LightSearch)
+    light_tasks: dict[str, asyncio.Task] = {}
     if not config.ingress:
         builds.port = None
     store = Store(config.data_dir / "meter.sqlite3")
@@ -651,6 +654,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await task
             except asyncio.CancelledError:
                 pass
+        # A running photo cannot be cancelled, but it must not outlive the database.
+        await asyncio.gather(*light_tasks.values(), return_exceptions=True)
         await builds.close()
         store.close()
 
@@ -886,6 +891,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "INSERT INTO photo_settings VALUES(?,?)",
                 (device_id, PhotoSettings(flash=100).model_dump_json()),
             )
+        store.db.execute("INSERT INTO automatic_light VALUES(?)", (device_id,))
 
         return created
 
@@ -925,11 +931,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.put("/api/v1/devices/{device_id}/photo-settings", dependencies=[Depends(auth)])
     def save_photo_settings(device_id: str, body: PhotoSettings) -> PhotoSettings:
         check_photo_settings(device_id, body)
-        store.execute(
-            "INSERT OR REPLACE INTO photo_settings VALUES(?,?)", (device_id, body.model_dump_json())
-        )
+        with store.lock, store.db:
+            if photo_settings(device_id) != body:
+                # From now on the light is a personal choice that the app must not replace.
+                store.db.execute("DELETE FROM automatic_light WHERE device_id=?", (device_id,))
+            if body == PhotoSettings(flash=100):
+                # The original light hands the choice back to the app.
+                store.db.execute("INSERT OR IGNORE INTO automatic_light VALUES(?)", (device_id,))
+            write_photo_settings(device_id, body)
         notify_capture_config()
         return body
+
+    def write_photo_settings(device_id: str, settings: PhotoSettings):
+        store.db.execute(
+            "INSERT OR REPLACE INTO photo_settings VALUES(?,?)",
+            (device_id, settings.model_dump_json()),
+        )
+
+    def replace_automatic_light(device_id: str, previous: PhotoSettings, better: PhotoSettings):
+        """Keep better light unless somebody chose the current one."""
+        check_photo_settings(device_id, better)
+        with store.lock, store.db:
+            if photo_settings(device_id) != previous or not store.one(
+                "SELECT 1 FROM automatic_light WHERE device_id=?", (device_id,)
+            ):
+                return
+            write_photo_settings(device_id, better)
+        notify_capture_config()
 
     def check_photo_settings(device_id: str, body: PhotoSettings):
         device = item("devices", device_id, "Device")
@@ -1158,10 +1186,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 kept = photo, settings
         photo, settings = kept
         if settings != PhotoSettings(flash=100):
-            with store.lock:
-                # Do not overwrite a change made while the photos were taken.
-                if photo_settings(device_id) == PhotoSettings(flash=100):
-                    save_photo_settings(device_id, settings)
+            replace_automatic_light(device_id, PhotoSettings(flash=100), settings)
         return photo
 
     @app.get(
@@ -2130,6 +2155,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return store.one(capture_query + " WHERE c.id=?", (ident,))
 
     app.state.save_photo = save_photo
+    app.state.light_tasks = light_tasks
     app.state.capture_row = capture_row
 
     def saved_orientation(meter_id):
@@ -3129,13 +3155,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             camera_capture_locks[device_id].release()
         if frame is None or stop.is_set():
             return
-        await asyncio.to_thread(import_camera_frame, device_id, frame, meters, settings)
+        unreadable = await asyncio.to_thread(
+            import_camera_frame, device_id, frame, meters, settings
+        )
+        running = light_tasks.get(device_id)
+        if unreadable and (running is None or running.done()):
+            # Other cameras must not wait for these additional photos.
+            light_tasks[device_id] = asyncio.create_task(
+                asyncio.to_thread(
+                    try_other_light, device_id, identity["host"], settings, unreadable, len(meters)
+                )
+            )
 
     def import_camera_frame(device_id, frame, meters, settings):
         original = decode_jpeg(frame.jpeg)
         image = settings.enhance(original)
         data = frame.jpeg if image is original else encode_jpeg(image)
         stamp = frame.captured_at.isoformat(timespec="seconds").replace("+00:00", "Z")
+        unreadable = []
         for meter in meters:
             if meter["frame_id"] == frame.id:
                 continue
@@ -3159,7 +3196,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         "interval_seconds"
                     ]:
                         continue
-            save_photo(
+            cap = save_photo(
                 meter["id"],
                 data,
                 image,
@@ -3169,6 +3206,74 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 captured_at=stamp,
                 expected_device_id=device_id,
             )
+            # Without an earlier reading, an unexpected value could not be recognized as wrong.
+            if store.one(
+                "SELECT 1 FROM estimates e JOIN captures c ON c.id=e.capture_id "
+                "JOIN meters m ON m.id=c.meter_id "
+                "WHERE c.id=? AND e.status='unreadable' AND m.baseline_value IS NOT NULL",
+                (cap["id"],),
+            ):
+                unreadable.append((meter["id"], cap["id"]))
+            elif store.one("SELECT 1 FROM reading_reviews WHERE capture_id=?", (cap["id"],)):
+                light_searches[device_id].readable()
+        return unreadable
+
+    def try_other_light(device_id, host, settings, unreadable, meter_count):
+        """Repeat an unreadable scheduled photo with other light and keep what works repeatedly."""
+        try:
+            waiting = [
+                (meter_id, capture_id)
+                for meter_id, capture_id in unreadable
+                if light_may_help(analyze(analysis.load(meter_id, capture_id)))
+            ]
+            if not waiting:
+                return
+            search = light_searches[device_id]
+            photo = analysis.load(*waiting[0]).image
+            for better in search.candidates(settings, photo, monotonic()):
+                if (
+                    stop.is_set()
+                    or waiting_photos[device_id]
+                    or photo_settings(device_id) != settings
+                    or builds.status(device_id).state in ("checking", "uploading", "reconnecting")
+                ):
+                    return
+                data, image, _ = camera_image(device_id, host, settings=better)
+                if better.has_glare(image):
+                    continue
+                solved = [
+                    (meter_id, capture_id)
+                    for meter_id, capture_id in waiting
+                    if read_with_other_light(device_id, meter_id, capture_id, data, image)
+                ]
+                if solved == waiting:
+                    # Light that helps one meter must not hide another one on the same photo.
+                    if (
+                        search.succeeded(better, monotonic())
+                        and len(solved) == len(unreadable) == meter_count
+                    ):
+                        replace_automatic_light(device_id, settings, better)
+                    return
+                waiting = [entry for entry in waiting if entry not in solved]
+            if monotonic() >= search.not_before:
+                search.failed(monotonic())
+        except (native_camera.CameraError, AnalysisError, HTTPException):
+            light_searches[device_id].failed(monotonic())
+            logger.warning("Other light could not be tried", extra={"device_id": device_id})
+        except Exception:
+            light_searches[device_id].failed(monotonic())
+            logger.exception("Trying other light failed", extra={"device_id": device_id})
+
+    def read_with_other_light(device_id, meter_id, capture_id, data, image):
+        """Store the photo only if it is readable. The usual limits still decide on its value."""
+        if analyze(analysis.load(meter_id, capture_id, image)).candidate_value is None:
+            return False
+        if not meter_row(meter_id)["enabled"]:
+            return False
+        cap = save_photo(
+            meter_id, data, image, "snapshot", accept_snapshot=True, expected_device_id=device_id
+        )
+        return bool(store.one("SELECT 1 FROM reading_reviews WHERE capture_id=?", (cap["id"],)))
 
     async def collect_autonomous_captures() -> None:
         while not stop.is_set():

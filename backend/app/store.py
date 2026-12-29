@@ -12,7 +12,7 @@ from typing import Any
 
 from .recovery import snapshot_db
 
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 
 
 def now() -> str:
@@ -95,6 +95,17 @@ class Store:
                     device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
                     settings TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS automatic_light(
+                    device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE
+                );
+                -- Cameras that still use the original light were never adjusted by hand.
+                INSERT INTO automatic_light SELECT device_id FROM photo_settings
+                    WHERE NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version=17)
+                    AND settings='{"flash":100,"brightness":100,"contrast":100,"sharpness":100,'
+                    || '"exposure_mode":"auto","exposure_value":300,"exposure_compensation":0,'
+                    || '"sensor_gain":-1,"light_settle_ms":750}';
+                INSERT OR IGNORE INTO schema_migrations
+                    VALUES(17, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
                 INSERT OR IGNORE INTO schema_migrations
                     VALUES(5, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
                 CREATE TABLE IF NOT EXISTS meters(

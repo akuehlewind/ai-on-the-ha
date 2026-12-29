@@ -1,6 +1,6 @@
 """Analyze a saved frame through a storage port shared by scheduled and interactive use."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from math import atan, degrees
@@ -11,6 +11,7 @@ from PIL import Image, ImageStat
 
 from .alignment import AlignmentError, Area, align, registered_photo
 from .dial import dial_digit, pointer_angle
+from .exposure import brightened
 from .glyphs import read_wheel
 from .segments import read_segments
 from .templates import (
@@ -117,7 +118,21 @@ def plausibility(frame: Frame, value: Decimal) -> tuple[str, ...]:
     return tuple(warnings)
 
 
+WHEEL_MOVING = "Wheel between digits. Wait for the next clear photo."
+
+
+def light_may_help(estimate: Estimate) -> bool:
+    """A wheel between two digits only needs time, everything else may need other light."""
+    return estimate.candidate_value is None and (
+        not estimate.regions
+        or any(r.digit is None and r.guidance != WHEEL_MOVING for r in estimate.regions)
+    )
+
+
 def analyze(frame: Frame) -> Estimate:
+    image = brightened(frame.image)
+    same = frame.reference is frame.image
+    frame = replace(frame, image=image, reference=image if same else brightened(frame.reference))
     try:
         dx, dy = align(frame.reference, frame.image, frame.areas)
         image = registered_photo(
@@ -181,7 +196,7 @@ def analyze(frame: Frame) -> Estimate:
             guidance = "Frame one full seven-segment cell."
         elif area.kind == "digit" and split_wheel(upright):
             digit = None
-            guidance = "Wheel between digits. Wait for the next clear photo."
+            guidance = WHEEL_MOVING
         elif area.kind == "digit":
             can_label = signature(roi) is not None
             digit = read_digit(roi, samples) if can_label else None
