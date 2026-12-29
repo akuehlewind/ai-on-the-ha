@@ -8,8 +8,8 @@ import ipaddress
 import json
 import logging
 import os
-from collections import defaultdict
-from contextlib import asynccontextmanager, suppress
+from collections import Counter, defaultdict
+from contextlib import asynccontextmanager, contextmanager, suppress
 from dataclasses import asdict
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -489,6 +489,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     builds = Builds(config.data_dir)
     credentials = Credentials(builds.keys)
     camera_capture_locks = defaultdict(Lock)
+    # Background access pauses while a photo waits for its camera.
+    waiting_photos: Counter[str] = Counter()
+    waiting_photos_lock = Lock()
     reachability_tasks: dict[str, asyncio.Task] = {}
     collection_transfers: dict[str, asyncio.Task] = {}
     idle_synced: dict[str, tuple] = {}
@@ -860,22 +863,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return row["interval_seconds"] or 0
 
+    @contextmanager
+    def camera_for_photo(device_id):
+        """Interrupt background access and keep it away until the photo is done."""
+
+        def yield_camera():
+            for background in (reachability_tasks, collection_transfers):
+                task = background.get(device_id)
+                if task:
+                    task.cancel()
+
+        with waiting_photos_lock:
+            waiting_photos[device_id] += 1
+        try:
+            loop = capture_loop
+            if loop and loop.is_running():
+                loop.call_soon_threadsafe(yield_camera)
+            with camera_capture_locks[device_id]:
+                yield
+        finally:
+            with waiting_photos_lock:
+                waiting_photos[device_id] -= 1
+
+    def reserve_for_background(device_id):
+        return not waiting_photos[device_id] and camera_capture_locks[device_id].acquire(
+            blocking=False
+        )
+
     def camera_image(
         device_id, host, pairing=False, verifying=False, replace_device_id=None, settings=None
     ):
         settings = settings or photo_settings(device_id)
         options = {"flash": settings.flash} if settings.flash and not verifying else {}
-        loop = capture_loop
-        if loop and loop.is_running():
-
-            def yield_camera():
-                for background in (reachability_tasks, collection_transfers):
-                    task = background.get(device_id)
-                    if task:
-                        task.cancel()
-
-            loop.call_soon_threadsafe(yield_camera)
-        with camera_capture_locks[device_id]:
+        with camera_for_photo(device_id):
             identity = store.one(
                 "SELECT version,mac FROM native_cameras WHERE device_id=?", (device_id,)
             )
@@ -1512,8 +1532,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with probe_slots:
             # Skip checks during a camera operation and retain the previous observation.
             # In particular, avoid competing ESPHome sessions during photo retrieval.
-            lock = camera_capture_locks[row["id"]]
-            if not lock.acquire(blocking=False):
+            if not reserve_for_background(row["id"]):
                 return
             try:
                 status = await camera_reachability(row)
@@ -1523,7 +1542,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 logger.warning("Camera reachability check failed", exc_info=True)
                 status = "unknown"
             finally:
-                lock.release()
+                camera_capture_locks[row["id"]].release()
             reachability_cache[row["id"]] = (row, status)
 
     async def monitor_camera_reachability() -> None:
@@ -2854,8 +2873,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await asyncio.sleep(5)
 
     async def collect_camera(device_id):
-        lock = camera_capture_locks[device_id]
-        if not lock.acquire(blocking=False):
+        if not reserve_for_background(device_id):
             return
         try:
             identity = store.one("SELECT * FROM native_cameras WHERE device_id=?", (device_id,))
@@ -2902,7 +2920,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if not meters:
                 idle_synced[device_id] = signature
         finally:
-            lock.release()
+            camera_capture_locks[device_id].release()
         if frame is None or stop.is_set():
             return
         await asyncio.to_thread(import_camera_frame, device_id, frame, meters, settings)

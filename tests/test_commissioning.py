@@ -1353,6 +1353,73 @@ def test_manual_photo_interrupts_slow_autonomous_download(tmp_path, monkeypatch)
         assert photo.content == image.getvalue()
 
 
+def test_waiting_photo_goes_before_the_next_autonomous_download(tmp_path, monkeypatch):
+    from threading import Event, Lock
+
+    from firmware.generator import AUTONOMOUS_CAPTURE_VERSION
+
+    class SlowLock:
+        """Take a while to notice that the camera is free, like a busy server."""
+
+        def __init__(self):
+            self.lock = Lock()
+            self.release = self.lock.release
+
+        def acquire(self, blocking=True):
+            return self.lock.acquire(blocking=blocking)
+
+        def __enter__(self):
+            while not self.lock.acquire(blocking=False):
+                time.sleep(0.5)
+
+        def __exit__(self, *args):
+            self.lock.release()
+
+    downloading, cancelled = Event(), Event()
+    image = io.BytesIO()
+    Image.new("RGB", (80, 64), "gray").save(image, "JPEG")
+    frame = native_camera.CameraFrame(image.getvalue(), AUTONOMOUS_CAPTURE_VERSION, "abc")
+    order = []
+
+    def snapshot(*args, **kwargs):
+        order.append("photo")
+        return frame
+
+    async def latest(host, key, name, mac, parameters, known_id):
+        if parameters["period"]:
+            order.append("download")
+            downloading.set()
+            try:
+                await asyncio.sleep(90)
+            finally:
+                cancelled.set()
+
+    monkeypatch.setattr("backend.app.api.Lock", SlowLock)
+    monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    monkeypatch.setattr(native_camera, "probe", AsyncMock(return_value="abc"))
+    monkeypatch.setattr(native_camera, "latest_capture", latest)
+    settings = Settings(data_dir=tmp_path, api_token="secret", camera_networks=["192.168.10.0/24"])
+    with TestClient(create_app(settings), headers={"Authorization": "Bearer secret"}) as client:
+        device, meter = setup(client)
+        client.app.state.builds.identity(device.rsplit("/", 1)[-1], create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        client.patch(meter, json={"enabled": True, "interval_seconds": 300}).raise_for_status()
+        assert downloading.wait(2)
+        order.clear()
+        job = client.post(meter + "/capture").json()
+        assert cancelled.wait(2)
+        # Changed settings ask for the next download while the photo is still waiting.
+        client.patch(meter, json={"interval_seconds": 600}).raise_for_status()
+        result = wait_for(client, "/api/v1/jobs/" + job["id"], {"succeeded", "failed"})
+        assert result["state"] == "succeeded"
+        assert order[0] == "photo"
+        # Automatic downloads continue once the photo is done.
+        deadline = time.monotonic() + 3
+        while "download" not in order and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert "download" in order
+
+
 def test_first_photos_find_usable_light_and_keep_later_choices(tmp_path, monkeypatch):
     from backend.app.builds import FIRMWARE_VERSION
     from backend.app.imaging import encode_jpeg
