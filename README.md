@@ -28,7 +28,7 @@
 
 **What happens**
 
-1. **Install the app** and allow your camera network. See [Install in Home Assistant](#install-in-home-assistant).
+1. **Install the app** in Home Assistant. See [Install in Home Assistant](#install-in-home-assistant).
 2. **Plug in the camera.** Choose **Add meter → Install over USB** and enter your Wi-Fi details. The app builds the firmware, installs it and takes a test photo.
 3. **Point the camera at your meter.** The app turns the photo upright, finds the digits and dials and shows the value it read. Compare it with your meter and save. From then on the app reads the meter automatically.
 
@@ -57,11 +57,12 @@ In **AI on the HA**, the camera’s job is to light the meter, take a photo and 
 
 1. **Add the repository.** Use the Home Assistant button at the top of this page and confirm **Add**. You can also open **Settings → Apps → Install app → ⋮ → Repositories** and add `https://github.com/akuehlewind/ai-on-the-ha`. Older Home Assistant versions call apps *add-ons*.
 2. **Install the app.** Open **AI on the HA** in the app store and choose **Install**.
-3. **Allow your camera network.** On the **Configuration** tab, enter your home network in `camera_networks` and save. If the address of your Home Assistant starts with `192.168.1.`, for example, enter `192.168.1.0/24`. The app only contacts cameras in the networks listed here. While the field is empty, it cannot take photos.
-4. **Start the app** on the **Info** tab and choose **Open web UI**. If it was already running, restart it so that the new setting applies.
-5. **Set up your camera and meter.** Choose **Add meter** and follow the steps. The first firmware build downloads its tools and can take a long time on a small Home Assistant system. Leave the app running.
+3. **Start the app** on the **Info** tab and choose **Open web UI**.
+4. **Set up your camera and meter.** Choose **Add meter** and follow the steps. The first firmware build downloads its tools and can take a long time on a small Home Assistant system. Leave the app running.
 
 **If the browser cannot access USB:** Browsers only allow this over HTTPS, so **Flash via USB** is missing when you open Home Assistant through an address that starts with `http://`. Use your HTTPS address if you have one. Otherwise choose **Download firmware** and follow [Install without USB access in the browser](docs/guides/camera.md#install-without-usb-access-in-the-browser).
+
+**If the camera is in a different network:** The app contacts cameras only in the home networks your Home Assistant is connected to. It detects these by itself. For a camera in another network, such as a separate network for smart devices, see [Camera in another network](addon/DOCS.md#camera-in-another-network).
 
 ### Readings in Home Assistant
 
