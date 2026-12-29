@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.0-alpha.8
+
+- Reading areas are now found in dark, tinted and unevenly lit photos. Previously the app could miss the digits and dials or place the frames next to them.
+- The camera can sit at any angle. **Detect reading areas again** turns the photo upright by itself, also on meters with saved reading areas. Check the result and accept it. Saved areas stay unchanged until then.
+- Digit wheels with narrow, square numerals are read more reliably. A zero could previously be read as a one.
+- For a new meter, the app corrects the light by itself when the first photos are almost black or overexposed. Settings you choose yourself are kept.
+- With accepted suggestions, new photos are aligned with the saved one if the camera is turned or removed and put back. If a photo cannot be aligned, no reading is recorded from it.
+- **Take new photo** no longer waits for a background download that started just before it. The photo could be delayed by more than a minute.
+- The camera firmware is unchanged at 0.1.0-alpha.7. If a camera still runs an older version, install it as described in the notes for 0.1.0-alpha.5.
+- Known limitation: Detection was checked with photos of one physical water meter and with generated images. The automatic light correction was only tested with a simulated camera.
+
 ## 0.1.0-alpha.7
 
 - Meters can now be used in Home Assistant's **Energy** dashboard. Their sensors previously showed the current value but had no long-term statistics. This applies to sensors published over MQTT.
