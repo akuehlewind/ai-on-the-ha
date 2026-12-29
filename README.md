@@ -29,7 +29,7 @@
 **What happens**
 
 1. **Install the app** in Home Assistant. See [Install in Home Assistant](#install-in-home-assistant).
-2. **Plug in the camera.** Choose **Add meter → Install over USB** and enter your Wi-Fi details. The app builds the firmware, installs it and takes a test photo.
+2. **Plug in the camera.** Choose **Add meter → Set up a new camera over USB** and enter your Wi-Fi details. The app builds the firmware, installs it and takes a test photo.
 3. **Point the camera at your meter.** The app turns the photo upright, finds the digits and dials and shows the value it read. Compare it with your meter and save. From then on the app reads the meter automatically.
 
 <p>

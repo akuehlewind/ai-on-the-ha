@@ -56,9 +56,9 @@ For an existing development checkout, make sure ESPHome 2026.11.3 is on the laun
 
 Open [the local app](http://127.0.0.1:8099/) in desktop Chrome or Edge. Choose the key file as described above. The camera uses onboard flash for firmware and PSRAM for image buffering. Leave the microSD slot empty. There is no offline photo queue. Keep the token and downloaded firmware private.
 
-1. For a network camera, choose **Add meter**, select the option for a network camera and enter its snapshot address. It must deliver a single JPEG over HTTP at a private IPv4 address, without a login.
+1. For a network camera, choose **Add meter**, select **Network camera** and enter its snapshot address. It must deliver a single JPEG over HTTP at a private IPv4 address, without a login.
 2. For USB installation, use a spare ESP32-CAM or back up its existing firmware and configuration. Verify the AI Thinker pin layout and OV2640 first. Flashing erases the existing firmware. The USB base needs a data cable.
-3. Choose **Add meter**, select the type and unit, name the meter, then select **Install over USB** and **This computer**. Supply the camera's 2.4 GHz Wi-Fi credentials and build the firmware. Building alone does not write to the board.
+3. Choose **Add meter**, select the type and unit, name the meter, then select **Set up a new camera over USB** and **This computer**. Supply the camera's 2.4 GHz Wi-Fi credentials and build the firmware. Building alone does not write to the board.
 4. Choose **Flash via USB** only when ready to erase the board. Select the corresponding serial port. If no port appears, compare `ls /dev/cu.*` on macOS with the adapter unplugged and plugged in. Check the cable, USB base and driver before continuing.
 5. Keep the board powered. Wait for address detection and the encrypted test photo. For an already installed camera, open **Connect camera**. If discovery fails, choose **Find via USB** or enter the private address manually. The server must be able to reach the camera on TCP 6053. After verification, inspect the photo and open the reading areas.
 
