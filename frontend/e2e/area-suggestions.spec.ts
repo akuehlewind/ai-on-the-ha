@@ -756,3 +756,31 @@ test("detecting areas again also corrects the orientation of a saved meter", asy
   expect((await profile()).rotation).toBe(0);
   expect((await profile()).regions).toEqual(suggested);
 });
+
+test("detects areas when the settings of a new meter are opened from the overview", async ({
+  page,
+}) => {
+  const meter = await createMeter(page, "Untouched register");
+  const path = `/api/v1/meters/${meter.id}`;
+  await openSettings(page, meter.id);
+  await takeFixturePhoto(page, meter.id, await jpeg(page, true));
+  let requests = 0;
+  await page.route(`**${path}/area-suggestions*`, async (route) => {
+    requests++;
+    // Detection takes longer than loading the meter again.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route
+      .fulfill({ json: { regions: suggested, uncertain_places: [] } })
+      .catch(() => {});
+  });
+  await page.goto("/#/overview");
+  await page.reload();
+  await page
+    .getByRole("article")
+    .filter({ hasText: "Untouched register" })
+    .getByRole("button", { name: "View meter details" })
+    .click();
+  await button(page, "Meter settings").click();
+  await expect(page.locator(".roi-box")).toHaveCount(2);
+  expect(requests).toBe(1);
+});

@@ -1,7 +1,9 @@
 """Conservative suggestions for reading regions in an oriented reference image."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
+from math import atan, degrees
 from uuid import uuid4
 
 import cv2
@@ -10,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .alignment import Area
 from .dial import dial_proposals
-from .layout import find_layout
+from .layout import detect_orientation, find_layout
 from .segments import read_segments
 from .templates import read_printed_digit
 
@@ -343,6 +345,20 @@ def _dial_multiplier(gray: np.ndarray, box: tuple[int, int, int, int]) -> int | 
     return votes.pop() if len(votes) == 1 else None
 
 
+def _light_range(
+    gray: np.ndarray, boxes: Sequence[tuple[float, float, float, float]]
+) -> np.ndarray:
+    """Return the median contrast and paper brightness of equal samples of the boxes."""
+    ranges = []
+    for x, y, right, bottom in boxes:
+        part = gray[max(0, round(y)) : round(bottom), max(0, round(x)) : round(right)]
+        part = cv2.resize(part, (24, 32), interpolation=cv2.INTER_AREA)
+        dark, bright = np.percentile(part, (5, 95))
+        ranges.append((bright - dark, bright))
+    median: np.ndarray = np.median(ranges, axis=0)
+    return median
+
+
 def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
     """Return editable region suggestions and IDs with provisional decimal places."""
     if min(image.size) < 30:
@@ -352,6 +368,7 @@ def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
     rgb = np.asarray(image.convert("RGB").resize(size, Image.Resampling.LANCZOS))
     raw = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     gray = cv2.createCLAHE(clipLimit=3).apply(raw)
+    source_gray = np.asarray(image.convert("L"))
     cells, faces = find_layout(image)
     dial_boxes = list(faces)
     # A group of equal faces is conclusive. Otherwise also accept weaker evidence.
@@ -393,8 +410,30 @@ def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
     if not candidates:
         candidates = _segment_rows(raw) or _rows(_glyphs(raw))
         candidates = [row for row in candidates if not beside_dial(row)]
+    if len(faces) >= 2:
+        # Stripes in the dark surroundings of the meter can look like a row of digits.
+        contrast, paper = _light_range(source_gray, dial_boxes)
+
+        def on_meter(row: list[_Cell]) -> bool:
+            cells = [
+                (c.x / scale, c.y / scale, (c.x + c.w) / scale, (c.y + c.h) / scale) for c in row
+            ]
+            row_contrast, row_paper = _light_range(source_gray, cells)
+            return bool(row_contrast >= 0.5 * contrast or row_paper >= 0.6 * paper)
+
+        candidates = [row for row in candidates if on_meter(row)]
     row = max(candidates, key=lambda group: (len(group), sum(c.w * c.h for c in group)), default=[])
     row = row[:10]
+    if not row and len(faces) >= 2:
+        upright = detect_orientation(image)
+        if upright is not None and abs(upright[0]) > 45:
+            # Pointers in a photo that lies on its side would give a wrong reading.
+            return [], []
+    tilt = 0
+    if row and len(faces) >= 2:
+        # The scales of the dials are turned as much as the row of digits.
+        x, y = np.array([c.center for c in row]).T
+        tilt = round(degrees(atan(float(np.polyfit(x, y, 1)[0]))))
     boundary = _separator(rgb, row) if row else None
     if boundary is not None:
         row = row[: boundary + 6]
@@ -420,7 +459,6 @@ def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
     # dials from right to left, after any fractional wheels already identified.
     finer = min((area.decimal_place for area in areas), default=0)
     next_place = min(-1, finer - 1)
-    source_gray = np.asarray(image.convert("L"))
     known = [
         _dial_multiplier(source_gray, (x, y, right, bottom)) for x, y, right, bottom in dial_boxes
     ]
@@ -452,7 +490,17 @@ def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
             place -= 1
         if place < -6:
             continue
-        area = Area(uuid4().hex, f"Dial {abs(place)}", x, y, right - x, bottom - y, "dial", place)
+        area = Area(
+            uuid4().hex,
+            f"Dial {abs(place)}",
+            x,
+            y,
+            right - x,
+            bottom - y,
+            "dial",
+            place,
+            tilt % 360,
+        )
         areas.append(area)
         used.add(place)
         if not confirmed:

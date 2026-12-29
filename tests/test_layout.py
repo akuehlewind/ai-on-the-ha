@@ -115,6 +115,31 @@ def test_dials_without_a_register_still_show_which_way_is_up():
     assert detect_orientation(orient(camera_photo(face), 180)) == (-180, False)
 
 
+def test_pointers_follow_the_remaining_tilt_of_the_register():
+    for tilt in (-7, 8):
+        photo = orient(camera_photo(meter_face()), tilt)
+        dials = [area for area in suggest_regions(photo)[0] if area.kind == "dial"]
+        assert len(dials) == 4
+        assert all(abs((d.zero_degrees - tilt + 180) % 360 - 180) <= 1 for d in dials)
+        assert read(photo) == "482.1384"
+
+
+def test_faint_marks_in_the_dark_beside_the_meter_are_not_digits():
+    face = meter_face()
+    pen = ImageDraw.Draw(face)
+    pen.rectangle((380, 180, 760, 430), fill=(215, 222, 215))
+    photo = Image.new("RGB", (1200, 1100), (48, 50, 52))
+    photo.paste(face.crop((250, 100, 970, 820)), (240, 10))
+    for i in range(5):
+        wheel_digit(ImageDraw.Draw(photo), 3 + i, 430 + 60 * i, 1000)
+    areas, _ = suggest_regions(photo)
+    assert [area.kind for area in areas] == ["dial"] * 4
+
+
+def test_a_meter_on_its_side_gives_no_areas():
+    assert suggest_regions(orient(camera_photo(meter_face()), 87)) == ([], [])
+
+
 def test_a_circle_without_a_hub_is_not_a_dial():
     face = Image.new("RGB", (960, 720), "white")
     pen = ImageDraw.Draw(face)

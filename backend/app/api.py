@@ -482,6 +482,19 @@ class SystemOut(BaseModel):
     features: dict[str, bool]
 
 
+# Browsers can keep a page from before an app update. Its files are gone, so opening a part of
+# the interface would fail. This stands in for the missing file and loads the current page.
+RELOAD_SCRIPT = """\
+const last = Number(sessionStorage.getItem("interface-reload"));
+if (Date.now() - last < 60000) throw new Error("This page is outdated. Reload it.");
+sessionStorage.setItem("interface-reload", String(Date.now()));
+await fetch(location.href, { cache: "reload" }).catch(() => {});
+location.reload();
+await new Promise(() => {});
+export default null;
+"""
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings()
     config.data_dir.mkdir(parents=True, exist_ok=True)
@@ -704,6 +717,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "private, no-store"
             response.headers["X-Content-Type-Options"] = "nosniff"
+        elif response.status_code == 404 and request.url.path.startswith("/assets/"):
+            headers = {"Cache-Control": "no-store"}
+            if request.url.path.endswith(".js"):
+                return Response(RELOAD_SCRIPT, media_type="text/javascript", headers=headers)
+            if request.url.path.endswith(".css"):
+                return Response("", media_type="text/css", headers=headers)
+        elif response.headers.get("content-type", "").startswith("text/html"):
+            # The page names the files of one app version. Check it again after an update.
+            response.headers["Cache-Control"] = "no-cache"
         return response
 
     @app.exception_handler(AnalysisError)

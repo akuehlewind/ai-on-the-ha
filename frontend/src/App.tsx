@@ -62,6 +62,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+import { reloadInterface } from "./reload";
 import { Modal } from "./Modal";
 import type { SetupData } from "./Setup";
 import type { components } from "./generated-api";
@@ -377,6 +378,15 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   }, [lightMode]);
   const regionDraftRef = useRef(regionDraft);
   regionDraftRef.current = regionDraft;
+  const editingRef = useRef<() => boolean>(() => false);
+  editingRef.current = () =>
+    dirtyRef.current ||
+    !!regionDraftRef.current ||
+    photoSettingsDirty ||
+    photoSettingsPending ||
+    capturing ||
+    !!document.querySelector("[role=dialog], [role=alertdialog]") ||
+    !!document.activeElement?.matches("input, textarea");
   const dirtyRef = useRef(false);
   dirtyRef.current = profileDirty;
   const pendingPhoto = useRef<Capture | null>(null);
@@ -515,6 +525,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const cameraState = camera && reachability[camera.id];
   const cameraUnavailable =
     cameraState === "offline" || cameraState === "mismatch";
+  const loadedVersion = useRef("");
   const refresh = useCallback(async () => {
     const request = ++accessRequest.current;
     try {
@@ -525,6 +536,12 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       ]);
       if (request !== accessRequest.current) return;
       if (token) sessionStorage.setItem("meter-token", token);
+      loadedVersion.current ||= s.version;
+      // After an app update, this page still runs the previous interface.
+      if (loadedVersion.current !== s.version && !editingRef.current()) {
+        void reloadInterface();
+        return;
+      }
       setSystem(s);
       setDevices(d.items);
       setMeters(m.items);
@@ -578,7 +595,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           setActiveCapture(activeCaptureRef.current);
         }
         try {
-          cancelAreaRequest();
           const p = await api<Schema["ProfileOut"]>(`/meters/${id}/profile`);
           if (!current()) return;
           if (!dirtyRef.current) {

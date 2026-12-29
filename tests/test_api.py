@@ -1,6 +1,7 @@
 import io
 from pathlib import Path
 
+from fastapi.responses import HTMLResponse
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
@@ -760,3 +761,29 @@ def test_deleting_one_meter_keeps_camera_other_meter_and_shared_photo(tmp_path):
         assert client.delete("/api/v1/meters/" + second.json()["id"]).status_code == 204
         assert client.get("/api/v1/devices").json()["items"][0]["assigned_meter_count"] == 0
         assert not list((tmp_path / "artifacts").glob("*.jpg"))
+
+
+def test_browsers_check_the_page_again_after_an_update(tmp_path):
+    app = create_app(Settings(data_dir=tmp_path, api_token="secret", worker_enabled=False))
+
+    @app.get("/page")
+    def page():
+        return HTMLResponse("<html></html>")
+
+    app.router.routes.insert(0, app.router.routes.pop())
+    with TestClient(app) as client:
+        assert client.get("/page").headers["Cache-Control"] == "no-cache"
+        assert client.get("/api/v1/health").headers["Cache-Control"] == "private, no-store"
+
+
+def test_files_of_a_previous_interface_load_the_current_one(tmp_path):
+    app = create_app(Settings(data_dir=tmp_path, api_token="secret", worker_enabled=False))
+    with TestClient(app) as client:
+        script = client.get("/assets/Setup-previous.js")
+        assert script.status_code == 200
+        assert script.headers["Content-Type"].startswith("text/javascript")
+        assert script.headers["Cache-Control"] == "no-store"
+        assert "location.reload()" in script.text
+        assert client.get("/assets/Setup-previous.css").status_code == 200
+        assert client.get("/assets/missing.png").status_code == 404
+        assert client.get("/missing.js").status_code == 404
