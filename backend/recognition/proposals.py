@@ -10,8 +10,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .alignment import Area
 from .dial import dial_proposals
+from .layout import find_layout
 from .segments import read_segments
-from .templates import printed_digits, read_digit, read_printed_digit
+from .templates import read_printed_digit
 
 
 @dataclass(frozen=True)
@@ -342,53 +343,6 @@ def _dial_multiplier(gray: np.ndarray, box: tuple[int, int, int, int]) -> int | 
     return votes.pop() if len(votes) == 1 else None
 
 
-def initial_orientation(image: Image.Image) -> tuple[int, bool]:
-    """Require a readable row and a clear winner before changing the setup preview."""
-    preview = image.convert("L")
-    preview.thumbnail((640, 640), Image.Resampling.LANCZOS)
-    if min(preview.size) < 30:
-        return 0, False
-    samples = list(printed_digits())
-    scores = []
-    for quarter in (0, 90):
-        horizontal = preview.rotate(-quarter, expand=True)
-        gray = np.asarray(horizontal)
-        rows = _rows(_windows(cv2.createCLAHE(clipLimit=3).apply(gray)))
-        if not rows:
-            rows = _segment_rows(gray)
-        row = max(rows, key=lambda group: (len(group), sum(c.w * c.h for c in group)), default=[])
-        if not 3 <= len(row) <= 10:
-            continue
-        for half in (0, 180):
-            for mirror in (False, True):
-                decoded = []
-                for cell in row:
-                    tile = horizontal.crop(cell.box).rotate(half)
-                    if mirror:
-                        tile = tile.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-                    if cell.kind == "segments":
-                        digit = read_segments(tile.resize((100, 160)))
-                    else:
-                        w, h = tile.size
-                        inner = tile.crop(
-                            (round(w * 0.12), round(h * 0.10), round(w * 0.88), round(h * 0.90))
-                        )
-                        digit = read_digit(inner, samples)
-                        if digit is None:
-                            digit = read_printed_digit(tile)
-                    if digit is not None:
-                        decoded.append(digit)
-                # Repeated symmetric glyphs cannot establish handedness.
-                distinct = set(decoded) - {0, 8}
-                score = len(decoded) if len(distinct) >= 2 else 0
-                scores.append((score, quarter + half, mirror))
-    scores.sort(reverse=True)
-    if len(scores) >= 2 and scores[0][0] >= 3 and scores[0][0] >= scores[1][0] + 2:
-        _, angle, mirror = scores[0]
-        return (angle + 180) % 360 - 180, mirror
-    return 0, False
-
-
 def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
     """Return editable region suggestions and IDs with provisional decimal places."""
     if min(image.size) < 30:
@@ -398,33 +352,47 @@ def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
     rgb = np.asarray(image.convert("RGB").resize(size, Image.Resampling.LANCZOS))
     raw = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     gray = cv2.createCLAHE(clipLimit=3).apply(raw)
-    dial_boxes = dial_proposals(image)
-    for candidate in _red_dials(rgb, gray, scale):
-        x, y, right, bottom, _ = candidate
-        if not any(
-            abs((x + right) - (a + c)) < right - x and abs((y + bottom) - (b + d)) < bottom - y
-            for a, b, c, d, _ in dial_boxes
-        ):
-            dial_boxes.append(candidate)
+    cells, faces = find_layout(image)
+    dial_boxes = list(faces)
+    # A group of equal faces is conclusive. Otherwise also accept weaker evidence.
+    if len(faces) < 2:
+        for x, y, right, bottom, _ in dial_proposals(image) + _red_dials(rgb, gray, scale):
+            if not any(
+                abs((x + right) - (a + c)) < right - x and abs((y + bottom) - (b + d)) < bottom - y
+                for a, b, c, d in dial_boxes
+            ):
+                dial_boxes.append((x, y, right, bottom))
     dial_boxes.sort(reverse=True)
-    # A row of framed wheels is much stronger evidence than isolated glyphs.
+    # Closed frames give the most exact cells. Faint or broken frames leave gaps,
+    # which evenly spaced digits fill.
     candidates = _rows(_windows(gray))
+    spaced = [
+        _Cell(
+            round(x * scale),
+            round(y * scale),
+            round((right - x) * scale),
+            round((bottom - y) * scale),
+        )
+        for x, y, right, bottom in cells
+    ]
+
+    def beside_dial(row: list[_Cell]) -> bool:
+        """The multiplier printed around a dial is not a register."""
+        return any(
+            all(
+                x - (right - x) * 0.12 <= c.center[0] / scale <= right + (right - x) * 0.12
+                and y - (bottom - y) * 0.30 <= c.center[1] / scale <= bottom + (bottom - y) * 0.30
+                for c in row
+            )
+            for x, y, right, bottom in dial_boxes
+        )
+
+    if len(spaced) > max(map(len, candidates), default=0) and not beside_dial(spaced):
+        segments = [row for row in _segment_rows(raw) if len(row) >= len(spaced)]
+        candidates = segments or [spaced]
     if not candidates:
         candidates = _segment_rows(raw) or _rows(_glyphs(raw))
-        candidates = [
-            row
-            for row in candidates
-            if not any(
-                all(
-                    x - (right - x) * 0.12 <= c.center[0] / scale <= right + (right - x) * 0.12
-                    and y - (bottom - y) * 0.30
-                    <= c.center[1] / scale
-                    <= bottom + (bottom - y) * 0.30
-                    for c in row
-                )
-                for x, y, right, bottom, _ in dial_boxes
-            )
-        ]
+        candidates = [row for row in candidates if not beside_dial(row)]
     row = max(candidates, key=lambda group: (len(group), sum(c.w * c.h for c in group)), default=[])
     row = row[:10]
     boundary = _separator(rgb, row) if row else None
@@ -454,11 +422,10 @@ def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
     next_place = min(-1, finer - 1)
     source_gray = np.asarray(image.convert("L"))
     known = [
-        _dial_multiplier(source_gray, (x, y, right, bottom))
-        for x, y, right, bottom, _ in dial_boxes
+        _dial_multiplier(source_gray, (x, y, right, bottom)) for x, y, right, bottom in dial_boxes
     ]
     used = {area.decimal_place for area in areas}
-    for (x, y, right, bottom, _), multiplier in zip(dial_boxes, known, strict=True):
+    for (x, y, right, bottom), multiplier in zip(dial_boxes, known, strict=True):
         if len(areas) >= 16:
             break
         # Neighboring circular faces can have overlapping bounding boxes even

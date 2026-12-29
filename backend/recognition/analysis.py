@@ -9,6 +9,7 @@ from PIL import Image, ImageStat
 
 from .alignment import AlignmentError, Area, align, registered_photo
 from .dial import dial_digit, pointer_angle
+from .glyphs import read_wheel
 from .segments import read_segments
 from .templates import (
     matches_reference_glyph,
@@ -143,7 +144,7 @@ def analyze(frame: Frame) -> Estimate:
             can_label = signature(roi) is not None
             digit = read_digit(roi, samples) if can_label else None
             if digit is None:
-                digit = read_printed_digit(roi, reference_samples)
+                digit = read_wheel(roi, read_printed_digit(roi, reference_samples))
             if digit is None and area.id in reference_digits:
                 known, crop = reference_digits[area.id]
                 if matches_reference_glyph(crop, roi):

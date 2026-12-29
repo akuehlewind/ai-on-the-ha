@@ -1,0 +1,171 @@
+"""Compare glyph shapes with printed digits, including the square numerals on meter wheels."""
+
+from functools import lru_cache
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+# Center lines of square wheel numerals on a grid 6 units wide and 10 units high.
+_WHEEL_STROKES: tuple[tuple[tuple[tuple[int, int], ...], ...], ...] = (
+    (((1, 0), (5, 0), (6, 1), (6, 9), (5, 10), (1, 10), (0, 9), (0, 1), (1, 0)),),
+    (((1, 2), (3, 0), (3, 10)),),
+    (((0, 2), (0, 1), (1, 0), (5, 0), (6, 1), (6, 3), (0, 10), (6, 10)),),
+    (
+        ((0, 1), (1, 0), (5, 0), (6, 1), (6, 4), (5, 5), (2, 5)),
+        ((5, 5), (6, 6), (6, 9), (5, 10), (1, 10), (0, 9)),
+    ),
+    (((4, 0), (0, 7), (6, 7)), ((4, 4), (4, 10))),
+    (((6, 0), (0, 0), (0, 4), (5, 4), (6, 5), (6, 9), (5, 10), (1, 10), (0, 9)),),
+    (
+        ((6, 2), (6, 1), (5, 0), (1, 0), (0, 1), (0, 9), (1, 10), (5, 10), (6, 9)),
+        ((6, 9), (6, 5), (5, 4), (0, 4)),
+    ),
+    (((0, 0), (6, 0), (2, 10)),),
+    (
+        ((1, 0), (5, 0), (6, 1), (6, 4), (5, 5), (1, 5), (0, 4), (0, 1), (1, 0)),
+        ((1, 5), (0, 6), (0, 9), (1, 10), (5, 10), (6, 9), (6, 6), (5, 5)),
+    ),
+    (
+        ((0, 8), (0, 9), (1, 10), (5, 10), (6, 9), (6, 1), (5, 0), (1, 0), (0, 1)),
+        ((0, 1), (0, 5), (1, 6), (6, 6)),
+    ),
+)
+
+
+def normalized(tile: np.ndarray) -> np.ndarray:
+    tile = tile.astype(np.float32) - float(tile.mean())
+    return tile / max(1e-3, float(np.linalg.norm(tile)))
+
+
+def glyph_tile(ink: np.ndarray) -> np.ndarray:
+    """Center a cropped glyph at a fixed height without changing its proportions."""
+    height, width = ink.shape
+    columns = max(1, min(26, round(width * 30 / height)))
+    canvas = np.zeros((36, 32), np.float32)
+    left = (32 - columns) // 2
+    canvas[3:33, left : left + columns] = cv2.resize(
+        ink.astype(np.float32), (columns, 30), interpolation=cv2.INTER_AREA
+    )
+    return normalized(cv2.GaussianBlur(canvas, (0, 0), 1.5))
+
+
+@lru_cache(maxsize=1)
+def digit_templates() -> np.ndarray:
+    """Return one row per template, with equally many templates for each digit in order."""
+    font = ImageFont.load_default(size=64)
+    templates = []
+    for digit in "0123456789":
+        for stroke in (0, 2):
+            tile = Image.new("L", (128, 128))
+            ImageDraw.Draw(tile).text(
+                (64, 64), digit, font=font, fill=255, anchor="mm", stroke_width=stroke
+            )
+            templates.append(glyph_tile(np.asarray(tile.crop(tile.getbbox()))))
+        for thickness in (3, 7):
+            drawn = np.zeros((128, 128), np.uint8)
+            cv2.putText(drawn, digit, (40, 90), cv2.FONT_HERSHEY_SIMPLEX, 2, 255, thickness)
+            x, y, w, h = cv2.boundingRect(drawn)
+            templates.append(glyph_tile(drawn[y : y + h, x : x + w]))
+        for unit, thickness in ((9, 13), (9, 19), (11, 15)):
+            drawn = np.zeros((160, 128), np.uint8)
+            for stroke_line in _WHEEL_STROKES[int(digit)]:
+                points = np.array([(24 + unit * px, 24 + 11 * py) for px, py in stroke_line])
+                cv2.polylines(drawn, [points.astype(np.int32)], False, 255, thickness)
+            x, y, w, h = cv2.boundingRect(drawn)
+            templates.append(glyph_tile(drawn[y : y + h, x : x + w]))
+    return np.array([t.ravel() for t in templates])
+
+
+def _holes(glyph: np.ndarray) -> frozenset[int]:
+    """Return the digits whose enclosed areas agree with a clearly closed outline.
+
+    A narrow gap separates 6 and 9 from 8, which a blurred comparison cannot see.
+    """
+    allowed = frozenset(range(10))
+    height = glyph.shape[0]
+    counts = set()
+    for level in (0.4, 0.5, 0.6):
+        padded = np.pad((glyph < level).astype(np.uint8), 1, constant_values=1)
+        _, _, stats, centers = cv2.connectedComponentsWithStats(padded, connectivity=4)
+        holes = [
+            (float(center[1]) / height, float(size[3]) / height)
+            for size, center in zip(stats[2:], centers[2:], strict=True)
+            if size[4] >= 0.02 * glyph.size
+        ]
+        counts.add(len(holes))
+        if len(holes) == 2:
+            # A slash divides a zero into areas that are almost side by side.
+            allowed &= {8} if abs(holes[0][0] - holes[1][0]) > 0.35 else {0}
+        elif len(holes) == 1:
+            middle, extent = holes[0]
+            # A mark across a zero can leave only half of its area open.
+            allowed &= {0} if extent > 0.5 else {0, 6} if middle > 0.5 else {0, 4, 9}
+    return allowed if len(counts) == 1 else frozenset(range(10))
+
+
+def _central_glyph(ink: np.ndarray) -> np.ndarray | None:
+    count, labels, stats, centers = cv2.connectedComponentsWithStats((ink > 0.45).astype(np.uint8))
+    height, width = ink.shape
+    best: tuple[float, np.ndarray] | None = None
+    for index in range(1, count):
+        x, y, w, h, _ = (int(v) for v in stats[index])
+        # A numeral cut off by the window edge is still rolling.
+        if not 0.38 * height <= h <= 0.94 * height or w > 1.1 * h or y == 0 or y + h == height:
+            continue
+        # A window frame looks like a zero, but it surrounds another glyph.
+        inside = np.abs(centers - centers[index]) < (w / 2, h / 2)
+        smaller = (stats[:, 3] >= 0.25 * h) & (stats[:, 3] < h)
+        if (inside.all(axis=1) & smaller)[1:].any():
+            continue
+        off_center = abs(x + w / 2 - width / 2) / width + abs(y + h / 2 - height / 2) / height
+        if off_center <= 0.25 and (best is None or off_center < best[0]):
+            glyph = np.where(labels == index, ink, 0)[y : y + h, x : x + w]
+            best = off_center, glyph
+    return None if best is None else best[1]
+
+
+def match_digit(image: Image.Image) -> tuple[int, float] | None:
+    """Compare the glyph in the middle of a wheel window with printed digits.
+
+    Frames and shadows beside the digit are separate outlines and do not take part.
+    Return the closest digit and its lead over the next one.
+    """
+    gray = np.asarray(image.convert("L"))
+    if min(gray.shape) < 12:
+        return None
+    gray = cv2.resize(gray, (max(12, round(gray.shape[1] * 64 / gray.shape[0])), 64))
+    smooth = cv2.GaussianBlur(gray, (0, 0), 1).astype(np.float32)
+    dark, middle, light = np.percentile(smooth, (2, 50, 98))
+    # The window is mostly paper, so its median tells dark ink from light ink.
+    page = smooth if middle > (dark + light) / 2 else 255 - smooth
+    low, high = np.percentile(page, (2, 80))
+    if high - low < 12:
+        return None
+    glyph = _central_glyph(np.clip((high - page) / (high - low), 0, 1))
+    if glyph is None:
+        return None
+    scores = (digit_templates() @ glyph_tile(glyph).ravel()).reshape(10, -1).max(axis=1)
+    order = [int(digit) for digit in np.argsort(-scores)]
+    closest = float(scores[order[0]])
+    if closest < 0.86:
+        return None
+    possible = _holes(glyph)
+    digit = next(d for d in order if d in possible)
+    if closest - scores[digit] > 0.03:
+        # Shape and enclosed areas contradict each other.
+        return order[0], 0.0
+    others = [float(scores[d]) - 0.2 * (d not in possible) for d in order if d != digit]
+    return digit, float(scores[digit]) - max(others)
+
+
+def read_wheel(image: Image.Image, fallback: int | None) -> int | None:
+    """Confirm or replace a tentative digit using the outline in the middle of the window."""
+    match = match_digit(image)
+    if match is None:
+        return fallback
+    digit, lead = match
+    if lead >= 0.05:
+        return digit
+    # Two readers that disagree must not produce a reading.
+    return fallback if fallback in (None, digit) else None

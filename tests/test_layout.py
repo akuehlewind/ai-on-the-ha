@@ -1,0 +1,180 @@
+"""Find registers in photos as they come from a camera inside a dark housing."""
+
+from datetime import UTC, datetime
+from math import cos, radians, sin
+
+import cv2
+import numpy as np
+import pytest
+from PIL import Image, ImageDraw, ImageFont
+
+from backend.app.imaging import orient
+from backend.recognition.analysis import Frame, analyze
+from backend.recognition.glyphs import _WHEEL_STROKES, match_digit, read_wheel
+from backend.recognition.layout import detect_orientation, find_dials, flatten
+from backend.recognition.proposals import suggest_regions
+
+READING = "00482"
+POINTERS = (50, 138, 303, 155)
+
+
+def wheel_digit(pen: ImageDraw.ImageDraw, digit: int, x: float, y: float) -> None:
+    for line in _WHEEL_STROKES[digit]:
+        points = [(x - 12 + 4 * u, y - 23 + 4.6 * v) for u, v in line]
+        pen.line(points, fill=(25, 28, 30), width=7, joint="curve")
+
+
+def meter_face() -> Image.Image:
+    """Draw a water meter with unframed wheels, dark bars beside them and four dials."""
+    image = Image.new("RGB", (1200, 900), (120, 125, 130))
+    pen = ImageDraw.Draw(image)
+    pen.ellipse((260, 110, 960, 810), fill=(215, 222, 215), outline=(60, 60, 60), width=6)
+    pen.text((560, 210), "WATER  Q3 4", font=ImageFont.load_default(size=30), fill=(40, 40, 40))
+    pen.text((500, 370), "48213975", font=ImageFont.load_default(size=44), fill=(80, 80, 80))
+    for i, digit in enumerate(READING):
+        x = 440 + 60 * i
+        if i < 2:
+            pen.line((x - 26, 270, x - 26, 326), fill=(30, 30, 30), width=4)
+        wheel_digit(pen, int(digit), x, 300)
+    small = ImageFont.load_default(size=21)
+    for (x, y), angle in zip(
+        ((830, 470), (750, 625), (585, 680), (415, 590)), POINTERS, strict=True
+    ):
+        pen.ellipse((x - 70, y - 70, x + 70, y + 70), outline=(30, 30, 30), width=3)
+        for digit in range(10):
+            a = radians(36 * digit)
+            place = x + 50 * sin(a), y - 50 * cos(a)
+            pen.text(place, str(digit), font=small, fill=(30, 30, 30), anchor="mm")
+        a = radians(angle)
+        side = 20 * cos(a), 20 * sin(a)
+        tip = x + 62 * sin(a), y - 62 * cos(a)
+        red = (150, 35, 45)
+        pen.polygon(((x - side[0], y - side[1]), tip, (x + side[0], y + side[1])), fill=red)
+        pen.ellipse((x - 21, y - 21, x + 21, y + 21), fill=red)
+    return image
+
+
+def camera_photo(image: Image.Image, light: float = 1.0) -> Image.Image:
+    """Add the glare, blue cast, falloff and line noise of a small camera with a lamp."""
+    pixels = np.asarray(image).astype(np.float32)
+    height, width = pixels.shape[:2]
+    y, x = np.mgrid[:height, :width]
+    falloff = 0.25 + 0.6 * np.exp(-((x - width / 2) ** 2 + (y - height / 2) ** 2) / 2 / 330**2)
+    pixels *= (falloff * light)[..., None] * np.array([0.55, 0.75, 0.85])
+    pixels += (5 * np.sin(y * 2 * np.pi / 7))[..., None] * np.array([0.3, 0.6, 1])
+    pixels += np.random.default_rng(7).normal(0, 3, pixels.shape)
+    pixels += np.array([4, 6, 14])
+    glare = 150 * light * np.exp(-((x - 585) ** 2 + (y - 510) ** 2) / 2 / 45**2)
+    pixels += glare[..., None]
+    return Image.fromarray(np.clip(cv2.GaussianBlur(pixels, (0, 0), 1), 0, 255).astype(np.uint8))
+
+
+def read(photo: Image.Image) -> str | None:
+    areas, _ = suggest_regions(photo)
+    frame = Frame("m", "c", 1, tuple(areas), photo, photo, (), datetime.now(UTC), None, None)
+    return analyze(frame).candidate_value
+
+
+@pytest.mark.parametrize(
+    ("turn", "mirror", "light"),
+    [
+        (0, False, 1),
+        (90, False, 0.35),
+        (180, False, 0.6),
+        (-90, False, 1.3),
+        (0, True, 1),
+        (33, False, 1),
+        (-140, False, 0.5),
+    ],
+)
+def test_dark_and_turned_photos_are_set_up_without_help(turn, mirror, light):
+    photo = orient(camera_photo(meter_face(), light), turn, mirror)
+    found = detect_orientation(photo)
+    assert found is not None
+    rotation, flip = found
+    assert flip is mirror
+    expected = turn if mirror else -turn
+    assert abs((rotation - expected + 180) % 360 - 180) <= 2
+    assert read(orient(photo, rotation, flip)) == "482.1384"
+
+
+def test_unrelated_and_empty_photos_do_not_claim_an_orientation():
+    noise = np.random.default_rng(3).normal(90, 25, (480, 640, 3)).clip(0, 255)
+    for photo in (
+        Image.new("RGB", (640, 480), (20, 20, 25)),
+        Image.new("RGB", (20, 20)),
+        Image.fromarray(noise.astype(np.uint8)),
+    ):
+        assert detect_orientation(photo) is None
+        assert suggest_regions(photo) == ([], [])
+
+
+def test_dials_without_a_register_still_show_which_way_is_up():
+    face = meter_face()
+    ImageDraw.Draw(face).rectangle((380, 180, 760, 430), fill=(215, 222, 215))
+    assert detect_orientation(orient(camera_photo(face), 180)) == (-180, False)
+
+
+def test_a_circle_without_a_hub_is_not_a_dial():
+    face = Image.new("RGB", (960, 720), "white")
+    pen = ImageDraw.Draw(face)
+    pen.ellipse((400, 300, 520, 420), outline="black", width=3)
+    pen.text((460, 360), "WG", font=ImageFont.load_default(size=44), fill="black", anchor="mm")
+    assert find_dials(flatten(face)) == []
+
+
+def test_a_turned_camera_keeps_reading_with_the_saved_areas():
+    reference = camera_photo(meter_face())
+    areas, _ = suggest_regions(reference)
+    digits = tuple(area for area in areas if area.kind == "digit")
+    for turn in (4, 90, 180):
+        moved = reference.rotate(turn, resample=Image.Resampling.BICUBIC, translate=(15, -10))
+        for saved, value in ((tuple(areas), "482.1384"), (digits, "482")):
+            frame = Frame(
+                "m", "c", 1, saved, moved, reference, (), datetime.now(UTC), None, None, True
+            )
+            assert analyze(frame).candidate_value == value
+    # Without the meter in view there must be no value at all.
+    elsewhere = Image.new("RGB", reference.size, (60, 60, 70))
+    frame = Frame(
+        "m", "c", 1, tuple(areas), elsewhere, reference, (), datetime.now(UTC), None, None, True
+    )
+    assert analyze(frame).candidate_value is None
+
+
+def window(digit: int, *, bar: bool = False, frame: bool = False) -> Image.Image:
+    tile = Image.new("RGB", (60, 74), (200, 205, 200))
+    pen = ImageDraw.Draw(tile)
+    if bar:
+        pen.line((4, 5, 4, 69), fill=(10, 10, 10), width=5)
+    if frame:
+        pen.rectangle((4, 4, 55, 69), outline=(40, 40, 40), width=2)
+    wheel_digit(pen, digit, 30, 37)
+    return tile
+
+
+def test_square_wheel_numerals_are_read_beside_bars_and_inside_frames():
+    for digit in range(10):
+        for tile in (window(digit), window(digit, bar=True), window(digit, frame=True)):
+            assert read_wheel(tile, None) == digit
+
+
+def test_unclear_wheels_do_not_produce_a_digit():
+    blank = Image.new("RGB", (60, 74), (200, 205, 200))
+    assert match_digit(blank) is None
+    assert match_digit(Image.new("L", (8, 8))) is None
+    assert read_wheel(blank, 4) == 4
+    # Only the lower half of a numeral has rolled into view.
+    rolling = Image.new("RGB", (60, 74), (200, 205, 200))
+    rolling.paste(window(8).crop((0, 37, 60, 74)), (0, 0))
+    assert read_wheel(rolling, None) is None
+
+
+def test_contradicting_readers_withhold_the_digit(monkeypatch):
+    from backend.recognition import glyphs
+
+    monkeypatch.setattr(glyphs, "match_digit", lambda _image: (8, 0.01))
+    tile = window(6)
+    assert glyphs.read_wheel(tile, 6) is None
+    assert glyphs.read_wheel(tile, 8) == 8
+    assert glyphs.read_wheel(tile, None) is None

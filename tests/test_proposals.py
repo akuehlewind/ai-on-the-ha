@@ -168,14 +168,14 @@ def test_neighboring_dials_can_have_overlapping_bounding_box_corners(monkeypatch
 
 def test_initial_orientation_restores_quarter_turns_and_mirroring():
     from backend.app.imaging import orient
-    from backend.recognition.proposals import initial_orientation
+    from backend.recognition.layout import detect_orientation
 
     bank = _wheel_bank(False)
     for angle in (0, 90, 180, 270):
         for mirror in (False, True):
             photo = orient(bank, angle, mirror)
-            rotation, flip = initial_orientation(photo)
+            rotation, flip = detect_orientation(photo)
             restored = orient(photo, rotation, flip)
             assert restored.size == bank.size and restored.tobytes() == bank.tobytes()
-    assert initial_orientation(_wheel_bank(False, blank=True)) == (0, False)
-    assert initial_orientation(dial(60)) == (0, False)
+    assert detect_orientation(_wheel_bank(False, blank=True)) is None
+    assert detect_orientation(dial(60)) is None

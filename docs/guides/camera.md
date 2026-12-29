@@ -51,6 +51,12 @@ Set **Maximum increase per hour** in meter settings to suit the device. A decrea
 
 After pairing, open **Meter settings → Light and picture**. In a dark enclosure enable the light and choose **Save and take photo**. Inspect the new image before marking digits. The same settings apply to scheduled photos. Start with moderate intensity where available and reduce it if the glass reflects the LED.
 
+You usually don't need to change anything here. The app evens out dark, tinted and unevenly lit photos before it looks for digits and dials. While a new meter has no reading areas yet and the controls are untouched, **Take new photo** also corrects the camera: it dims the light when reflections hide a large part of the picture and lengthens the exposure when the picture is almost black. This takes up to two more photos. Settings you choose yourself are kept.
+
+The camera can sit at any angle. **Reading areas → Detect reading areas again** turns or mirrors the photo until the register is upright, also when the saved areas come from a different photo. Check the result and accept or discard it. If you rotate the photo yourself, your rotation is used.
+
+Once suggested reading areas are accepted, every new photo is aligned with the saved one. You don't have to set up the meter again if the camera is turned or removed and put back, as long as the whole register is visible. If a photo cannot be aligned, no reading is recorded from it.
+
 New cameras with a managed light illuminate the meter at full power for the first test photo. Adjust or disable the light under **Light and picture**. Existing cameras retain their settings. Firmware 0.1.0-alpha.1 supports off or full power. Upgrade to 0.1.0-alpha.2 for adjustable intensity. The camera has a five-second shutoff. With firmware 0.1.0-alpha.3 the camera waits for a fresh frame after exposure settles. The server requires the first JPEG packet during illumination, switches off the LED, and allows the rest of the JPEG to arrive separately. Earlier firmware uses two frame requests within the original light window. The server sends an off command after an error. Verify actual illumination, exposure and shutoff on the board before unattended use.
 
 Brightness, contrast and sharpness are server-side adjustments applied before storage and recognition. Start at 100% for each. Existing images remain unchanged. After substantial changes, check saved reading areas and training samples against a fresh photo.

@@ -37,7 +37,8 @@ from backend.recognition.alignment import (
     registration_transform,
 )
 from backend.recognition.analysis import Frame, analyze, evaluate
-from backend.recognition.proposals import initial_orientation, suggest_regions
+from backend.recognition.layout import detect_orientation
+from backend.recognition.proposals import suggest_regions
 from backend.recognition.templates import signature
 from firmware.generator import BOARD_PROFILES
 
@@ -859,8 +860,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return row["interval_seconds"] or 0
 
-    def camera_image(device_id, host, pairing=False, verifying=False, replace_device_id=None):
-        settings = photo_settings(device_id)
+    def camera_image(
+        device_id, host, pairing=False, verifying=False, replace_device_id=None, settings=None
+    ):
+        settings = settings or photo_settings(device_id)
         options = {"flash": settings.flash} if settings.flash and not verifying else {}
         loop = capture_loop
         if loop and loop.is_running():
@@ -948,6 +951,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         notify_capture_config()
         return data, image, frame.version
+
+    def improve_first_photos(meter, host, photo):
+        """Find usable light during setup, unless the controls were already adjusted."""
+        device_id = meter["device_id"]
+        settings = photo_settings(device_id)
+        identity = store.one("SELECT version FROM native_cameras WHERE device_id=?", (device_id,))
+        if (
+            settings != PhotoSettings(flash=100)
+            or profile_has_regions(meter["id"], meter["profile_revision"])
+            or not identity
+            or not native_camera.supports_autonomous_capture(identity["version"])
+        ):
+            return photo
+        for _ in range(2):
+            better = settings.corrected_for(photo[1])
+            if better is None:
+                break
+            try:
+                photo = camera_image(device_id, host, settings=better)
+            except native_camera.CameraError:
+                logger.warning("Light correction stopped, the previous photo is kept")
+                break
+            settings = better
+        if settings != PhotoSettings(flash=100):
+            with store.lock:
+                # Do not overwrite a change made while the photos were taken.
+                if photo_settings(device_id) == PhotoSettings(flash=100):
+                    save_photo_settings(device_id, settings)
+        return photo
 
     @app.get(
         "/api/v1/wifi-networks", dependencies=[Depends(auth)], response_model_exclude_none=True
@@ -2276,7 +2308,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         dependencies=[Depends(auth)],
     )
     def suggest_areas(meter_id: str, body: SuggestionRequest, auto_orient: bool = False):
-        meter = item("meters", meter_id, "Meter")
+        item("meters", meter_id, "Meter")
         cap = item("captures", body.capture_id, "Capture")
         if cap["meter_id"] != meter_id:
             raise AnalysisError(422, "capture_mismatch", "Choose a photo from this meter.")
@@ -2285,15 +2317,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 409, "camera_changed", "Choose a photo from the replacement camera."
             )
         _, image = cap_image(body.capture_id)
-        angle, horizontal = body.rotation, body.flip_horizontal
+        current = body.rotation, body.flip_horizontal, body.flip_vertical
+        chosen = current
+        if auto_orient and (upright := detect_orientation(image)) is not None:
+            # Keep an orientation that is already right, including a manual fine adjustment.
+            tilt = abs((upright[0] - body.rotation + 180) % 360 - 180)
+            if tilt > 3 or upright[1] != body.flip_horizontal or body.flip_vertical:
+                chosen = *upright, False
+        regions, uncertain = suggest_regions(orient(image, *chosen))
         orientation = None
-        if auto_orient and not (
-            meter["profile_revision"] or angle or horizontal or body.flip_vertical
-        ):
-            angle, horizontal = initial_orientation(image)
-            if angle or horizontal:
-                orientation = PhotoOrientation(rotation=angle, flip_horizontal=horizontal)
-        regions, uncertain = suggest_regions(orient(image, angle, horizontal, body.flip_vertical))
+        if chosen != current:
+            orientation = PhotoOrientation(rotation=chosen[0], flip_horizontal=chosen[1])
         return {
             "regions": [asdict(region) for region in regions],
             "uncertain_places": uncertain,
@@ -2682,9 +2716,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     for attempt in range(attempts):
                         started = monotonic()
                         try:
-                            image_data, image, _ = await asyncio.to_thread(
-                                camera_image, device["id"], native
-                            )
+                            photo = await asyncio.to_thread(camera_image, device["id"], native)
+                            if not scheduled:
+                                photo = await asyncio.to_thread(
+                                    improve_first_photos, meter, native, photo
+                                )
+                            image_data, image, _ = photo
                             break
                         except native_camera.PhotoDisconnected:
                             if scheduled or attempt == attempts - 1 or monotonic() - started > 2:

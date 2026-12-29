@@ -59,7 +59,11 @@ def test_orientation_can_be_saved_before_reading_areas(tmp_path):
         saved = response.json()
         assert saved["revision"] == 1 and saved["regions"] == []
         assert saved["rotation"] == 90 and saved["flip_horizontal"]
-        assert "orientation" not in client.post(detect, json={"capture_id": side["id"]}).json()
+        # A saved orientation from another photo is corrected, a fitting one is kept.
+        turned = {"capture_id": side["id"], "rotation": 0, "flip_horizontal": True}
+        assert client.post(detect, json=turned).json()["orientation"]["rotation"] == 90
+        fitting = {"capture_id": side["id"], "rotation": 92}
+        assert "orientation" not in client.post(detect, json=fitting).json()
         assert client.get(path + "/profile").json() == saved
         assert client.post(path + "/profiles", json=body).status_code == 409
         photo = client.get(f"/api/v1/captures/{cap['id']}/image")

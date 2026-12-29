@@ -1,0 +1,401 @@
+"""Locate a mechanical register and its dials regardless of lighting and camera rotation."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from functools import lru_cache
+from math import atan2, cos, degrees, hypot, radians, sin
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+from .glyphs import digit_templates, glyph_tile, normalized
+
+Gray = np.typing.NDArray[np.uint8]
+Box = tuple[int, int, int, int]
+
+WORKING_SIZE = 960
+
+
+@dataclass(frozen=True)
+class Glyph:
+    x: float
+    y: float
+    width: float
+    height: float
+
+
+@dataclass(frozen=True)
+class Dial:
+    x: float
+    y: float
+    radius: float
+
+
+def flatten(image: Image.Image) -> Gray:
+    """Return ink on an evenly lit page, independent of brightness and color cast.
+
+    The green channel shows black print and red needles equally dark.
+    """
+    channel = np.asarray(image.convert("RGB"))[:, :, 1]
+    green = cv2.GaussianBlur(channel.astype(np.float32), (0, 0), max(channel.shape) / 900)
+    span = max(15, round(max(green.shape) / 14)) | 1
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (span, span))
+    small = cv2.resize(green, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA)
+    kernel = cv2.resize(kernel, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_NEAREST)
+    paper = cv2.morphologyEx(small, cv2.MORPH_CLOSE, kernel)
+    paper = cv2.GaussianBlur(paper, (0, 0), span / 8)
+    paper = cv2.resize(paper, green.shape[::-1], interpolation=cv2.INTER_LINEAR)
+    flat: Gray = np.clip(green / np.maximum(paper, 8) * 255, 0, 255).astype(np.uint8)
+    return flat
+
+
+def _blackhat(flat: Gray, size: int) -> Gray:
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size | 1, size | 1))
+    return np.asarray(cv2.morphologyEx(flat, cv2.MORPH_BLACKHAT, kernel), dtype=np.uint8)
+
+
+def _ring(values: Gray, x: float, y: float, radii: np.ndarray) -> np.ndarray:
+    """Sample 180 directions at the given radii. Points outside the image are zero."""
+    angles = np.radians(np.arange(0, 360, 2))
+    map_x = (x + radii[:, None] * np.cos(angles)).astype(np.float32)
+    map_y = (y + radii[:, None] * np.sin(angles)).astype(np.float32)
+    return cv2.remap(values, map_x, map_y, cv2.INTER_LINEAR)
+
+
+def _hubs(ink: Gray) -> list[tuple[float, float, float]]:
+    """Return centers and radii of dark, roughly round spots of possible hub size."""
+    long_side = max(ink.shape)
+    values = ink.astype(np.float32)
+    hubs: list[tuple[float, float, float]] = []
+    for share in (0.008, 0.011, 0.015, 0.021, 0.029):
+        radius = share * long_side
+        spot = cv2.GaussianBlur(values, (0, 0), radius * 0.6)
+        contrast = spot - cv2.GaussianBlur(values, (0, 0), radius * 1.3)
+        size = round(radius * 2) | 1
+        peaks = (contrast == cv2.dilate(contrast, np.ones((size, size)))) & (contrast > 8)
+        ys, xs = np.nonzero(peaks)
+        strongest = np.argsort(-contrast[ys, xs])[:40]
+        hubs.extend((float(xs[i]), float(ys[i]), radius) for i in strongest)
+    return hubs
+
+
+def _rim(lines: Gray, x: float, y: float, radii: np.ndarray) -> tuple[float, float]:
+    """Score how completely a thin line surrounds a center, and return its radius."""
+    dark = _ring(lines, x, y, radii) > 8
+    around = (dark[:-2] | dark[1:-1] | dark[2:]).mean(axis=1)
+    # Prefer the center where the thin rim itself lines up.
+    total = (around + 0.5 * dark[1:-1].mean(axis=1)) / 1.5
+    at = int(total.argmax())
+    return float(total[at]), float(radii[at + 1])
+
+
+def find_dials(flat: Gray) -> list[Dial]:
+    """Find printed rims of one size, each around a solid hub."""
+    long_side = max(flat.shape)
+    lines = _blackhat(flat, round(long_side / 110))
+    ink = 255 - flat
+    scored = []
+    for hub_x, hub_y, hub in _hubs(ink):
+        low, high = max(14.0, long_side * 0.025, hub * 1.6), min(long_side * 0.1, hub * 5)
+        if high < low + 4:
+            continue
+        best = (0.0, hub_x, hub_y, 0.0)
+        for dx in np.arange(-0.9, 1, 0.3) * hub:
+            for dy in np.arange(-0.9, 1, 0.3) * hub:
+                rim = _rim(lines, hub_x + dx, hub_y + dy, np.arange(low, high))
+                best = max(best, (rim[0], hub_x + dx, hub_y + dy, rim[1]))
+        if best[0] < 0.4:
+            continue
+        for step in (2, 1):
+            _, x, y, radius = best
+            for dx in (-step, 0, step):
+                for dy in (-step, 0, step):
+                    radii = np.arange(radius * 0.92 - 1, radius * 1.08 + 2)
+                    rim = _rim(lines, x + dx, y + dy, radii)
+                    best = max(best, (rim[0], x + dx, y + dy, rim[1]))
+        score, x, y, radius = best
+        if score < 0.57:
+            continue
+        core = float(np.percentile(_ring(ink, x, y, np.linspace(1, radius * 0.16, 4)), 10))
+        face = _ring(ink, x, y, np.linspace(radius * 0.45, radius * 0.92, 10))
+        if core >= 25 and core >= np.median(face) * 2 + 10:
+            scored.append((score, Dial(x, y, radius)))
+    scored.sort(key=lambda item: item[0], reverse=True)
+    dials: list[tuple[float, Dial]] = []
+    for score, dial in scored:
+        if all(hypot(dial.x - d.x, dial.y - d.y) > dial.radius + d.radius * 0.6 for _, d in dials):
+            dials.append((score, dial))
+    # One complete rim is needed. Fainter rims of the same size then belong to it.
+    groups = [
+        [(s, d) for s, d in dials if abs(d.radius / first.radius - 1) < 0.18 and s > 0.75 * top]
+        for top, first in dials
+        if top >= 0.85
+    ]
+    return [d for _, d in max(groups, key=lambda g: sum((s - 0.5) ** 2 for s, _ in g), default=[])]
+
+
+def _glyphs(flat: Gray, dials: Sequence[Dial]) -> np.ndarray:
+    long_side = max(flat.shape)
+    block = round(long_side / 20) | 1
+    binary = cv2.adaptiveThreshold(
+        flat, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, block, 14
+    )
+    for dial in dials:
+        cv2.circle(binary, (round(dial.x), round(dial.y)), round(dial.radius * 1.08), 0, -1)
+    _, _, stats, _ = cv2.connectedComponentsWithStats(binary)
+    x, y, w, h, area = stats[1:].astype(float).T
+    keep = (
+        (h > long_side * 0.014)
+        & (h < long_side * 0.13)
+        & (w > h * 0.10)
+        & (w < h * 1.15)
+        & (area > 0.08 * w * h)
+    )
+    center_x, center_y = x + (w - 1) / 2, y + (h - 1) / 2
+    for dial in dials:
+        # The multiplier printed beside a dial, such as x0.01, is not a register.
+        near = np.hypot(center_x - dial.x, center_y - dial.y) < 1.6 * dial.radius
+        keep &= ~(near & (h < 0.45 * dial.radius))
+    glyphs: np.ndarray = np.column_stack((center_x, center_y, w, h))[keep]
+    return glyphs
+
+
+def _best_row(flat: Gray, dials: Sequence[Dial]) -> tuple[float, tuple[Glyph, ...]]:
+    """Find equally spaced digits of one height. Wheels sit farther apart than print."""
+    glyphs = _glyphs(flat, dials)
+    rows: list[tuple[float, tuple[Glyph, ...]]] = []
+    for index, (x, y, _, h) in enumerate(glyphs):
+        same = np.flatnonzero(
+            (np.abs(glyphs[:, 3] / h - 1) < 0.20) & (np.arange(len(glyphs)) != index)
+        )
+        peers = glyphs[same]
+        dx, dy = peers[:, 0] - x, peers[:, 1] - y
+        for step_x, step_y in zip(dx, dy, strict=True):
+            if not (0.95 * h < step_x < 2.8 * h and abs(step_y) < 0.32 * step_x):
+                continue
+            row = [glyphs[index]]
+            slope = step_y / step_x
+            pitch = step_x
+            errors = []
+            while True:
+                last = row[-1]
+                off_x = np.abs(peers[:, 0] - last[0] - pitch)
+                off_y = np.abs(peers[:, 1] - last[1] - pitch * slope)
+                error = np.hypot(off_x, off_y)
+                nearest = int(error.argmin())
+                if error[nearest] > 0.16 * pitch:
+                    break
+                errors.append(error[nearest] / pitch)
+                row.append(peers[nearest])
+                span = row[-1][:2] - row[0][:2]
+                pitch, slope = span[0] / (len(row) - 1), span[1] / span[0]
+            if len(row) < 3 or len(row) > 10:
+                continue
+            # Every second digit of a printed serial number is not a row of wheels.
+            start, span = row[0][:2], row[-1][:2] - row[0][:2]
+            along = (peers[:, :2] - start) @ span / (span @ span) * (len(row) - 1)
+            beside = np.abs((peers[:, 1] - start[1]) - (peers[:, 0] - start[0]) * slope)
+            inside = (along > 0) & (along < len(row) - 1) & (beside < 0.25 * h)
+            inside &= peers[:, 2] > 0.45 * h
+            if np.count_nonzero(inside & (np.abs(along - np.rint(along)) > 0.3)) > 1:
+                continue
+            heights = np.array([g[3] for g in row])
+            score = len(row) - 6 * float(np.mean(errors)) - 5 * float(heights.std() / h)
+            score += min(0.6, h / 120)
+            rows.append((score, tuple(Glyph(*map(float, g)) for g in row)))
+    rows.sort(key=lambda item: item[0], reverse=True)
+    ink = 255 - flat
+    # Dials already prove that this is a meter. Otherwise noise can resemble a short row.
+    required = 0.8 if len(dials) >= 2 else 0.86
+    best: tuple[float, tuple[Glyph, ...]] = (0.0, ())
+    for score, cells in rows[:40]:
+        likeness = max(
+            _digit_score(ink, cells, mirror, half)
+            for mirror in (False, True)
+            for half in (False, True)
+        )
+        if likeness >= required:
+            best = max(best, (score + 10 * (likeness - 0.8), cells), key=lambda item: item[0])
+    return best
+
+
+def _rotate(image: Gray, angle: float) -> Gray:
+    """Turn clockwise on a canvas that holds the whole image."""
+    turned = Image.fromarray(image).rotate(
+        -angle, resample=Image.Resampling.BILINEAR, expand=True, fillcolor=255
+    )
+    return np.asarray(turned)
+
+
+def _complete(row: tuple[Glyph, ...], glyphs: np.ndarray, width: int) -> tuple[Glyph, ...]:
+    """Add neighbors in the same rhythm whose outline merged with a frame or half-turned digit."""
+    height = float(np.median([g.height for g in row]))
+    step_x = (row[-1].x - row[0].x) / (len(row) - 1)
+    step_y = (row[-1].y - row[0].y) / (len(row) - 1)
+    cells = list(row)
+    for side in (-1, 1):
+        while len(cells) < 10:
+            edge = cells[0] if side < 0 else cells[-1]
+            x, y = edge.x + side * step_x, edge.y + side * step_y
+            near = (
+                (np.abs(glyphs[:, 0] - x) < 0.22 * step_x)
+                & (np.abs(glyphs[:, 1] - y) < 0.2 * height)
+                & (glyphs[:, 3] > 0.78 * height)
+                & (glyphs[:, 3] < 2.2 * height)
+            )
+            if not near.any() or not step_x / 2 < x < width - step_x / 2:
+                break
+            cell = Glyph(x, y, height * 0.7, height)
+            cells.insert(0, cell) if side < 0 else cells.append(cell)
+    return tuple(cells)
+
+
+def _turn(dial: Dial, before: tuple[int, ...], after: tuple[int, ...], angle: float) -> Dial:
+    c, s = cos(radians(angle)), sin(radians(angle))
+    dx, dy = dial.x - (before[1] - 1) / 2, dial.y - (before[0] - 1) / 2
+    return Dial(
+        (after[1] - 1) / 2 + c * dx - s * dy, (after[0] - 1) / 2 + s * dx + c * dy, dial.radius
+    )
+
+
+@lru_cache(maxsize=1)
+def _scale_templates() -> np.ndarray:
+    """Printed 0-9 scales, numbered clockwise and counterclockwise."""
+    templates = []
+    for direction in (1, -1):
+        for reach in (31, 34):
+            for size in (13, 17):
+                face = Image.new("L", (96, 96))
+                pen = ImageDraw.Draw(face)
+                for digit in range(10):
+                    angle = radians(36 * digit * direction)
+                    pen.text(
+                        (48 + reach * sin(angle), 48 - reach * cos(angle)),
+                        str(digit),
+                        font=ImageFont.load_default(size=size),
+                        fill=255,
+                        anchor="mm",
+                    )
+                templates.append(normalized(_annulus(np.asarray(face))))
+    return np.array(templates)
+
+
+def _annulus(face: np.ndarray) -> np.ndarray:
+    y, x = np.ogrid[:96, :96]
+    distance = np.hypot(x - 47.5, y - 47.5)
+    soft = cv2.GaussianBlur(face.astype(np.float32), (0, 0), 1.6)
+    return soft[(distance > 23) & (distance < 42)]
+
+
+def _digit_score(ink: Gray, row: tuple[Glyph, ...], mirror: bool, half: bool = False) -> float:
+    """Return the mean similarity of the cells to their closest printed digits."""
+    tiles = []
+    for g in row:
+        x, y = round(g.x - (g.width - 1) / 2), round(g.y - (g.height - 1) / 2)
+        tile = ink[max(0, y) : y + round(g.height), max(0, x) : x + round(g.width)]
+        tile = tile[:: -1 if half else 1, :: -1 if mirror != half else 1]
+        tiles.append(glyph_tile(tile).ravel())
+    return float((np.array(tiles) @ digit_templates().T).max(axis=1).mean())
+
+
+def _scale_score(ink: Gray, dials: Sequence[Dial], mirror: bool) -> float:
+    """Return the mean similarity of the dial faces to an upright scale."""
+    scores = []
+    for dial in dials:
+        faces = []
+        for dx in (-1.5, 0, 1.5):
+            for dy in (-1.5, 0, 1.5):
+                center = dial.x + dx, dial.y + dy
+                face = cv2.getRectSubPix(ink, (2 * round(dial.radius),) * 2, center)
+                face = cv2.resize(face, (96, 96), interpolation=cv2.INTER_AREA)
+                faces.append(normalized(_annulus(face[:, :: -1 if mirror else 1])))
+        scores.append((np.array(faces) @ _scale_templates().T).max())
+    return float(np.mean(scores))
+
+
+def _upright_score(ink: Gray, row: tuple[Glyph, ...], dials: Sequence[Dial], mirror: bool) -> float:
+    digits = _digit_score(ink, row, mirror) if row else 0.0
+    return digits + (_scale_score(ink, dials, mirror) if dials else 0.0)
+
+
+def _prepare(image: Image.Image) -> tuple[Gray, float]:
+    scale = min(2.0, WORKING_SIZE / max(image.size))
+    size = max(1, round(image.width * scale)), max(1, round(image.height * scale))
+    return flatten(image.resize(size, Image.Resampling.LANCZOS)), scale
+
+
+def detect_orientation(image: Image.Image) -> tuple[int, bool] | None:
+    """Return the clockwise turn and horizontal flip that make the register upright.
+
+    None means that no register or dials give a clear answer.
+    """
+    if min(image.size) < 30:
+        return None
+    flat, _ = _prepare(image)
+    dials = find_dials(flat)
+
+    def turned_by(angle: float) -> tuple[Gray, list[Dial]]:
+        turned = _rotate(flat, angle)
+        return turned, [_turn(d, flat.shape, turned.shape, angle) for d in dials]
+
+    # A row reads equally well in both directions here, so half a turn is enough.
+    rows = [(*_best_row(*turned_by(angle)), angle) for angle in range(0, 180, 15)]
+    _, row, coarse = max(rows, key=lambda found: found[0])
+    angle = float(coarse)
+    if row:
+        angle -= degrees(atan2(row[-1].y - row[0].y, row[-1].x - row[0].x))
+        # Leave photos that already sit on a quarter turn free of resampling and borders.
+        if abs(angle - 90 * round(angle / 90)) < 2:
+            angle = 90.0 * round(angle / 90)
+        row = _best_row(*turned_by(angle))[1]
+    if not row and len(dials) < 2:
+        return None
+    if not row:
+        # Without a row there is no tilt to measure, so compare quarter turns only.
+        quarters: tuple[float, ...] = (0, 90, 180, 270)
+    else:
+        quarters = (angle, angle + 180)
+    scores = []
+    for turn in quarters:
+        turned, moved = turned_by(turn)
+        height, width = turned.shape
+        cells = row
+        if turn != angle:
+            cells = tuple(
+                Glyph(width - 1 - g.x, height - 1 - g.y, g.width, g.height) for g in reversed(row)
+            )
+        for mirror in (False, True):
+            # Mirrored photos are rare. Require clearer evidence for them.
+            score = _upright_score(255 - turned, cells, moved, mirror) - 0.008 * mirror
+            scores.append((score, turn, mirror))
+    scores.sort(key=lambda item: item[0], reverse=True)
+    # Digits and dials that agree need less of a lead than either of them alone.
+    needed = 0.04 if len(dials) < 2 else 0.01 if row else 0.025
+    if scores[0][0] - scores[1][0] < needed:
+        return None
+    _, turn, mirror = scores[0]
+    return (round(turn) + 180) % 360 - 180, mirror
+
+
+def find_layout(image: Image.Image) -> tuple[list[Box], list[Box]]:
+    """Return digit cells from left to right and dials in an upright photo."""
+    flat, scale = _prepare(image)
+    dials = find_dials(flat)
+    _, row = _best_row(flat, dials)
+    cells = []
+    if row:
+        row = _complete(row, _glyphs(flat, dials), flat.shape[1])
+        height = float(np.median([g.height for g in row]))
+        pitch = (row[-1].x - row[0].x) / (len(row) - 1)
+        width, height = min(0.9 * height, 0.92 * pitch), 1.4 * height
+        cells = [
+            (g.x - width / 2, g.y - height / 2, g.x + width / 2, g.y + height / 2) for g in row
+        ]
+    faces = [(d.x - d.radius, d.y - d.radius, d.x + d.radius, d.y + d.radius) for d in dials]
+
+    def in_photo(box: tuple[float, float, float, float]) -> Box:
+        left, top, right, bottom = (round(v / scale) for v in box)
+        return max(0, left), max(0, top), min(image.width, right), min(image.height, bottom)
+
+    return [in_photo(box) for box in cells], [in_photo(box) for box in faces]

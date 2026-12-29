@@ -716,7 +716,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       dirtyRef.current === dirty &&
       !regionDraftRef.current;
     void api<Schema["AreaSuggestions"]>(
-      `/meters/${editingMeterId}/area-suggestions${!afterOrientation && revision === 0 && !dirty && !previous.length ? "?auto_orient=true" : ""}`,
+      `/meters/${editingMeterId}/area-suggestions${afterOrientation ? "" : "?auto_orient=true"}`,
       {
         method: "POST",
         signal: controller.signal,
@@ -3157,6 +3157,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                             light={camera.board === "esp32cam-ai-thinker"}
                             disabled={busy || capturing}
                             capture={() => capture()}
+                            photoId={activeCapture}
                           />
                         ) : (
                           <>

@@ -1351,3 +1351,70 @@ def test_manual_photo_interrupts_slow_autonomous_download(tmp_path, monkeypatch)
         assert result["state"] == "succeeded"
         photo = client.get("/api/v1/captures/" + result["capture_id"] + "/image")
         assert photo.content == image.getvalue()
+
+
+def test_first_photos_find_usable_light_and_keep_later_choices(tmp_path, monkeypatch):
+    from backend.app.builds import FIRMWARE_VERSION
+    from backend.app.imaging import encode_jpeg
+
+    detail = Image.radial_gradient("L").resize((160, 128)).convert("RGB")
+    glare = detail.copy()
+    glare.paste("white", (0, 0, 160, 60))
+    requests = []
+    dark = failing = False
+
+    def snapshot(*args, flash=0, parameters=None, expected_mac=None):
+        if parameters is None:
+            return native_camera.CameraFrame(encode_jpeg(detail), FIRMWARE_VERSION, "abc")
+        requests.append((flash, parameters["compensation"]))
+        if failing and len(requests) > 1:
+            raise native_camera.PhotoTimeout("No photo")
+        if dark:
+            bright = parameters["compensation"] == 2
+            image = detail if bright else Image.new("RGB", detail.size, (8, 8, 8))
+        else:
+            image = glare if flash > 20 else detail
+        return native_camera.CameraFrame(encode_jpeg(image), FIRMWARE_VERSION, "abc")
+
+    monkeypatch.setattr(native_camera, "probe", AsyncMock(return_value="abc"))
+    monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    app = create_app(Settings(data_dir=tmp_path, api_token="secret", local_camera=True))
+    headers = {"Authorization": "Bearer secret"}
+    with TestClient(app, headers=headers) as client:
+        device, meter = setup(client)
+        photos = device + "/photo-settings"
+        app.state.builds.identity(device.split("/")[-1], create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        initial = client.get(photos).json()
+
+        def photo():
+            requests.clear()
+            job = client.post(meter + "/capture").json()
+            for _ in range(200):
+                job = client.get("/api/v1/jobs/" + job["id"]).json()
+                if job["state"] in {"succeeded", "failed"}:
+                    break
+                time.sleep(0.02)
+            assert job["state"] == "succeeded"
+            return list(requests)
+
+        # Strong reflections: dim the light step by step and remember the result.
+        assert photo() == [(100, 0), (40, 0), (16, 0)]
+        assert client.get(photos).json()["flash"] == 16
+        assert photo() == [(16, 0)]
+
+        # Settings chosen by a person stay as they are.
+        client.put(photos, json={**initial, "flash": 80}).raise_for_status()
+        assert photo() == [(80, 0)]
+        assert client.get(photos).json()["flash"] == 80
+
+        # A lost connection during the correction keeps the first photo and the settings.
+        client.put(photos, json=initial).raise_for_status()
+        failing = True
+        assert photo() == [(100, 0), (40, 0)]
+        assert client.get(photos).json() == initial
+        failing = False
+
+        dark = True
+        assert photo() == [(100, 0), (100, 2)]
+        assert client.get(photos).json()["exposure_compensation"] == 2

@@ -708,3 +708,51 @@ test("suggests areas on a new photo after the empty draft was rotated", async ({
   expect(requests).toHaveLength(3);
   expect(requests[2].rotation).toBe(90);
 });
+
+test("detecting areas again also corrects the orientation of a saved meter", async ({
+  page,
+}) => {
+  const meter = await createMeter(page, "Turned register");
+  const path = `/api/v1/meters/${meter.id}`;
+  await openSettings(page, meter.id);
+  await takeFixturePhoto(page, meter.id, await jpeg(page, true));
+  const captures = await (
+    await page.request.get(`${path}/captures`, { headers })
+  ).json();
+  const saved = await page.request.post(`${path}/profiles`, {
+    headers,
+    data: {
+      expected_revision: 0,
+      reference_capture_id: captures.items[0].id,
+      rotation: 90,
+      regions: [{ ...suggested[1], id: "original", label: "Original" }],
+    },
+  });
+  expect(saved.ok()).toBe(true);
+  const orientation = {
+    rotation: 0,
+    flip_horizontal: false,
+    flip_vertical: false,
+  };
+  const requests: URL[] = [];
+  await page.route(`**${path}/area-suggestions*`, (route) => {
+    requests.push(new URL(route.request().url()));
+    return route.fulfill({
+      json: { regions: suggested, uncertain_places: [], orientation },
+    });
+  });
+  const profile = async () =>
+    (await page.request.get(`${path}/profile`, { headers })).json();
+  await page.reload();
+  await button(page, "Reading areas").click();
+  await expect(page.locator(".roi-box")).toHaveCount(1);
+  await button(page, "Detect reading areas again").click();
+  await expect(page.locator(".roi-box")).toHaveCount(2);
+  expect(requests).toHaveLength(1);
+  expect(requests[0].searchParams.get("auto_orient")).toBe("true");
+  expect((await profile()).rotation).toBe(90);
+  await button(page, "Accept and continue").click();
+  await expect.poll(async () => (await profile()).revision).toBe(2);
+  expect((await profile()).rotation).toBe(0);
+  expect((await profile()).regions).toEqual(suggested);
+});

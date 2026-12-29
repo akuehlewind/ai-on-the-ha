@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from PIL import Image, ImageEnhance
+from PIL import Image, ImageEnhance, ImageStat
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -37,3 +37,14 @@ class PhotoSettings(BaseModel):
             if value != 100:
                 image = enhancer(image).enhance(value / 100)
         return image
+
+    def corrected_for(self, image: Image.Image) -> "PhotoSettings | None":
+        """Return better camera settings when a photo has large areas without any detail."""
+        gray = image.convert("L")
+        gray.thumbnail((160, 160))
+        glare = sum(gray.histogram()[250:]) / (gray.width * gray.height)
+        if glare > 0.15 and self.flash >= 40:
+            return self.model_copy(update={"flash": self.flash * 2 // 5})
+        if ImageStat.Stat(gray).mean[0] < 25 and self.exposure_compensation < 2:
+            return self.model_copy(update={"exposure_compensation": 2})
+        return None

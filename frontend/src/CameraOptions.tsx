@@ -24,6 +24,7 @@ export function PhotoControls({
   light = true,
   disabled,
   capture,
+  photoId,
   settingsRef,
   onDirtyChange,
   onPendingChange,
@@ -38,6 +39,7 @@ export function PhotoControls({
   light?: boolean;
   disabled: boolean;
   capture: () => Promise<void>;
+  photoId?: string;
 }) {
   const url = "/devices/" + deviceId + "/photo-settings";
   const [settings, set] = useState<Options>();
@@ -45,11 +47,13 @@ export function PhotoControls({
   const [error, fail] = useState("");
   const [pending, wait] = useState(false);
   const pendingRef = useRef(false);
+  const dirtyRef = useRef(false);
+  // The first photos of a new meter can adjust the light on the server.
   useEffect(() => {
     let active = true;
     api<Options>(url)
       .then((v) => {
-        if (active) {
+        if (active && !dirtyRef.current) {
           set(v);
           setSavedSettings(v);
         }
@@ -58,7 +62,7 @@ export function PhotoControls({
     return () => {
       active = false;
     };
-  }, [url, api]);
+  }, [url, api, photoId]);
 
   const manual = settings?.exposure_mode === "manual";
   const dirty =
@@ -67,6 +71,7 @@ export function PhotoControls({
     (Object.keys(settings) as (keyof Options)[]).some(
       (key) => settings[key] !== savedSettings[key],
     );
+  dirtyRef.current = !!dirty;
   useEffect(() => {
     onDirtyChange(!!dirty);
     return () => onDirtyChange(false);
