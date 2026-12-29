@@ -83,3 +83,10 @@ def test_serial_port_is_opt_in_and_cannot_inject_metadata(tmp_path):
             assert ("devices:" in config) == bool(port)
             if port:
                 assert config.count(port) == 2
+
+
+def test_standalone_key_file_has_the_name_accepted_by_the_sign_in_page():
+    script = (ROOT / "scripts/start-standalone.sh").read_text(encoding="utf-8")
+    page = (ROOT / "frontend/src/LocalAccess.tsx").read_text(encoding="utf-8")
+    accepted = page.split('file.name === "', 1)[1].split('"', 1)[0]
+    assert f'mv "$staging/{accepted}" {accepted}' in script

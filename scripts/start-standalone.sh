@@ -16,7 +16,7 @@ start_standalone() {
     mkdir -p "$install_dir"
     cd "$install_dir"
     staging=$(mktemp -d .setup.XXXXXX)
-    trap 'rm -f "$staging/compose.yaml" "$staging/meter.key"; rmdir "$staging"' EXIT
+    trap 'rm -f "$staging/compose.yaml" "$staging/api-token"; rmdir "$staging"' EXIT
     if [ ! -e compose.yaml ]; then
         curl -fsSL https://raw.githubusercontent.com/akuehlewind/ai-on-the-ha/main/compose.yaml -o "$staging/compose.yaml"
         docker compose -f "$staging/compose.yaml" -p ai-on-the-ha config -q
@@ -26,10 +26,10 @@ start_standalone() {
         printf '\nMETER_ARCH=%s\n' "$arch" >> .env
     fi
     docker compose up -d --wait
-    docker compose exec -T meter cat /data/workbench/api-token > "$staging/meter.key"
-    test -s "$staging/meter.key"
-    mv "$staging/meter.key" meter.key
-    printf 'Open http://127.0.0.1:8099 and choose the key file %s/meter.key\n' "$PWD"
+    docker compose exec -T meter cat /data/workbench/api-token > "$staging/api-token"
+    test -s "$staging/api-token"
+    mv "$staging/api-token" api-token
+    printf 'Open http://127.0.0.1:8099 and choose the key file %s/api-token\n' "$PWD"
 }
 
 start_standalone

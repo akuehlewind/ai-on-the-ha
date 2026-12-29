@@ -1,26 +1,36 @@
 # Camera commissioning and confirmed readings
 
-This is an experimental path for the classic 4 MB ESP32-CAM with an AI Thinker pin layout and OV2640. The USB base supplies power and serial access. Verify the pin layout and keep a recovery copy of existing firmware before overwriting a camera. The board and USB base still need physical qualification.
+This guide covers the classic 4 MB ESP32-CAM with an AI Thinker pin layout and OV2640. The USB base supplies power and serial access. Verify the pin layout and keep a recovery copy of existing firmware before overwriting a camera. The setup is experimental and has been used on one physical water meter so far. The firmware for the Seeed Studio XIAO ESP32S3 Sense compiles but has not been tested on a board.
 
 ## First installation
 
-1. Use the packaged compiler or install ESPHome 2026.11.3 separately on the server and put its executable on PATH. The first compile downloads a toolchain and requires storage and internet access. Use localhost or a trusted HTTPS session for setup.
-2. Open **Add meter**, choose the type, unit and name and select **Install over USB**. Select **This computer** or **Home Assistant** to match the cable location. The host option requires a configured serial port. Enter the camera's 2.4 GHz Wi-Fi credentials. Builds run one at a time. Leave the app running. Reopen **Prepare firmware** to see a job in progress.
-3. Attach the USB base to the computer running the browser. Choose **Flash via USB**, confirm the erase and choose the correct serial port. A browser with serial access is required. If the browser or embedded page blocks access, use **Download firmware** and a trusted local installer for a merged factory image at offset zero. The default package has no host USB access. A [custom local build](home-assistant.md) can provide one dedicated port for experimental installation.
-4. Allow the camera network in the app settings or use the standalone loopback test mode. The server needs access to TCP 6053. A DHCP reservation helps keep the address stable.
-5. Keep USB connected during restart. The browser reads the Wi-Fi address from the boot messages. If unavailable, the server resolves the generated device name via mDNS. The app attempts an encrypted test photo automatically. If discovery fails, choose **Restart and find via USB** on a computer with the camera attached, or enter its private IPv4 address. When several meters share a camera, choose which one will receive the test photo. The server checks the encrypted API on port 6053, the expected node and project names, the device MAC and a decoded JPEG. A successful connection binds the MAC and takes precedence over an existing HTTP source. Use **Check connection** after an address change. If a freshly flashed camera is already assigned, confirm the transfer to the new setup. The previous meter and captures are kept, and its capture schedule is paused.
+1. The Home Assistant app and the Docker image include the compiler. Only a checkout needs a separate ESPHome 2026.11.3 on PATH. The first build downloads a toolchain and requires storage and internet access. Use localhost or a trusted HTTPS session for setup.
+2. Open **Add meter**, choose the type, unit and name and select **Install over USB**. Select **This computer** or **Home Assistant** to match the cable location. The host option requires a configured serial port. Enter the camera's 2.4 GHz Wi-Fi credentials. Builds run one at a time. Leave the app running. To see a build in progress again, open **Cameras → ⋯ → Prepare USB firmware**.
+3. Attach the USB base to the computer running the browser. Choose **Flash via USB**, confirm the erase and choose the correct serial port. A browser with serial access is required. If the browser blocks access, see [Install without USB access in the browser](#install-without-usb-access-in-the-browser). The default package has no host USB access. A [custom local build](home-assistant.md) can provide one dedicated port for experimental installation.
+4. Allow the camera network: enter it in `camera_networks` on the app's **Configuration** tab in Home Assistant, for example `192.168.1.0/24`, then save and restart the app. For Docker, set `METER_CAMERA_NETWORKS`. A checkout can use the loopback test mode instead. The server needs access to TCP 6053. A DHCP reservation helps keep the address stable.
+5. Keep USB connected during restart. The browser reads the Wi-Fi address from the boot messages. If unavailable, the server resolves the generated device name via mDNS. The app attempts an encrypted test photo automatically. If discovery fails, choose **Find via USB** on a computer with the camera attached, or enter its private IPv4 address. When several meters share a camera, choose which one will receive the test photo. The server checks the encrypted API on port 6053, the expected node and project names, the device MAC and a decoded JPEG. A successful connection binds the MAC and takes precedence over an existing HTTP source. Use **Check connection** after an address change. If a freshly flashed camera is already assigned, confirm the transfer to the new setup. The previous meter and captures are kept, and its capture schedule is paused.
 
 On routed networks, allow the camera subnet in the app and allow the server to initiate TCP connections to camera port 6053, including replies on those connections. USB reads the address. The server still fetches the photo over Wi-Fi. For initial discovery across VLANs, the camera name must resolve from the server. Otherwise, use the IP address supplied by DHCP or USB. After pairing, the app can reuse the saved address. A newly discovered address replaces it only after the camera identity matches.
 
-6. Inspect the test photo. Adjust the camera and choose **Take another photo** as needed. Each attempt that returns a valid image saves it to the selected meter’s history. Choose **Use photo and mark reading areas** to set up the meter on that exact frame. The app detects the reading areas by itself. Set the interval and enable the schedule once the image is usable. Keep an eye on available storage. Choose 1, 3 or 10 photos per meter in storage settings. Older JPEGs are cleaned up automatically while reading history is preserved.
-
-Build percentages are estimates based on compiler milestones, elapsed time and the previous successful build on this server. The first estimate assumes three minutes. A slow toolchain download can take longer. USB write progress uses transferred bytes. Address discovery and camera verification have no reliable percentage.
+6. Inspect the test photo. Adjust the camera and choose **Take another photo** as needed. Each attempt that returns a valid image saves it to the selected meter’s history. Choose **Use photo and mark reading areas** to set up the meter on that exact frame. The app detects the reading areas by itself. Compare the values with your meter and choose **Save settings**. This starts automatic reading every five minutes. You can change the interval in the meter settings. Choose 1, 3 or 10 photos per meter in storage settings. Older JPEGs are cleaned up automatically while reading history is preserved.
 
 The USB process checks the chip family. Only a verified photo completes pairing. The camera card shows the last observed firmware version and check time. Check the camera again if its state is uncertain.
+
+### Install without USB access in the browser
+
+Browsers only allow USB access over HTTPS or on localhost. If you open Home Assistant over plain HTTP, the app offers **Download firmware** instead of **Flash via USB**.
+
+1. Choose **Download firmware**.
+2. Connect the camera to your computer and open [ESPHome Web](https://web.esphome.io) in Chrome or Edge.
+3. Choose **Connect**, select the serial port, then choose **Install** and the downloaded file. The file is processed in your browser. You can also write it with `esptool write-flash 0x0 <file>`.
+4. Return to the app and choose **Cameras → ⋯ → Connect camera**. For a camera that was already connected, the entry is called **Check connection**.
+5. Delete the downloaded file, because it contains your Wi-Fi credentials.
 
 ### Build time and storage
 
 A first build downloads the ESP toolchain and compiles the software for the selected board. On a small Home Assistant VM this can take considerably longer than on a desktop. The app allows one compiler job at a time. In the packaged app, later builds can reuse compiled SDK components from a local cache of up to 512 MB in the app data directory. Changing boards, SDK versions or build options can require fresh compilation. The cache is disposable and excluded from Home Assistant backups. Wi-Fi and pairing settings are compiled separately for each camera.
+
+Build percentages are estimates based on compiler milestones, elapsed time and the previous successful build on this server. The first estimate assumes three minutes. A slow toolchain download can take longer. USB write progress uses transferred bytes. Address discovery and camera verification have no reliable percentage.
 
 ## Update an installed camera
 
@@ -37,7 +47,7 @@ Older firmware can slow the camera's own Wi-Fi to about one kilobyte per second,
 3. Connect the camera with a USB data cable, choose **Flash via USB**, select the serial port and confirm. This requires Chrome or Edge on a desktop and a trusted HTTPS connection or localhost.
 4. Keep the cable connected until the app shows a new test photo.
 
-If the browser cannot access USB, for example because Home Assistant is opened over plain HTTP, choose **Download firmware**. Write the file at offset zero with a trusted local installer such as `esptool write-flash 0x0 <file>`, then choose **Check connection** in the camera's menu. Delete the file afterwards, because it contains your Wi-Fi credentials.
+If the browser cannot access USB, see [Install without USB access in the browser](#install-without-usb-access-in-the-browser).
 
 The server keeps the camera's key, meters, readings, photos and settings. From 0.1.0-alpha.7, the sensor clock only runs while the camera takes a photo. The first photos after a restart can be darker or tinted until the exposure has adapted.
 
@@ -59,7 +69,7 @@ You usually don't need to change anything here. The app evens out dark, tinted a
 
 Scheduled photos get the same help. A photo that is too dark is brightened before it is read. If it still cannot be read, the app takes up to two more photos with different light or exposure. It stores an extra photo only if the meter is readable in it, and the usual checks on the new value still apply. If nothing helps, the app waits 30 minutes before the next attempt, then longer each time, up to six hours. A wheel between two digits does not start an attempt. When the same light helps three times in a row, the app keeps it, unless you chose the current light yourself. In that case your settings stay as they are and the other light is used only for the extra photo. A light you switched off stays off. Resetting all controls to their original values lets the app choose again.
 
-The camera can sit at any angle. **Reading areas → Detect reading areas again** turns or mirrors the photo until the register is upright, also when the saved areas come from a different photo. Check the result and save or discard it. If you rotate the photo yourself, your rotation is used.
+The camera can sit at any angle. **Reading areas → Detect reading areas again** turns or mirrors the photo until the register is upright, also when the saved areas come from a different photo. Check the result and save or discard it. If you rotate the photo yourself, your rotation is used. Every dial must be completely visible. If one is cut off at the edge, the decimal places can be wrong.
 
 Once detected reading areas are saved, every new photo is aligned with the saved one. You don't have to set up the meter again if the camera is turned or removed and put back, as long as the whole register is visible. If a photo cannot be aligned, no reading is recorded from it.
 
@@ -79,7 +89,7 @@ Choosing to remember Wi-Fi details stores a private password file for updates. Y
 
 ## Home Assistant MQTT Discovery
 
-In standalone mode, open **Settings** and enter the MQTT broker host, port, optional credentials and TLS preference. Test the connection and save it. The connection applies to all meters. Existing environment configuration is used until settings are saved in the UI. In the Home Assistant add-on, configure the broker in the add-on options, or leave the host unset to use a broker registered with Supervisor.
+In standalone mode, open **Settings** and enter the MQTT broker host, port, optional credentials and TLS preference. Test the connection and save it. The connection applies to all meters. Existing environment configuration is used until settings are saved in the UI. In Home Assistant, configure the broker on the app's **Configuration** tab, or leave the host empty to use the broker registered with Home Assistant, such as the Mosquitto broker app. The **Settings** page of the app then shows the connection and can test it.
 
 With MQTT enabled, the server publishes the latest valid reading for each meter automatically. Home Assistant Discovery uses the meter name and a stable identifier based on the meter ID. Discovery configuration is retained on `homeassistant/sensor/ai_on_the_ha_<meter-id>/config` and state on `ai_on_the_ha/<meter-id>/baseline`. A successful connection test checks broker access. Confirm entity discovery in Home Assistant.
 

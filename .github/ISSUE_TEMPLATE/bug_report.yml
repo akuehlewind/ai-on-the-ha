@@ -1,0 +1,60 @@
+name: Report a problem
+description: Something does not work or a reading is wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Remove serial numbers, IP addresses, Wi-Fi details and private readings from text, logs and photos before you post them.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe what you did, what you expected and what the app showed. For a wrong reading, include the value on the meter and the value in the app.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown on the app's Info tab in Home Assistant.
+      placeholder: 0.1.0-alpha.9
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Installation
+      options:
+        - Home Assistant OS
+        - Docker or Proxmox VE
+        - Checkout
+    validations:
+      required: true
+  - type: dropdown
+    id: camera
+    attributes:
+      label: Camera
+      options:
+        - ESP32-CAM with OV2640 (AI Thinker layout)
+        - Seeed Studio XIAO ESP32S3 Sense
+        - Network camera (JPEG address)
+        - No camera connected yet
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Camera firmware version
+      description: Shown on the camera card under Cameras.
+  - type: input
+    id: meter
+    attributes:
+      label: Meter
+      description: Type and model, for example a water meter with five digits and four dials.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostics or log
+      description: Use "Download diagnostics" under Cameras, or copy the relevant lines from the app's Log tab. Remove addresses and names from log lines.
+      render: text

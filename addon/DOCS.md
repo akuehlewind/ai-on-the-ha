@@ -1,30 +1,52 @@
 # Set up AI on the HA
 
+## Before you start
+
+1. On the **Configuration** tab, enter your home network in `camera_networks`. If the address of your Home Assistant starts with `192.168.1.`, for example, enter `192.168.1.0/24`. To allow a single camera with a reserved address, enter that address followed by `/32`. Separate several networks with commas.
+2. Save and restart the app. While the field is empty, the app cannot take photos.
+
+If you already flashed a camera, choose **Keep setup for later** before you restart. Then open **Cameras → ⋯ → Connect camera**.
+
 ## First reading
 
-Open the app through Home Assistant. Use **Add meter** to start with a JPEG or choose experimental USB installation. Check your ESP32-CAM pin layout first. Installing over USB erases the camera. Connect the USB base to the browser computer. The first build downloads compiler tools. Keep downloaded firmware private because it contains Wi-Fi credentials.
+1. Open the app through Home Assistant and choose **Add meter**. Select the type, name and unit.
+2. Choose **Install over USB** for a new ESP32 camera. Check first that your board matches the picture. Installing erases the board. Connect it with a USB data cable to the computer that runs the browser. USB access needs Chrome or Edge and an HTTPS connection. Without it, download the firmware and follow the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#install-without-usb-access-in-the-browser).
+3. Enter your 2.4 GHz Wi-Fi details and build the firmware. The first build downloads its tools and can take a long time on a small system. Keep downloaded firmware private because it contains your Wi-Fi password.
+4. Wait for the test photo. Adjust the camera until the whole register is sharp and completely visible, then choose **Use photo and mark reading areas**.
+5. The app turns the photo upright, finds the digits and dials and shows the detected values. Compare them and the decimal point with your meter, then choose **Save settings**. This starts automatic reading every five minutes. You can change the capture interval at any time.
 
-## Configuration
+Compare the readings with your meter during the first days. If a photo cannot be read, no reading is recorded from it.
 
-- Before building camera firmware, open the app configuration in Home Assistant. Set **Camera networks** (`camera_networks`) to the allowed private IPv4 networks, separated by commas. Prefer a single reserved camera address such as `192.168.10.42/32`. For a camera at `192.168.10.42` on a network with mask `255.255.255.0`, use `192.168.10.0/24` to allow that whole network. Save and restart the app. An empty field blocks network capture. If you already flashed the camera, choose **Keep setup for later** before restarting, then use **Cameras → ⋯ → Connect camera** on the existing camera.
-- Wait for automatic discovery after installation. If it fails, choose **Connect camera** and enter the address. Check a photo before enabling scheduled capture. New photos are evaluated after you save a profile. Check estimates manually.
-- **keep_per_meter** defaults to 3. Choose 1, 3 or 10 photos per meter. Cleanup runs after captures, on startup and hourly. The active reference and latest successfully read photo remain available. Older JPEGs are removed while readings and teaching features are retained. Change this limit in the add-on options.
-- For MQTT Discovery, leave `mqtt_host`, `mqtt_user` and `mqtt_password` empty to use the broker registered with Supervisor, including its port and TLS settings. MQTT is optional for camera setup and local readings. To override it set `mqtt_host`, `mqtt_port`, `mqtt_user` and `mqtt_password`. Enable `mqtt_tls` for a TLS broker. Use a trusted private network for plain MQTT.
+If the camera is turned or moved later, the app aligns new photos with the saved one as long as the whole register is visible. If this fails, choose **Take new photo** and **Detect reading areas again** in **Meter settings**. Your saved areas stay in use until you save new ones.
 
-In **Meter settings**, review the digit and dial frames on the reference photo. Compare the preview with the meter face, save the reading areas, then choose a capture interval for automatic readings. If the saved areas no longer fit a new photo, for example because the camera moved, the app suggests new ones. Your saved areas stay in use until you accept the suggestions. With MQTT configured, the latest accepted value is sent automatically. If the broker is unavailable, the server retries with increasing delays up to five minutes. A newer accepted reading takes precedence.
+## Sensors in Home Assistant
 
-The app stores images, database state and device keys under `/data`. Protect backups. App updates leave camera firmware unchanged.
+Readings are sent through MQTT. With the Mosquitto broker app and Home Assistant's MQTT integration, leave `mqtt_host`, `mqtt_user` and `mqtt_password` empty. The app then uses the broker registered with Home Assistant. The sensor appears after the first valid reading and can be used in the **Energy** dashboard for water, gas and electricity.
 
-Open the language menu at the top and choose a language by its native name. **Automatic** follows your browser’s preferred languages and falls back to English. The browser remembers a manual choice when storage is available.
+For another broker, set `mqtt_host`, `mqtt_port`, `mqtt_user` and `mqtt_password`, and enable `mqtt_tls` for a TLS connection. Use plain MQTT only in a trusted private network. If the broker is unavailable, the app tries again with increasing delays of up to five minutes. MQTT is optional. The app also works without it.
 
-The optional local host USB build also offers **Install via Home Assistant** after preparation. Confirm that only the intended ESP32-CAM is attached to the indicated port before erasing it. A completed write still requires a camera connection and a successful test photo.
+## Photos and storage
 
-After a successful USB write, wait for the test photo. If several meters share the camera, choose the correct meter before connecting. Each successful test stores a photo in its history. Inspect the digits and reflections, then choose **Open reading areas** to calibrate on that image. Exposure hints are approximate.
+`keep_per_meter` sets how many photos are kept per meter: 1, 3 (default) or 10. The reference photo and the latest photo that was read successfully are kept as well. Older photos are deleted, and all readings stay.
 
-## Lighting and updates
+The app stores photos, readings and camera keys in its data directory. Home Assistant backups include them, so protect your backups.
 
-Under **Meter settings → Light and picture**, enable the light in a dark enclosure. Choose **Save and take photo**. Adjust brightness, contrast and sharpness before calibrating. Adjustable light intensity requires camera firmware 0.1.0-alpha.2 or later.
+## Light and picture
 
-An app update can include newer camera firmware. It is installed separately on each camera. Under **Cameras**, a paired camera with an older version then shows **Firmware update available**. Replace firmware older than 0.1.0-alpha.7 over USB once, as described in the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#update-firmware-older-than-010-alpha7-over-usb). For later updates, choose **Update**. Your server builds the firmware for this camera and sends it over Wi-Fi. The first build can take considerably longer than later ones. Keep the camera powered until the server verifies its version and test photo. The camera's address must be allowed under **Camera networks**. A failed transfer can require USB recovery. Test a manual update before enabling **Automatic updates**. Choose a daily start time and verify the time zone. The app can start during the following hour until midnight, including immediately if you save within that window.
+You usually don't need to change anything here. To adjust the light or the picture, open **Meter settings → Light and picture**. When you release a slider, the app takes a trial photo and reads the meter again. Choose **Save settings** to keep the change. Adjustable light intensity requires camera firmware 0.1.0-alpha.2 or later.
 
-Automatic installation is off by default. It requires storing Wi-Fi credentials in an owner-only plaintext file under the app data directory. Backups can include that file. Forgetting the credentials disables future scheduled updates.
+## Updates
+
+**App:** Home Assistant offers new versions. Create a backup before updating. An older version may not be able to open data from a newer one, so returning to it requires that backup.
+
+**Camera:** App updates leave the camera firmware unchanged. If newer firmware is included, a camera shows **Firmware update available** under **Cameras**. Choose **Update**. Your server builds the firmware and sends it over Wi-Fi. Keep the camera powered until the app confirms the new version. If the transfer fails and the camera no longer responds, install the firmware over USB. Replace firmware older than 0.1.0-alpha.7 over USB once, as described in the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#update-firmware-older-than-010-alpha7-over-usb).
+
+**Automatic updates** for cameras are off by default. Test a manual update first. They need your Wi-Fi details, which are stored in a plain text file in the app data directory and can be part of backups. Choose a daily start time and check the time zone. The update can start within the following hour, but not after midnight. If you remove the saved Wi-Fi details, scheduled updates stop.
+
+## Language
+
+Choose a language in the menu at the top. **Automatic** follows your browser and falls back to English.
+
+## Help
+
+[Camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md) · [Report a problem](https://github.com/akuehlewind/ai-on-the-ha/issues/new/choose). Issues are public. Remove serial numbers, addresses and Wi-Fi details from photos and logs.

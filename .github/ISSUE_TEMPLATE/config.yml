@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Setup guide
+    url: https://github.com/akuehlewind/ai-on-the-ha#install-in-home-assistant
+    about: Installation, camera network and USB setup step by step.
+  - name: Report a security issue privately
+    url: https://github.com/akuehlewind/ai-on-the-ha/security/advisories/new
+    about: Please do not report security issues in public.

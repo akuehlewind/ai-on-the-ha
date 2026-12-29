@@ -1,17 +1,16 @@
 # Test a local Home Assistant app
 
-The local alpha uses its own slug and storage. It can be installed before a distribution repository is published. It does not subscribe to repository updates. Keep the local installation until any migration has been verified.
+This guide is for testing a build from a checkout. To use the released app, follow [Install in Home Assistant](../../README.md#install-in-home-assistant). The local package uses its own slug and storage and does not receive updates from the repository. Keep the local installation until any migration has been verified.
 
 1. Run the following command at the project root or use the local test package from a successful checks workflow.
 2. Extract the archive into the Home Assistant local apps directory. Check for a single folder level at `local_apps/ai_on_the_ha_local/config.yaml`. See the [local app guide](https://contributors.home-assistant.io/apps/first-app/).
 3. Refresh the app store, find **AI on the HA (Local)** under local apps and install it. Allow time and network access to build the container. Start it and open its web interface.
-4. Choose **Add meter** and connect a camera. On its first clear photo, mark the reading areas and compare the preview with the physical register. See [camera setup](camera.md).
+4. Choose **Add meter** and connect a camera. On its first clear photo, check the detected reading areas and compare the value with the physical register. See [camera setup](camera.md).
 5. Verify the readings and settings after restart. Before replacing a local package, back up the installation. Restore a backup if an upgrade fails.
 
 ```sh
 python3 scripts/package_local.py --output local-build/local-app.tar.gz
 ```
-
 
 ## Optional USB on the Home Assistant host
 

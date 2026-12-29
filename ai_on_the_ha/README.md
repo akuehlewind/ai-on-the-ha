@@ -4,17 +4,17 @@ AI on the HA reads water and gas meters, electricity meters and other numeric di
 
 ![An ESP32-CAM housing mounted on a water meter](https://raw.githubusercontent.com/akuehlewind/ai-on-the-ha/main/docs/hardware/water-meter-housing.webp)
 
-The camera in this [printable water meter housing](https://makerworld.com/en/models/2362297-esp32-cam-water-meter-ai-housing-ai-on-the-edge#profileId-2584784) faces the dial at a fixed distance. You can also use your own mount or try the reader with a JPEG before connecting a camera.
+The camera in this [printable water meter housing](https://makerworld.com/en/models/2362297-esp32-cam-water-meter-ai-housing-ai-on-the-edge#profileId-2584784) faces the dial at a fixed distance. You can also use your own mount.
 
 ## Your first reading
 
-1. Start the add-on, open its web interface and choose **Add meter**.
-2. Upload a clear photo or connect a supported ESP32 camera using the setup wizard.
-3. Check each highlighted digit or dial against the photo. Confirm the decimal point and save the reading areas.
-4. Choose a capture interval for automatic readings. Enable MQTT in **Settings** to publish accepted values to Home Assistant through MQTT Discovery.
+1. Enter your home network in `camera_networks` on the **Configuration** tab, for example `192.168.1.0/24`. Save, then start the app and open its web interface.
+2. Choose **Add meter** and install the camera firmware over USB. You can also connect a network camera that delivers single JPEG pictures.
+3. The app finds the digits and dials and shows the value it read. Compare it and the decimal point with your meter, then save. This starts automatic reading.
+4. With the Mosquitto broker and the MQTT integration, each meter appears as a sensor in Home Assistant after its first valid reading.
 
 ![The reading-area editor with frames around the digit wheels and pointer dials](https://raw.githubusercontent.com/akuehlewind/ai-on-the-ha/main/docs/screenshots/reading-areas.png)
 
-The editor above uses a photographed test target. When setting up a real meter, compare the first readings with the physical display. Open the **Documentation** tab for camera network settings, retention and firmware updates.
+The picture above shows a generated meter. This is an experimental alpha version, so compare the readings with your meter, especially during the first days. Open the **Documentation** tab for camera network settings, retention and firmware updates.
 
-[Installation and hardware guide](https://github.com/akuehlewind/ai-on-the-ha#setup-in-a-nutshell) · [Report a problem](https://github.com/akuehlewind/ai-on-the-ha/issues)
+[Installation and hardware guide](https://github.com/akuehlewind/ai-on-the-ha#setup-in-a-nutshell) · [Report a problem](https://github.com/akuehlewind/ai-on-the-ha/issues/new/choose)

@@ -40,7 +40,7 @@ Before publishing, compare the entry with the changes since the previous tag. Ch
 
 ## Verify Home Assistant updates
 
-Use one repository URL and app slug across three consecutive versions. A private Home Assistant OS test instance, a sample JPEG and a synthetic meter reading are sufficient for this check.
+Use one repository URL and app slug across three consecutive versions. A private Home Assistant OS test instance and a local web server that delivers a sample JPEG as a network camera are sufficient for this check.
 
 | Stage | Procedure | Passing result |
 | --- | --- | --- |
