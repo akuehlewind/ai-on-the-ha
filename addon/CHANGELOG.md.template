@@ -3,3 +3,8 @@
 ## {{ version }}
 
 - New readings no longer make the page flicker. The chart, the readings and the photo stay visible and only the changed parts are replaced, on the meter page, in the overview, in the camera list and in the meter settings.
+- While there is no meter or camera yet, the overview and the camera page show a drawing and a clear next step.
+- If USB does not work on the current page, the app now says why before the firmware is built. It also shows how to install the firmware with ESPHome Web instead.
+- A camera outside your home network can now be allowed with one click when you connect it. You no longer need to enter `camera_networks` for it.
+- **Download diagnostics** moved from **Cameras** to **Settings**.
+- The database gets a new format on the first start. To return to 0.1.0, restore a Home Assistant backup from before this update.
