@@ -100,6 +100,22 @@ class ReleasePreparationTests(unittest.TestCase):
             self.assertIn("## 1.2.0", changelog)
             self.assertIn("Already released change.", changelog)
 
+    def test_only_the_entry_of_the_same_version_is_replaced(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            prior = Path(temporary) / "changelog.md"
+            version = (release.ROOT / "VERSION").read_text().strip()
+            older = (
+                f"## {version}-alpha.2\n\n- Second alpha.\n\n"
+                f"## {version}-alpha.1\n\n- First alpha.\n"
+            )
+            prior.write_text(f"# Changelog\n\n## {version}\n\n- Outdated draft.\n\n{older}")
+            output = Path(temporary) / "candidate"
+            release.prepare("owner/name", output, previous_changelog=prior)
+            changelog = (output / "ai_on_the_ha" / "CHANGELOG.md").read_text()
+            self.assertEqual(changelog.count(f"## {version}\n"), 1)
+            self.assertNotIn("Outdated draft.", changelog)
+            self.assertTrue(changelog.endswith(older))
+
     def test_plain_versions_follow_the_alpha_versions(self):
         ordered = ["0.1.0-alpha.9", "0.1.0-alpha.12", "0.1.0", "0.1.1", "0.1.10", "0.2.0"]
         self.assertEqual(sorted(reversed(ordered), key=Version), ordered)

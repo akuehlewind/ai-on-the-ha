@@ -59,7 +59,7 @@ def prepare(
         previous_entries = re.sub(r"(?ms)^# Changelog\s*", "", previous).strip()
         if previous_entries:
             previous_entries = re.sub(
-                rf"(?ms)^## {re.escape(version)}\s*.*?(?=^## |\Z)", "", previous_entries
+                rf"(?ms)^## {re.escape(version)}[ \t]*$.*?(?=^## |\Z)", "", previous_entries
             ).strip()
             if previous_entries:
                 changelog = f"{changelog.rstrip()}\n\n{previous_entries}\n"
