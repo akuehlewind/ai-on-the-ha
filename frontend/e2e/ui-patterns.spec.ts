@@ -57,6 +57,16 @@ for (const viewport of [
     test("keeps text beside the visual on photo source, board and USB cards", async ({
       page,
     }) => {
+      // An unassigned camera adds the third photo source.
+      const spare = await page.request.post("/api/v1/devices", {
+        headers: { Authorization: "Bearer test-only-workspace" },
+        data: {
+          name: "Ersatzkamera",
+          board: "external-camera",
+          snapshot_url: "http://192.168.10.14/image.jpg",
+        },
+      });
+      expect(spare.ok()).toBe(true);
       await page.goto("/");
       await page
         .getByLabel("Oder lokalen Schlüssel einfügen")
@@ -74,9 +84,11 @@ for (const viewport of [
       const next = dialog.getByRole("button", { name: "Weiter", exact: true });
       await next.click();
       const photoSource = dialog.getByRole("radiogroup").filter({
-        has: page.getByRole("radio", { name: /Per USB installieren/ }),
+        has: page.getByRole("radio", {
+          name: /Neue Kamera per USB einrichten/,
+        }),
       });
-      await expectTrailingVisuals(photoSource, 2);
+      await expectTrailingVisuals(photoSource, 3);
 
       await next.click();
       await expect(

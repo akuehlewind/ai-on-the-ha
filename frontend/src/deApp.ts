@@ -16,7 +16,7 @@ export const deApp: Record<string, string> = {
   "More camera actions": "Weitere Kameraaktionen",
   "Assigned to": "Zugeordnet zu",
   "No meter assigned": "Keinem Zähler zugeordnet",
-  "Choose a registered camera": "Registrierte Kamera auswählen",
+  "Choose a camera": "Kamera auswählen",
   "The selected camera will be assigned to this meter.":
     "Die ausgewählte Kamera wird diesem Zähler zugewiesen.",
   "Camera assigned. Take a photo to check the view.":
@@ -24,7 +24,8 @@ export const deApp: Record<string, string> = {
   "Replace camera": "Kamera ersetzen",
   "Replacing {name} keeps the meter and its reading history. Automatic reading is paused and the reading areas must be set up again using a new photo.":
     "Beim Ersetzen von {name} bleiben der Zähler und seine Messhistorie erhalten. Das automatische Ablesen wird pausiert, und die Ablesebereiche müssen mit einem neuen Foto erneut eingerichtet werden.",
-  "Use a registered camera": "Registrierte Kamera verwenden",
+  "Camera already added": "Bereits hinzugefügte Kamera",
+  "Use a camera that has no meter yet.": "Eine Kamera ohne Zähler verwenden.",
   "Register a new camera": "Neue Kamera registrieren",
   "Available cameras": "Verfügbare Kameras",
   "Network camera (JPEG URL)": "Netzwerkkamera (JPEG-Adresse)",

@@ -43,9 +43,11 @@ export const deSetup: Record<string, string> = {
   "Meter name": "Zählername",
   Unit: "Einheit",
   "Image source": "Bildquelle",
-  "Install over USB": "Per USB installieren",
-  "Set up a new ESP camera.": "Eine neue ESP-Kamera einrichten.",
-  "Connect an existing camera": "Vorhandene Kamera verbinden",
+  "Set up a new camera over USB": "Neue Kamera per USB einrichten",
+  "Plug in an ESP camera and install it.":
+    "Eine ESP-Kamera anschließen und installieren.",
+  "Network camera": "Netzwerkkamera",
+  "Use a network camera": "Netzwerkkamera verwenden",
   Back: "Zurück",
   Continue: "Weiter",
   "Latest meter photo": "Neuestes Zählerfoto",
@@ -71,8 +73,8 @@ export const deSetup: Record<string, string> = {
   "Reload photo": "Foto erneut laden",
   "Choose a meter linked to this camera.":
     "Wähle einen mit dieser Kamera verknüpften Zähler.",
-  "For a camera that supplies individual photos.":
-    "Für Kameras, die Einzelbilder liefern.",
+  "For cameras with an image address (JPEG). No video streams.":
+    "Für Kameras mit einer Bildadresse (JPEG). Keine Videostreams.",
   "Set up your network camera": "Netzwerkkamera einrichten",
   "JPEG image URL": "Adresse des JPEG-Bilds",
   "Enter a local HTTP link that opens a single JPEG, for example http://192.168.1.50/snapshot.jpg. RTSP streams and cameras that require a login are not supported here.":

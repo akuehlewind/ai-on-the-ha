@@ -204,9 +204,19 @@ test("adds a meter using a registered camera without creating another camera", a
   const wizard = page.getByRole("dialog", { name: "Add meter" });
   await wizard.getByLabel("Meter name").fill("Meter using existing camera");
   await wizard.getByRole("button", { name: "Continue", exact: true }).click();
-  await wizard
-    .getByRole("button", { name: "Use a registered camera", exact: true })
-    .click();
+  const source = wizard.getByRole("radiogroup", { name: "Image source" });
+  const added = source.getByRole("radio", { name: /Camera already added/ });
+  await expect(source.locator(".choice-card-label")).toHaveText([
+    "Set up a new camera over USB",
+    "Camera already added",
+    "Network camera",
+  ]);
+  await source.getByText("Camera already added", { exact: true }).click();
+  await expect(added).toBeChecked();
+  await wizard.getByRole("button", { name: "Continue", exact: true }).click();
+  await wizard.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(added).toBeChecked();
+  await wizard.getByRole("button", { name: "Continue", exact: true }).click();
   await wizard.getByLabel("Available cameras").selectOption(camera.id);
   const created = page.waitForRequest(
     (request) =>

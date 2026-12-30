@@ -95,7 +95,7 @@ export function CameraRegistration({
               isDisabled={busy}
             >
               <ChoiceCard value="existing" visual={<Camera />}>
-                <ChoiceCardText label={t("Use a registered camera")} />
+                <ChoiceCardText label={t("Camera already added")} />
               </ChoiceCard>
               <ChoiceCard value="new" visual={<BadgePlus />}>
                 <ChoiceCardText label={t("Register a new camera")} />

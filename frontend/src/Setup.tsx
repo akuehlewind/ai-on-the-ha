@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, RadioGroup } from "react-aria-components";
 import {
   Camera,
+  Cctv,
   CircuitBoard,
   Usb,
   Droplets,
@@ -114,7 +115,7 @@ export default function Setup({
       ? t("Choose your camera board")
       : source === "camera"
         ? t("Set up your network camera")
-        : t("Choose a registered camera"),
+        : t("Choose a camera"),
     t("How would you like to continue?"),
   ];
 
@@ -281,31 +282,27 @@ export default function Setup({
             >
               <ChoiceCard value="usb" visual={<Usb />}>
                 <ChoiceCardText
-                  label={t("Install over USB")}
-                  description={t("Set up a new ESP camera.")}
+                  label={t("Set up a new camera over USB")}
+                  description={t("Plug in an ESP camera and install it.")}
                 />
               </ChoiceCard>
-              <ChoiceCard value="camera" visual={<Camera />}>
+              {!!registeredCameras.length && (
+                <ChoiceCard value="registered" visual={<Camera />}>
+                  <ChoiceCardText
+                    label={t("Camera already added")}
+                    description={t("Use a camera that has no meter yet.")}
+                  />
+                </ChoiceCard>
+              )}
+              <ChoiceCard value="camera" visual={<Cctv />}>
                 <ChoiceCardText
-                  label={t("Connect an existing camera")}
+                  label={t("Network camera")}
                   description={t(
-                    "For a camera that supplies individual photos.",
+                    "For cameras with an image address (JPEG). No video streams.",
                   )}
                 />
               </ChoiceCard>
             </RadioGroup>
-            {!!registeredCameras.length && (
-              <Button
-                className="button secondary registered-camera-option"
-                onPress={() => {
-                  setSource("registered");
-                  go(2);
-                }}
-                isDisabled={busy}
-              >
-                {t("Use a registered camera")}
-              </Button>
-            )}
           </>
         )}
         {step === 2 && source === "registered" && (
@@ -317,7 +314,7 @@ export default function Setup({
                 onChange={(event) => setRegisteredId(event.target.value)}
               >
                 <option value="" disabled>
-                  {t("Choose a registered camera")}
+                  {t("Choose a camera")}
                 </option>
                 {registeredCameras.map((camera) => (
                   <option key={camera.id} value={camera.id}>
@@ -417,10 +414,7 @@ export default function Setup({
             <Button
               className="button secondary"
               isDisabled={busy}
-              onPress={() => {
-                if (source === "registered" && step === 2) setSource("usb");
-                go(step - 1);
-              }}
+              onPress={() => go(step - 1)}
             >
               {t("Back")}
             </Button>
@@ -433,7 +427,7 @@ export default function Setup({
             }
           >
             {step === 3
-              ? t("Connect an existing camera")
+              ? t("Use a network camera")
               : step < last
                 ? t("Continue")
                 : source === "usb"

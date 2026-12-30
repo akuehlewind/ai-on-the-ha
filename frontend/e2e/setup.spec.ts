@@ -47,7 +47,9 @@ test("set up a meter and check a photo across reloads", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Where does the photo come from?" }),
   ).toBeFocused();
-  await expect(source.getByText("Set up a new ESP camera.")).toBeVisible();
+  await expect(
+    source.getByText("Plug in an ESP camera and install it."),
+  ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Where does the photo come from?" }),
   ).toHaveCSS("outline-style", "none");
@@ -61,9 +63,9 @@ test("set up a meter and check a photo across reloads", async ({ page }) => {
     "11.7px",
   );
   await expect(
-    source.getByRole("radio", { name: /Install over USB/ }),
+    source.getByRole("radio", { name: /Set up a new camera over USB/ }),
   ).toBeChecked();
-  await source.getByText("Connect an existing camera", { exact: true }).click();
+  await source.getByText("Network camera", { exact: true }).click();
   const address = page.getByRole("textbox", { name: "JPEG image URL" });
   await expect(address).toHaveCount(0);
   await button("Continue").click();
@@ -71,7 +73,7 @@ test("set up a meter and check a photo across reloads", async ({ page }) => {
   await expect(page.getByText(/RTSP streams/)).toBeVisible();
   await button("Back").click();
   await expect(
-    source.getByRole("radio", { name: /Connect an existing camera/ }),
+    source.getByRole("radio", { name: /Network camera/ }),
   ).toBeChecked();
   await expect(source.getByText("Start with a photo")).toHaveCount(0);
   await button("Continue").click();
@@ -218,16 +220,16 @@ test("USB onboarding opens a device-specific build and supports download without
     .getByRole("textbox", { name: "Meter name", exact: true })
     .fill("Basement");
   await button("Continue").click();
-  await page.getByText("Install over USB").click();
+  await page.getByText("Set up a new camera over USB").click();
   await button("Continue").click();
   await expect(page.locator(".setup-options")).toHaveCount(0);
   await page.getByText("Other board", { exact: true }).click();
   await button("Continue").click();
   await expect(page.getByText(/USB can identify the ESP chip/)).toBeVisible();
-  await button("Connect an existing camera").click();
+  await button("Use a network camera").click();
   await expect(page.getByLabel("JPEG image URL")).toBeVisible();
   await button("Back").click();
-  await page.getByText("Install over USB", { exact: true }).click();
+  await page.getByText("Set up a new camera over USB", { exact: true }).click();
   await button("Continue").click();
   await page.getByText("ESP32-CAM · OV2640", { exact: true }).click();
   await expect(page.locator(".board-photo")).toHaveCount(2);
@@ -417,16 +419,16 @@ test.describe("Language preference", () => {
       .getByRole("textbox", { name: "Zählername", exact: true })
       .fill("Wasseruhr");
     await page.getByRole("button", { name: "Weiter", exact: true }).click();
-    await expect(page.getByText("Per USB installieren")).toBeVisible();
+    await expect(
+      page.getByText("Neue Kamera per USB einrichten"),
+    ).toBeVisible();
     expect(
       await page.evaluate(() => {
         const root = document.documentElement;
         return root.scrollWidth - root.clientWidth;
       }),
     ).toBeLessThanOrEqual(0);
-    await page
-      .getByText("Vorhandene Kamera verbinden", { exact: true })
-      .click();
+    await page.getByText("Netzwerkkamera", { exact: true }).click();
     await page.getByRole("button", { name: "Weiter", exact: true }).click();
     await page
       .getByLabel("Adresse des JPEG-Bilds")
@@ -759,7 +761,7 @@ test("discard interrupted USB setup, delete an existing camera, and reload the c
     .getByRole("textbox", { name: "Meter name", exact: true })
     .fill("Interrupted USB camera");
   await button("Continue").click();
-  await page.getByText("Install over USB").click();
+  await page.getByText("Set up a new camera over USB").click();
   await button("Continue").click();
   await button("Continue to USB setup").click();
   const firmware = page.getByRole("dialog", {
@@ -1094,7 +1096,7 @@ test("generic meters accept suggested or custom cumulative units", async ({
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await expect(custom).toHaveValue("cycles");
   await next.click();
-  await dialog.getByText("Connect an existing camera", { exact: true }).click();
+  await dialog.getByText("Network camera", { exact: true }).click();
   await next.click();
   const submitted = page.waitForRequest(
     (request) =>
@@ -1125,7 +1127,7 @@ test("create a generic meter without a unit", async ({ page }) => {
   await page.getByRole("option", { name: "No unit", exact: true }).click();
   const next = dialog.getByRole("button", { name: "Continue", exact: true });
   await next.click();
-  await dialog.getByText("Connect an existing camera", { exact: true }).click();
+  await dialog.getByText("Network camera", { exact: true }).click();
   await next.click();
   const created = page.waitForResponse(
     (r) => r.url().endsWith("/api/v1/setup") && r.request().method() === "POST",
