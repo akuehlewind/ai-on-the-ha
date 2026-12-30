@@ -1,5 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { readEveryArea, readLater, takeFixturePhoto } from "./photo-fixture";
+import {
+  declineCameras,
+  readEveryArea,
+  readLater,
+  takeFixturePhoto,
+} from "./photo-fixture";
 
 test.beforeEach(({ page }) =>
   page.route("**/area-suggestions*", (route) =>
@@ -10,6 +15,7 @@ test.beforeEach(({ page }) =>
 test("rotate a reference photo and move a digit without redrawing its frame", async ({
   page,
 }) => {
+  await declineCameras(page);
   const headers = { Authorization: "Bearer test-only-workspace" };
   const created = await page.request.post("/api/v1/setup", {
     headers,
@@ -445,6 +451,7 @@ async function slideDigit(page: Page, source: Locator, destination: Locator) {
 test("camera setup keeps a 4:3 reference and its frames aligned on desktop and mobile", async ({
   page,
 }) => {
+  await declineCameras(page);
   const headers = { Authorization: "Bearer test-only-workspace" };
   const created = await page.request.post("/api/v1/setup", {
     headers,

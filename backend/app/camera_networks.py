@@ -16,6 +16,8 @@ PRIVATE_NETWORKS = (
     IPv4Network("172.16.0.0/12"),
     IPv4Network("192.168.0.0/16"),
 )
+# The Supervisor always uses this network for itself and the installed apps.
+CONTAINER_NETWORK = IPv4Network("172.30.32.0/23")
 
 
 def home_networks(info: dict[str, Any]) -> list[str]:

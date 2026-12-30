@@ -13,7 +13,7 @@ from typing import Any
 from . import readings
 from .recovery import snapshot_db
 
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 19
 
 
 def now() -> str:
@@ -75,6 +75,12 @@ class Store:
                     device_id TEXT PRIMARY KEY REFERENCES devices(id), host TEXT NOT NULL,
                     mac TEXT NOT NULL UNIQUE, version TEXT NOT NULL, checked_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS allowed_cameras(
+                    device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+                    host TEXT NOT NULL
+                );
+                INSERT OR IGNORE INTO schema_migrations
+                    VALUES(19, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
                 CREATE TABLE IF NOT EXISTS update_plans(
                     device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
                     time TEXT, zone TEXT NOT NULL, attempted TEXT, result TEXT

@@ -1,9 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { readEveryArea, takeFixturePhoto } from "./photo-fixture";
+import {
+  declineCameras,
+  readEveryArea,
+  takeFixturePhoto,
+} from "./photo-fixture";
 
 test("registers a spare camera and replaces a meter camera with fresh calibration only", async ({
   page,
 }) => {
+  await declineCameras(page);
   const headers = { Authorization: "Bearer test-only-workspace" };
   const created = await page.request.post("/api/v1/setup", {
     headers,

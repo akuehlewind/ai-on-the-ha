@@ -112,6 +112,11 @@ test("set up a meter and check a photo across reloads", async ({ page }) => {
   expect(seeded.ok()).toBe(true);
   await page.reload();
   await expect(page.locator(".image-stage img")).toBeVisible();
+  // The app also tries the first photo of this unreachable camera.
+  await page
+    .getByRole("dialog", { name: "Allow this camera?" })
+    .getByRole("button", { name: "Cancel" })
+    .click();
   await button("Reading areas").click();
   await button("Position 1").click();
   await button("Number on a wheel").click();
@@ -250,6 +255,9 @@ test("USB onboarding opens a device-specific build and supports download without
 
   await expect(page.getByLabel("Wi-Fi password")).toHaveCount(0);
   await expect(page.getByText("Dedicated port · /dev/ttyUSB0")).toBeVisible();
+  await expect(
+    page.getByText(/USB does not work in this browser/),
+  ).toBeVisible();
   await button("Continue").click();
   await expect(
     page.getByRole("heading", { name: "Connect to Wi-Fi" }),
@@ -349,7 +357,12 @@ test("USB onboarding opens a device-specific build and supports download without
   const download = page.waitForEvent("download");
   await button("Download firmware").click();
   expect((await download).suggestedFilename()).toBe("Basement-factory.bin");
-  await expect(page.getByText(/This browser cannot access USB/)).toBeVisible();
+  const steps = page.locator(".firmware-steps li");
+  await expect(steps).toHaveCount(4);
+  await expect(
+    steps.getByRole("link", { name: "Open ESPHome Web" }),
+  ).toHaveAttribute("href", "https://web.esphome.io");
+  await expect(button("Connect camera")).toHaveClass(/primary/);
   await button("Back").click();
   await expect(
     page.getByRole("heading", { name: "Connect to Wi-Fi" }),
@@ -920,6 +933,7 @@ test("closing an existing draft preserves it until the user explicitly saves set
   const connection = page.getByRole("dialog", {
     name: "Connect Deferred meter",
   });
+  await connection.getByRole("button", { name: "Stop searching" }).click();
   await connection.getByRole("button", { name: "Close dialog" }).click();
   await expect(connection).toHaveCount(0);
   await expect(

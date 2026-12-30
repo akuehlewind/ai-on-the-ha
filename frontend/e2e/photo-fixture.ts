@@ -114,3 +114,13 @@ export const readLater = (page: Page) =>
     .getByRole("dialog", { name: "Enable automatic reading?" })
     .getByRole("button", { name: "Later" })
     .click();
+
+/** Fixture cameras do not exist, so the question to allow them is declined. */
+export async function declineCameras(page: Page) {
+  const question = page.getByRole("dialog", {
+    name: /Allow this camera|Diese Kamera erlauben/,
+  });
+  await page.addLocatorHandler(question, () =>
+    question.getByRole("button", { name: /^(Cancel|Abbrechen)$/ }).click(),
+  );
+}

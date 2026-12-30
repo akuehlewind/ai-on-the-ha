@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  declineCameras,
   readEveryArea,
   saveWithoutCheck,
   takeFixturePhoto,
@@ -126,6 +127,7 @@ function mockSuggestions(
 test("suggests reading areas only when an image is available and retries on a new image", async ({
   page,
 }) => {
+  await declineCameras(page);
   const meter = await createMeter(page, "Suggested register");
   const path = `/api/v1/meters/${meter.id}`;
   const requests = await mockSuggestions(

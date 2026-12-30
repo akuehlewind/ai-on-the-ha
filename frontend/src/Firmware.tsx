@@ -15,7 +15,14 @@ import {
   RadioGroup,
 } from "react-aria-components";
 import { Download, Usb, Laptop, Server, Camera } from "lucide-react";
-import { requestCameraPort, bootAddress, restartCamera, closeUSB } from "./usb";
+import { UsbBlocked } from "./UsbBlocked";
+import {
+  requestCameraPort,
+  bootAddress,
+  restartCamera,
+  closeUSB,
+  usbBlock,
+} from "./usb";
 import { SettingSwitch } from "./SettingSwitch";
 import { Progress } from "./Progress";
 import type { Transport } from "esptool-js";
@@ -26,7 +33,6 @@ import type { components } from "./generated-api";
 type FirmwareState = components["schemas"]["BuildStatus"];
 type SavedNetwork = components["schemas"]["SavedNetworkOption"];
 type Props = {
-  cameraNetworkMissing: boolean;
   paired: boolean;
   initiallyOpen: boolean;
   updateAvailable: boolean;
@@ -50,7 +56,6 @@ export function Firmware({
   api,
   paired,
   initiallyOpen,
-  cameraNetworkMissing,
   updateAvailable,
   currentVersion,
   usbRequest,
@@ -114,6 +119,7 @@ export function Firmware({
     build: string;
   } | null>(null);
   const [destination, setDestination] = useState("browser");
+  const [downloaded, setDownloaded] = useState(false);
   const [rebuild, setRebuild] = useState(false);
   const [step, setStep] = useState<"destination" | "network" | "install">(
     "destination",
@@ -146,7 +152,7 @@ export function Firmware({
       setDestination("browser");
       setStep("destination");
       setInstallationBack("destination");
-
+      setDownloaded(false);
       setRebuild(false);
       confirmHost(null);
       setWireless(false);
@@ -250,6 +256,7 @@ export function Firmware({
       }
       statusRevision.current++;
       setState(started);
+      setDownloaded(false);
       setRebuild(false);
       setInstallationBack("network");
       setStep("install");
@@ -298,6 +305,7 @@ export function Firmware({
       a.href = objectUrl;
       a.download = `${name.replace(/[^\w.-]+/g, "-")}-factory.bin`;
       a.click();
+      setDownloaded(true);
       URL.revokeObjectURL(objectUrl);
     } catch (e) {
       setError(t((e as Error).message || "Firmware download failed."));
@@ -307,7 +315,7 @@ export function Firmware({
   };
   const flash = async () => {
     if (busy || flashOperation.current) return;
-    if (!state?.build_id || !canFlash) {
+    if (!state?.build_id || blockedUsb) {
       setError(
         t(
           "WebSerial is unavailable in this browser. Download the firmware instead.",
@@ -518,16 +526,8 @@ export function Firmware({
       setBusy(false);
     }
   };
-  const policy = document as Document & {
-    permissionsPolicy?: { allowsFeature: (name: string) => boolean };
-    featurePolicy?: { allowsFeature: (name: string) => boolean };
-  };
-  const canFlash =
-    window.isSecureContext &&
-    !!(navigator as Navigator & { serial?: unknown }).serial &&
-    (policy.permissionsPolicy ?? policy.featurePolicy)?.allowsFeature(
-      "serial",
-    ) !== false;
+  const blockedUsb = usbBlock();
+  const installElsewhere = destination === "browser" && !!blockedUsb;
   const updating =
     state && ["checking", "uploading", "reconnecting"].includes(state.state);
   const building = state?.state === "building";
@@ -613,19 +613,6 @@ export function Firmware({
             <h2 className="setup-step-title" ref={titleRef} tabIndex={-1}>
               {stepTitle}
             </h2>
-            {cameraNetworkMissing &&
-              !paired &&
-              !wireless &&
-              !operating &&
-              (step === "destination" || showNetwork) && (
-                <AlertBanner
-                  kind="warning"
-                  message={t(
-                    "Allow the camera network in the app settings before connecting.",
-                  )}
-                  detail="camera_networks"
-                />
-              )}
             {!wireless && step === "destination" && !operating && (
               <RadioGroup
                 className="choice-cards choice-list"
@@ -655,6 +642,18 @@ export function Firmware({
                 </ChoiceCard>
               </RadioGroup>
             )}
+            {!wireless &&
+              step === "destination" &&
+              !operating &&
+              destination === "browser" &&
+              blockedUsb && (
+                <UsbBlocked
+                  reason={blockedUsb}
+                  detail={t(
+                    "You can also continue here. The app then shows you step by step how to install the firmware another way.",
+                  )}
+                />
+              )}
             {state?.available === false && (
               <p role="alert">{t(state.message)}</p>
             )}
@@ -763,16 +762,39 @@ export function Firmware({
                         : "",
                     })}
                   </p>
-                  {destination === "browser" && !canFlash && (
+                  {installElsewhere ? (
+                    <ol className="firmware-steps">
+                      <li>
+                        {t("Download the firmware with the button below.")}
+                      </li>
+                      <li>
+                        {t(
+                          "Connect the camera to a computer with a USB data cable.",
+                        )}
+                      </li>
+                      <li>
+                        <a
+                          href="https://web.esphome.io"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {t("Open ESPHome Web")}
+                        </a>{" "}
+                        {t(
+                          "This website works in Chrome, Edge or Firefox. Choose “Connect” there and select the camera. Then choose “Install” and the downloaded file.",
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          "Come back here and choose “Connect camera”. Then delete the downloaded file, because it contains your Wi-Fi password.",
+                        )}
+                      </li>
+                    </ol>
+                  ) : (
                     <p className="setup-field-help">
-                      {t(
-                        "This browser cannot access USB. You can download the firmware for manual installation.",
-                      )}
+                      {t("The download contains your Wi-Fi credentials.")}
                     </p>
                   )}
-                  <p className="setup-field-help">
-                    {t("The download contains your Wi-Fi credentials.")}
-                  </p>
                 </>
               )}
             {state?.state === "cancelled" && (
@@ -905,7 +927,7 @@ export function Firmware({
                     <>
                       <Button
                         className={
-                          destination === "browser" && !canFlash
+                          installElsewhere && !downloaded
                             ? "button primary"
                             : "button secondary"
                         }
@@ -931,16 +953,27 @@ export function Firmware({
                           <Server size="0.9375rem" />{" "}
                           {t("Install via Home Assistant")}
                         </Button>
+                      ) : installElsewhere ? (
+                        <Button
+                          className={
+                            downloaded ? "button primary" : "button secondary"
+                          }
+                          isDisabled={blocked}
+                          onPress={() => {
+                            closeModal();
+                            onConnect();
+                          }}
+                        >
+                          <Camera size="1rem" /> {t("Connect camera")}
+                        </Button>
                       ) : (
-                        canFlash && (
-                          <Button
-                            className="button primary"
-                            isDisabled={blocked}
-                            onPress={flash}
-                          >
-                            <Usb size="0.875rem" /> {t("Flash via USB")}
-                          </Button>
-                        )
+                        <Button
+                          className="button primary"
+                          isDisabled={blocked}
+                          onPress={flash}
+                        >
+                          <Usb size="0.875rem" /> {t("Flash via USB")}
+                        </Button>
                       )}
                     </>
                   )}

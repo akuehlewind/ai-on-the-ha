@@ -93,3 +93,16 @@
   padding: 4px 0 12px;
   max-width: 420px;
 }
+.firmware-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-inline-start: 22px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.firmware-steps a {
+  display: block;
+  width: fit-content;
+  color: var(--accent);
+}

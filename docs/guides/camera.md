@@ -7,10 +7,10 @@ This guide covers the classic 4 MB ESP32-CAM with an AI Thinker pin layout and O
 1. The Home Assistant app and the Docker image include the compiler. Only a checkout needs a separate ESPHome 2026.11.3 on PATH. The first build downloads a toolchain and requires storage and internet access. Use localhost or a trusted HTTPS session for setup.
 2. Open **Add meter**, choose the type, unit and name and select **Set up a new camera over USB**. Select **This computer** or **Home Assistant** to match the cable location. The host option requires a configured serial port. Enter the camera's 2.4 GHz Wi-Fi credentials. Builds run one at a time. Leave the app running. To see a build in progress again, open **Cameras → ⋯ → Prepare USB firmware**.
 3. Attach the USB base to the computer running the browser. Choose **Flash via USB**, confirm the erase and choose the correct serial port. A browser with serial access is required. If the browser blocks access, see [Install without USB access in the browser](#install-without-usb-access-in-the-browser). The default package has no host USB access. A [custom local build](home-assistant.md) can provide one dedicated port for experimental installation.
-4. In Home Assistant, the app allows cameras in the home networks Home Assistant is connected to. For a camera in another network, see [Camera in another network](../../addon/DOCS.md#camera-in-another-network). For Docker, set `METER_CAMERA_NETWORKS`. A checkout can use the loopback test mode instead. The server needs access to TCP 6053. A DHCP reservation helps keep the address stable.
+4. In Home Assistant, the app allows cameras in the home networks Home Assistant is connected to. For a camera in another network, see [Camera in another network](../../addon/DOCS.md#camera-in-another-network). With Docker or a checkout, no network is known. The app asks you to allow the camera when it connects to it. The server needs access to TCP 6053. A DHCP reservation helps keep the address stable.
 5. Keep USB connected during restart. The browser reads the Wi-Fi address from the boot messages. If unavailable, the server resolves the generated device name via mDNS. The app attempts an encrypted test photo automatically. If discovery fails, choose **Find via USB** on a computer with the camera attached, or enter its private IPv4 address. When several meters share a camera, choose which one will receive the test photo. The server checks the encrypted API on port 6053, the expected node and project names, the device MAC and a decoded JPEG. A successful connection binds the MAC and takes precedence over an existing HTTP source. Use **Check connection** after an address change. If a freshly flashed camera is already assigned, confirm the transfer to the new setup. The previous meter and captures are kept, and its capture schedule is paused.
 
-On routed networks, allow the camera subnet in the app and allow the server to initiate TCP connections to camera port 6053, including replies on those connections. USB reads the address. The server still fetches the photo over Wi-Fi. For initial discovery across VLANs, the camera name must resolve from the server. Otherwise, use the IP address supplied by DHCP or USB. After pairing, the app can reuse the saved address. A newly discovered address replaces it only after the camera identity matches.
+On routed networks, allow the camera in the app when it asks and allow the server to initiate TCP connections to camera port 6053, including replies on those connections. USB reads the address. The server still fetches the photo over Wi-Fi. For initial discovery across VLANs, the camera name must resolve from the server. Otherwise, use the IP address supplied by DHCP or USB. After pairing, the app can reuse the saved address. A newly discovered address replaces it only after the camera identity matches.
 
 6. Inspect the test photo. Adjust the camera and choose **Take another photo** as needed. Each attempt that returns a valid image saves it to the selected meter’s history. Choose **Use photo and mark reading areas** to set up the meter on that exact frame. The app detects the reading areas by itself. Compare the values with your meter and choose **Save settings**. This starts automatic reading every five minutes. You can change the interval in the meter settings. Choose 1, 3 or 10 photos per meter in storage settings. Older JPEGs are cleaned up automatically while reading history is preserved.
 
@@ -18,12 +18,12 @@ The USB process checks the chip family. Only a verified photo completes pairing.
 
 ### Install without USB access in the browser
 
-Browsers only allow USB access over HTTPS or on localhost. If you open Home Assistant over plain HTTP, the app offers **Download firmware** instead of **Flash via USB**.
+Browsers only allow USB access over HTTPS or on localhost. If you open Home Assistant over plain HTTP, or in a browser without USB support such as Safari, the app says so at the USB step. You can continue anyway. After the build, the app shows these steps instead of **Flash via USB**.
 
 1. Choose **Download firmware**.
-2. Connect the camera to your computer and open [ESPHome Web](https://web.esphome.io) in Chrome or Edge.
+2. Connect the camera to your computer and open [ESPHome Web](https://web.esphome.io) in Chrome, Edge or Firefox 151 or newer.
 3. Choose **Connect**, select the serial port, then choose **Install** and the downloaded file. The file is processed in your browser. You can also write it with `esptool write-flash 0x0 <file>`.
-4. Return to the app and choose **Cameras → ⋯ → Connect camera**. For a camera that was already connected, the entry is called **Check connection**.
+4. Return to the app and choose **Connect camera**. If you closed the dialog, choose **Cameras → ⋯ → Connect camera**. For a camera that was already connected, the entry is called **Check connection**.
 5. Delete the downloaded file, because it contains your Wi-Fi credentials.
 
 ### Build time and storage
@@ -46,7 +46,7 @@ Older firmware can slow the camera's own Wi-Fi to about one kilobyte per second,
 
 1. Under **Cameras**, open **More camera actions** and choose **Prepare USB firmware**.
 2. Choose **This computer**, then your Wi-Fi network, and choose **Build firmware**.
-3. Connect the camera with a USB data cable, choose **Flash via USB**, select the serial port and confirm. This requires Chrome or Edge on a desktop and a trusted HTTPS connection or localhost.
+3. Connect the camera with a USB data cable, choose **Flash via USB**, select the serial port and confirm. This requires Chrome, Edge or Firefox 151 or newer on a desktop and a trusted HTTPS connection or localhost.
 4. Keep the cable connected until the app shows a new test photo.
 
 If the browser cannot access USB, see [Install without USB access in the browser](#install-without-usb-access-in-the-browser).

@@ -28,7 +28,6 @@ export const deFirmware: Record<string, string> = {
     "Die Kamera wird im lokalen Netzwerk gesucht.",
   "Connect the camera via USB to read its Wi-Fi address.":
     "Schließ die Kamera per USB an, um ihre WLAN-Adresse auszulesen.",
-  "This browser cannot access USB.": "Dieser Browser hat keinen USB-Zugriff.",
   "Check address": "Adresse prüfen",
   "Find via USB": "Über USB suchen",
   "Search again": "Erneut suchen",
@@ -204,9 +203,30 @@ export const deFirmware: Record<string, string> = {
     "Das WLAN-Passwort kann in Sicherungen enthalten sein.",
   "Continue with the current firmware build.":
     "Mit der aktuellen Firmware fortfahren.",
-  "This browser cannot access USB. You can download the firmware for manual installation.":
-    "Dieser Browser hat keinen USB-Zugriff. Du kannst die Firmware zur manuellen Installation herunterladen.",
   "The download contains your Wi-Fi credentials.":
     "Der Download enthält deine WLAN-Zugangsdaten.",
   "Check first photo": "Erstes Foto prüfen",
+  "Allow this camera?": "Diese Kamera erlauben?",
+  "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.":
+    "Die Kamera hat die Adresse {address}. Damit die App sich mit ihr verbinden darf, musst du das einmal erlauben. Erlaube nur eine Kamera, die dir gehört.",
+  "Allow and connect": "Erlauben und verbinden",
+  "The app is not allowed to use this camera yet. Try again to allow it.":
+    "Die App darf diese Kamera noch nicht verwenden. Versuche es erneut, um sie zu erlauben.",
+  "This address does not belong to a camera.":
+    "Diese Adresse gehört nicht zu einer Kamera.",
+  "USB does not work here because the address of this page starts with http://. Open the page with an https:// address in Chrome, Edge or Firefox.":
+    "USB funktioniert hier nicht, weil die Adresse dieser Seite mit http:// beginnt. Öffne die Seite über eine Adresse mit https:// in Chrome, Edge oder Firefox.",
+  "USB does not work in this browser. Open the page on a computer in Chrome, Edge or Firefox.":
+    "USB funktioniert in diesem Browser nicht. Öffne die Seite am Computer in Chrome, Edge oder Firefox.",
+  "You can also continue here. The app then shows you step by step how to install the firmware another way.":
+    "Du kannst auch hier weitermachen. Die App zeigt dir dann Schritt für Schritt, wie du die Firmware auf einem anderen Weg installierst.",
+  "Download the firmware with the button below.":
+    "Lade die Firmware mit dem Knopf unten herunter.",
+  "Connect the camera to a computer with a USB data cable.":
+    "Schließe die Kamera mit einem USB-Datenkabel an einen Computer an.",
+  "Open ESPHome Web": "ESPHome Web öffnen",
+  "This website works in Chrome, Edge or Firefox. Choose “Connect” there and select the camera. Then choose “Install” and the downloaded file.":
+    "Diese Website funktioniert in Chrome, Edge oder Firefox. Wähle dort „Connect“ und dann die Kamera. Wähle danach „Install“ und die heruntergeladene Datei.",
+  "Come back here and choose “Connect camera”. Then delete the downloaded file, because it contains your Wi-Fi password.":
+    "Komm hierher zurück und wähle „Kamera verbinden“. Lösche danach die heruntergeladene Datei, denn sie enthält dein WLAN-Passwort.",
 };

@@ -16,9 +16,9 @@ If the camera is turned or moved later, the app aligns new photos with the saved
 
 The app contacts cameras only in the home networks your Home Assistant is connected to. It detects these by itself, so you usually don't need to set anything. For this, the app has read access to system information of Home Assistant and only requests the network settings and the MQTT broker.
 
-If your camera is in another network, or the app asks you to allow the camera network, open the **Configuration** tab and show the unused optional settings. Enter the network in `camera_networks`. If the address of the camera starts with `192.168.20.`, for example, enter `192.168.20.0/24`. To allow a single camera with a reserved address, enter that address followed by `/32`. Separate several networks with commas. Save and restart the app.
+If your camera is in another network, the app shows its address and asks **Allow this camera?** when you connect it. Choose **Allow and connect**. This allows only this one address. The app asks again if the address changes, so a DHCP reservation helps. Deleting the camera also removes the permission.
 
-Your entry replaces the detected networks. If you also use cameras in your home network, include it. Clear the entry to return to automatic detection.
+To allow a whole network instead, open the **Configuration** tab and show the unused optional settings. Enter the network in `camera_networks`. If the address of the camera starts with `192.168.20.`, for example, enter `192.168.20.0/24`. Separate several networks with commas. Save and restart the app. Your entry replaces the detected networks. If you also use cameras in your home network, include it. Clear the entry to return to automatic detection.
 
 ## Sensors in Home Assistant
 

@@ -638,9 +638,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     firmware_entities = FirmwareEntities(config.data_dir / "firmware-entities.json", request_update)
     deleting_cameras: set[str] = set()
 
-    def allowed_networks() -> list[str]:
+    def known_networks() -> list[str]:
         # A configured value always replaces the detected networks.
         return config.camera_networks or detected_networks
+
+    def allowed_networks() -> list[str]:
+        # Cameras the user allowed one by one are added in both cases.
+        return known_networks() + [
+            row["host"] for row in store.rows("SELECT host FROM allowed_cameras")
+        ]
 
     async def detect_networks() -> None:
         networks = await asyncio.to_thread(camera_networks.detect)
@@ -907,7 +913,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "version": APP_VERSION,
             "recognition_available": True,
-            "camera_networks_configured": bool(allowed_networks()),
+            "camera_networks_configured": bool(known_networks()),
             "features": {
                 "image_upload": False,
                 "calibration": True,
@@ -1359,7 +1365,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     if mqtt_configured(settings) or not config.ingress:
                         await asyncio.to_thread(firmware_entities.connect, settings)
                 # Without a known network, the app cannot tell whether an update is possible.
-                if allowed_networks() or not config.ingress:
+                if known_networks() or not config.ingress:
                     await asyncio.to_thread(firmware_entities.update, camera_firmware())
             except Exception as exc:
                 logger.warning("Firmware updates not sent: %s", type(exc).__name__)
@@ -1583,13 +1589,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/v1/devices/{device_id}/discover", dependencies=[Depends(auth)])
     async def discover_camera(device_id: str) -> CameraAddress:
         item("devices", device_id, "Device")
-        if not local_pairing and not allowed_networks():
-            raise HTTPException(422, "Allow this camera network in the app settings first.")
         saved_host = native_host(device_id)
         if saved_host and (local_pairing or allowed(saved_host)):
             cached = reachability_cache.get(device_id)
             if cached and cached[0]["host"] == saved_host and cached[1] == "online":
                 return CameraAddress(host=saved_host)
+        blocked = None
         for candidate in await native_camera.discover(hostname(device_id)):
             try:
                 address = CameraAddress(host=candidate)
@@ -1597,14 +1602,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 continue
             if local_pairing or allowed(address.host):
                 return address
+            blocked = blocked or address
         if saved_host and (local_pairing or allowed(saved_host)):
             return CameraAddress(host=saved_host)
+        if blocked:
+            # The camera was not contacted. Connecting asks the user to allow this address.
+            return blocked
         raise HTTPException(404, "Camera not found. Check Wi-Fi or enter the address manually.")
+
+    @app.put(
+        "/api/v1/devices/{device_id}/allowed-address",
+        status_code=204,
+        dependencies=[Depends(auth)],
+    )
+    def allow_camera_address(device_id: str, body: CameraAddress):
+        """Allow one private address for this camera, in addition to the known networks."""
+        item("devices", device_id, "Device")
+        # Other apps are reachable in the container network. They are not cameras.
+        if config.ingress and ipaddress.ip_address(body.host) in camera_networks.CONTAINER_NETWORK:
+            raise HTTPException(422, "This address does not belong to a camera.")
+        store.execute("INSERT OR REPLACE INTO allowed_cameras VALUES(?,?)", (device_id, body.host))
+        return Response(status_code=204)
 
     def pair_camera(device_id: str, body: CameraPairRequest):
         item("devices", device_id, "Device")
         if not local_pairing and not allowed(body.host):
-            raise HTTPException(422, "Allow this camera network in the app settings first.")
+            raise HTTPException(
+                422,
+                {
+                    "code": "camera_network_denied",
+                    "message": "The app is not allowed to use this camera yet. "
+                    "Try again to allow it.",
+                },
+            )
         try:
             return camera_image(
                 device_id, body.host, pairing=True, replace_device_id=body.replace_device_id

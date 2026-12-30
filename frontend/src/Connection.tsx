@@ -1,7 +1,9 @@
 import { BusyStatus } from "./BusyStatus";
 import { FormField, InputField } from "./FormField";
 import { AlertBanner } from "./AlertBanner";
-import { locateInstalledCamera, type CameraPort } from "./usb";
+import { AllowCamera } from "./AllowCamera";
+import { UsbBlocked } from "./UsbBlocked";
+import { locateInstalledCamera, usbBlock, type CameraPort } from "./usb";
 import { Progress } from "./Progress";
 import { useEffect, useRef, useState } from "react";
 import { Button, Radio, RadioGroup } from "react-aria-components";
@@ -44,7 +46,6 @@ export function Connection({
   device,
   meters,
   selected,
-  configured,
   api,
   refresh,
   onUsbVerified,
@@ -58,7 +59,6 @@ export function Connection({
   device: Schema["DeviceOut"];
   meters: Schema["MeterOut"][];
   selected: string;
-  configured: boolean;
   api: <T>(path: string, init?: RequestInit) => Promise<T>;
   refresh: () => Promise<void>;
   onUsbVerified: (port: CameraPort) => void;
@@ -84,11 +84,16 @@ export function Connection({
     host: string;
     port?: CameraPort;
   } | null>(null);
+  const [permission, setPermission] = useState<{
+    host: string;
+    replaceDeviceId?: string;
+    port?: CameraPort;
+  } | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
   const [discardError, setDiscardError] = useState("");
   const operation = useRef<AbortController | null>(null);
   const question = useRef<HTMLHeadingElement>(null);
-  const canUseUsb = window.isSecureContext && "serial" in navigator;
+  const blockedUsb = usbBlock();
   // Matches the device name generated for ESPHome by backend/app/builds.py.
   const cameraName = `meter-${device.id.replaceAll("-", "").slice(0, 12)}.local`;
   const busy = !!phase || settling || savingDraft;
@@ -115,10 +120,10 @@ export function Connection({
     };
   }, [api, result, retry]);
   useEffect(() => {
-    if (!auto || !configured) return;
+    if (!auto) return;
     const start = window.setTimeout(() => void take("auto", bootHost), 0);
     return () => window.clearTimeout(start);
-  }, [auto, configured, bootHost]);
+  }, [auto, bootHost]);
 
   useEffect(() => () => operation.current?.abort(), []);
   useEffect(() => {
@@ -130,13 +135,15 @@ export function Connection({
     address = "",
     replaceDeviceId?: string,
     port?: CameraPort,
+    allow = false,
   ) {
-    if (!configured || operation.current) return;
+    if (operation.current) return;
     const controller = new AbortController();
     const { signal } = controller;
     operation.current = controller;
     setStopped(null);
     setAssignment(null);
+    setPermission(null);
     setError("");
     setPhoto("");
     setResult(null);
@@ -189,6 +196,14 @@ export function Connection({
         host: address,
         transferring: !!replaceDeviceId,
       });
+      if (allow) {
+        const allowed: Schema["CameraAddress"] = { host: address };
+        await api(path + "/allowed-address", {
+          method: "PUT",
+          body: JSON.stringify(allowed),
+        });
+        signal.throwIfAborted();
+      }
       const request: Schema["CameraPairRequest"] = {
         host: address,
         replace_device_id: replaceDeviceId,
@@ -213,6 +228,8 @@ export function Connection({
           detail?: { code?: string; device_id?: string; device_name?: string };
         };
         setError(message);
+        if (detail?.code === "camera_network_denied")
+          setPermission({ host: address, replaceDeviceId, port });
         if (
           detail?.code === "camera_already_assigned" &&
           detail.device_id &&
@@ -417,7 +434,7 @@ export function Connection({
                 if (
                   busy ||
                   (mode === "ip" && !host.trim()) ||
-                  (mode === "usb" && !canUseUsb)
+                  (mode === "usb" && !!blockedUsb)
                 )
                   return;
                 void take(mode, mode === "ip" ? host.trim() : "");
@@ -488,13 +505,14 @@ export function Connection({
                   onChange={(e) => setHost(e.target.value)}
                 />
               )}
-              {mode === "usb" && (
-                <p className="setup-field-help">
-                  {canUseUsb
-                    ? t("Connect the camera via USB to read its Wi-Fi address.")
-                    : t("This browser cannot access USB.")}
-                </p>
-              )}
+              {mode === "usb" &&
+                (blockedUsb ? (
+                  <UsbBlocked reason={blockedUsb} />
+                ) : (
+                  <p className="setup-field-help">
+                    {t("Connect the camera via USB to read its Wi-Fi address.")}
+                  </p>
+                ))}
               {linked.length > 1 && (
                 <FormField label={t("Save test photo to")}>
                   <select
@@ -508,13 +526,6 @@ export function Connection({
                     ))}
                   </select>
                 </FormField>
-              )}
-              {!configured && (
-                <p>
-                  {t(
-                    "Allow the camera network in the app settings before connecting.",
-                  )}
-                </p>
               )}
               {device.snapshot_url && !device.native_host && (
                 <p>
@@ -539,9 +550,8 @@ export function Connection({
                   className="button primary"
                   isDisabled={
                     busy ||
-                    !configured ||
                     (mode === "ip" && !host.trim()) ||
-                    (mode === "usb" && !canUseUsb)
+                    (mode === "usb" && !!blockedUsb)
                   }
                 >
                   {mode === "ip"
@@ -557,6 +567,21 @@ export function Connection({
           )}
         </div>
       </Modal>
+      {permission && (
+        <AllowCamera
+          host={permission.host}
+          close={() => setPermission(null)}
+          allow={() =>
+            void take(
+              "ip",
+              permission.host,
+              permission.replaceDeviceId,
+              permission.port,
+              true,
+            )
+          }
+        />
+      )}
       {assignment && (
         <Modal
           title={t("Move camera connection?")}

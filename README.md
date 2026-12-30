@@ -24,7 +24,7 @@
 
 - Home Assistant OS on 64-bit ARM (for example a Raspberry Pi 4 or 5) or x86.
 - An AI Thinker–style **ESP32-CAM with an OV2640 camera and an ESP32-CAM-MB USB base**. A blank board is fine.
-- A USB data cable and a computer with Chrome or Edge for the first installation. Some USB cables only charge and don't work.
+- A USB data cable and a computer with Chrome, Edge or Firefox (151 or newer) for the first installation. Some USB cables only charge and don't work.
 - A 2.4 GHz Wi-Fi network that reaches the meter, and a USB power supply for the camera.
 - An MQTT broker, such as the Mosquitto broker app, if you want the readings as sensors in Home Assistant.
 
@@ -62,9 +62,9 @@ In **AI on the HA**, the camera’s job is to light the meter, take a photo and 
 3. **Start the app** on the **Info** tab and choose **Open web UI**.
 4. **Set up your camera and meter.** Choose **Add meter** and follow the steps. The first firmware build downloads its tools and can take a long time on a small Home Assistant system. Leave the app running.
 
-**If the browser cannot access USB:** Browsers only allow this over HTTPS, so **Flash via USB** is missing when you open Home Assistant through an address that starts with `http://`. Use your HTTPS address if you have one. Otherwise choose **Download firmware** and follow [Install without USB access in the browser](docs/guides/camera.md#install-without-usb-access-in-the-browser).
+**If the browser cannot access USB:** Browsers only allow this over HTTPS, not when you open Home Assistant through an address that starts with `http://`. The app tells you so before you start. Use your HTTPS address if you have one. Otherwise continue and follow the steps in the app, or see [Install without USB access in the browser](docs/guides/camera.md#install-without-usb-access-in-the-browser).
 
-**If the camera is in a different network:** The app contacts cameras only in the home networks your Home Assistant is connected to. It detects these by itself. For a camera in another network, such as a separate network for smart devices, see [Camera in another network](addon/DOCS.md#camera-in-another-network).
+**If the camera is in a different network:** The app contacts cameras only in the home networks your Home Assistant is connected to. It detects these by itself. For a camera in another network, such as a separate network for smart devices, the app shows its address and asks you once to allow it. See [Camera in another network](addon/DOCS.md#camera-in-another-network).
 
 ### Water, gas and electricity in the Energy dashboard
 
@@ -117,7 +117,7 @@ The meter settings with the same generated picture. Both screenshots show the En
 | --- | --- |
 | Home Assistant | Home Assistant OS. App images target 64-bit ARM (`aarch64`) and x86 (`amd64`). The release workflow builds and starts both images. |
 | Camera | Firmware based on ESPHome. AI Thinker-style ESP32-CAM with OV2640: used on a physical water meter. Seeed Studio XIAO ESP32S3 Sense: the firmware compiles but has not been tested on a board. Verify your board and pinout before flashing. |
-| USB setup | Browser-based flashing requires Chrome or Edge on a computer and an HTTPS connection or localhost. The first flash erases the board. Firmware preparation needs internet access for the toolchain. |
+| USB setup | Browser-based flashing requires Chrome, Edge or Firefox 151 or newer on a computer and an HTTPS connection or localhost. The first flash erases the board. Firmware preparation needs internet access for the toolchain. |
 | Meter qualification | Experimental. Tested on one water meter model so far. Long-term accuracy has yet to be verified. See the [release criteria](docs/guides/releasing.md) for what is measured. |
 
 ## Frequently asked questions

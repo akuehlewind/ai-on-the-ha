@@ -12,6 +12,7 @@ import metersArt from "./assets/meters.svg";
 import cameraArt from "./assets/camera.svg";
 import logo from "./assets/logo.png";
 import { AlertBanner } from "./AlertBanner";
+import { AllowCamera } from "./AllowCamera";
 import { MeterTitle } from "./MeterTitle";
 import {
   DigitLayout,
@@ -300,6 +301,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const [draftRecognition, setDraftRecognition] =
     useState<DraftRecognition | null>(null);
   const [job, setJob] = useState<Job | null>(null);
+  // The meter whose photo failed because its camera address is not allowed yet.
+  const [blockedMeter, setBlockedMeter] = useState("");
   const referenceJob = useRef<{
     id: string;
     width: number;
@@ -1389,6 +1392,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           setJob(j);
           setNotice("");
           setError(captureFailure(j.error_code));
+          if (j.error_code === "camera_network_denied")
+            setBlockedMeter(meterId);
           return;
         }
         if (j.state === "succeeded") {
@@ -1763,6 +1768,29 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       });
     return () => controller.abort();
   }, [trialSettings, trialDevice, orientationQuery, api]);
+  const blockedDevice =
+    meter && blockedMeter === meter.id
+      ? devices.find((device) => device.id === meter.device_id)
+      : undefined;
+  const blockedHost =
+    blockedDevice?.native_host ??
+    (blockedDevice?.snapshot_url
+      ? new URL(blockedDevice.snapshot_url).hostname
+      : null);
+  const allowCamera = async (deviceId: string, host: string) => {
+    setBlockedMeter("");
+    try {
+      const allowed: Schema["CameraAddress"] = { host };
+      await api(`/devices/${deviceId}/allowed-address`, {
+        method: "PUT",
+        body: JSON.stringify(allowed),
+      });
+    } catch (e) {
+      setError((e as Error).message);
+      return;
+    }
+    await capture();
+  };
   const capture = async (keepNotice = false) => {
     if (!meter || busy || capturing || cameraUnavailable) return;
     cancelAreaRequest();
@@ -3297,11 +3325,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                       </header>
                       {d.board !== "external-camera" && (
                         <Firmware
-                          cameraNetworkMissing={
-                            !!system &&
-                            !system.camera_networks_configured &&
-                            !system.features.local_camera_pairing
-                          }
                           onConnect={(host) =>
                             setLink({
                               device: d,
@@ -4170,7 +4193,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
             busy={busy}
             save={createWizard}
             meterNames={meters.map((meter) => meter.name)}
-            httpCameraAvailable={!!system?.camera_networks_configured}
             registeredCameras={unassignedCameras}
           />
         </Suspense>
@@ -4370,6 +4392,13 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           </div>
         </Modal>
       )}
+      {blockedDevice && blockedHost && (
+        <AllowCamera
+          host={blockedHost}
+          close={() => setBlockedMeter("")}
+          allow={() => void allowCamera(blockedDevice.id, blockedHost)}
+        />
+      )}
       {link && (
         <Connection
           device={link.device}
@@ -4377,10 +4406,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           bootHost={link.host}
           meters={meters}
           selected={selected}
-          configured={
-            !!system?.camera_networks_configured ||
-            !!system?.features.local_camera_pairing
-          }
           api={api}
           refresh={refresh}
           onUsbVerified={(port) => {
@@ -4458,7 +4483,7 @@ function captureFailure(code: string | null) {
     case "light_capture_failed":
       return "The camera light could not be controlled. Check the installed firmware and light settings.";
     case "camera_network_denied":
-      return "Allow the camera network in app settings.";
+      return "The app is not allowed to use this camera yet. Try again to allow it.";
     default:
       return "Capture failed. Check camera power and Wi-Fi.";
   }

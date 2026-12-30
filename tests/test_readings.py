@@ -16,7 +16,7 @@ from backend.app import readings, retention
 from backend.app.flow import current_flow
 from backend.app.main import Settings, create_app
 from backend.app.publication import Publications
-from backend.app.store import Store
+from backend.app.store import SCHEMA_VERSION, Store
 from backend.app.usage import calendar_boundaries, summarize
 
 START = datetime(2025, 3, 28, 20, 2, 11, tzinfo=UTC)
@@ -125,7 +125,7 @@ def store_singly(path, rows, interval=300):
         db.execute("UPDATE meters SET baseline_value=?,baseline_at=?", (value, at))
         db.execute("DROP TABLE reading_confirmations")
         db.execute("DROP TABLE usage_quarters")
-        db.execute("DELETE FROM schema_migrations WHERE version=18")
+        db.execute("DELETE FROM schema_migrations WHERE version>=18")
     store.close()
 
 
@@ -194,7 +194,7 @@ def test_interrupted_update_leaves_the_database_unchanged(tmp_path, monkeypatch)
             Store(path)
     store = Store(path)
     assert_same_usage(store, rows)
-    assert store.one("SELECT max(version) AS n FROM schema_migrations")["n"] == 18
+    assert store.one("SELECT max(version) AS n FROM schema_migrations")["n"] == SCHEMA_VERSION
     store.close()
 
 

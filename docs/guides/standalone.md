@@ -15,7 +15,7 @@ Install Docker Engine with Compose or Docker Desktop on a 64-bit x86 or ARM mach
 
    If the app is still starting, wait for the startup message in `docker compose logs meter` and repeat the key-copy command.
 4. Open [the app](http://127.0.0.1:8099) and select **Choose key file**. Choose `api-token`. The app only accepts a file with this name. You can also paste its contents. For a remote server or VM, run `ssh -L 8099:127.0.0.1:8099 user@server` on your computer, replacing `user@server` with your SSH destination. Copy the key file privately to that computer and open the same local address.
-5. Allow the camera address by adding e.g. `METER_CAMERA_NETWORKS=192.168.1.42/32` to `.env` and applying it with `docker compose up -d`. Use the actual camera IP, or your home network such as `192.168.1.0/24`. Then choose **Add meter**. For smart-home integration, enable MQTT in **Settings** and enter a broker address reachable from the container.
+5. Choose **Add meter**. When the app connects to the camera, it shows the address and asks you to allow it. To allow a whole network in advance, add e.g. `METER_CAMERA_NETWORKS=192.168.1.0/24` to `.env` and apply it with `docker compose up -d`. For smart-home integration, enable MQTT in **Settings** and enter a broker address reachable from the container.
 
 The named volume holds the readings, camera credentials and sign-in key. Keep the Compose directory name stable. To back up, stop the service and copy the volume contents before restarting. To update, back up first, select the new release tag in the Compose file, then run `docker compose pull` and `docker compose up -d`. To stop and retain the data, run `docker compose down`.
 

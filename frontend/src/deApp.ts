@@ -383,8 +383,6 @@ export const deApp: Record<string, string> = {
   "Versions, storage and activity counts only. No photos, addresses or meter readings.":
     "Nur Versionen, Speicherplatz und Aktivitätszahlen. Keine Fotos, Adressen oder Zählerstände.",
   "Edit capture interval": "Aufnahmeintervall bearbeiten",
-  "Allow the camera network in app settings.":
-    "Erlaube das Kameranetzwerk in den App-Einstellungen.",
   "30 seconds": "30 Sekunden",
   "1 minute": "1 Minute",
   "5 minutes": "5 Minuten",
@@ -413,8 +411,6 @@ export const deApp: Record<string, string> = {
   "Note (optional)": "Anmerkung (optional)",
   "Connect ": "Verbinden mit ",
   "Camera IP address": "IP-Adresse der Kamera",
-  "Allow the camera network in the app settings before connecting.":
-    "Erlaube vor dem Verbinden das Kameranetzwerk in den App-Einstellungen.",
   "Once connected, this will replace HTTP capture for all meters using this camera.":
     "Bei erfolgreicher Verbindung ersetzt diese für alle Zähler der Kamera die HTTP-Aufnahme.",
   Label: "Bezeichnung",

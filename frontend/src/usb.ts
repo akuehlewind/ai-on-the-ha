@@ -97,3 +97,19 @@ export async function locateInstalledCamera(signal?: AbortSignal) {
     await closeUSB(transport);
   }
 }
+
+export type UsbBlock = "http" | "browser";
+
+/** The reason why this page cannot use USB, or null if it can. */
+export function usbBlock(): UsbBlock | null {
+  if (!window.isSecureContext) return "http";
+  const { permissionsPolicy, featurePolicy } = document as Document & {
+    permissionsPolicy?: { allowsFeature: (name: string) => boolean };
+    featurePolicy?: { allowsFeature: (name: string) => boolean };
+  };
+  const permitted = (permissionsPolicy ?? featurePolicy)?.allowsFeature(
+    "serial",
+  );
+  const { serial } = navigator as Navigator & { serial?: unknown };
+  return serial && permitted !== false ? null : "browser";
+}

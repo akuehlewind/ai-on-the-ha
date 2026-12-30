@@ -149,3 +149,44 @@ def test_detection_recovers_and_keeps_the_last_known_network(tmp_path, superviso
             client.portal.call(real_sleep, 0.01)
         assert client.get("/api/v1/system").json()["camera_networks_configured"]
     assert waits[:3] == [30, 600, 600]
+
+
+def test_one_camera_can_be_allowed_outside_the_known_networks(tmp_path, supervisor, contacted):
+    # The home network is unknown, as in a container or after a failed detection.
+    supervisor["status"] = 503
+    with open_app(tmp_path, ingress=True, camera_networks=[]) as client:
+        device = client.post("/api/v1/setup", json=SETUP).json()["device_id"]
+        client.app.state.builds.identity(device, create=True)
+        path = f"/api/v1/devices/{device}"
+        denied = client.put(path + "/connection", json={"host": "192.168.20.4"})
+        assert denied.status_code == 422
+        assert denied.json()["error"]["code"] == "camera_network_denied"
+        assert contacted == []
+
+        allow = path + "/allowed-address"
+        for host in ("8.8.8.8", "127.0.0.1", "169.254.1.1", "router.local", "172.30.33.5"):
+            assert client.put(allow, json={"host": host}).status_code == 422
+        assert client.put(allow, json={"host": "192.168.20.4"}).status_code == 204
+        assert client.put(path + "/connection", json={"host": "192.168.20.4"}).status_code == 502
+        # Its neighbours stay blocked.
+        assert client.put(path + "/connection", json={"host": "192.168.20.5"}).status_code == 422
+    assert set(contacted) == {"192.168.20.4"}
+
+    with open_app(tmp_path, ingress=True, camera_networks=["10.0.0.0/24"]) as client:
+        assert client.put(path + "/connection", json={"host": "192.168.20.4"}).status_code == 502
+        assert client.delete(path).status_code == 204
+        assert connect(client, "192.168.20.4") == 422
+
+
+def test_discovery_reports_a_blocked_address_without_contacting_it(
+    tmp_path, supervisor, contacted, monkeypatch
+):
+    async def resolve(_name):
+        return ["127.0.0.1", "192.168.20.4"]
+
+    monkeypatch.setattr(native_camera, "discover", resolve)
+    with open_app(tmp_path, ingress=True, camera_networks=[]) as client:
+        device = client.post("/api/v1/setup", json=SETUP).json()["device_id"]
+        found = client.get(f"/api/v1/devices/{device}/discover")
+        assert found.json() == {"host": "192.168.20.4"}
+    assert contacted == []

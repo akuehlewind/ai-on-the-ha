@@ -19,8 +19,6 @@ export const deApi: Record<string, string> = {
     "Für diese Kamera ist kein drahtloses Update verfügbar.",
   "Build expired or unavailable.":
     "Der Build ist abgelaufen oder nicht verfügbar.",
-  "Allow this camera network in the app settings first.":
-    "Erlaube zuerst dieses Kameranetzwerk in den App-Einstellungen.",
   "Prepare and install firmware for this camera first.":
     "Bereite zuerst die Firmware für diese Kamera vor und installiere sie.",
   "The camera is already assigned to another meter setup.":

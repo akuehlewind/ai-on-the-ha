@@ -36,7 +36,6 @@ export default function Setup({
   save,
   busy,
   meterNames,
-  httpCameraAvailable,
   registeredCameras,
   resume,
 }: {
@@ -44,7 +43,6 @@ export default function Setup({
   save: (data: SetupData) => Promise<void>;
   busy: boolean;
   meterNames: string[];
-  httpCameraAvailable: boolean;
   registeredCameras: components["schemas"]["DeviceOut"][];
   resume?: SetupData;
 }) {
@@ -344,13 +342,6 @@ export default function Setup({
                 "Enter a local HTTP link that opens a single JPEG, for example http://192.168.1.50/snapshot.jpg. RTSP streams and cameras that require a login are not supported here.",
               )}
             </p>
-            {!httpCameraAvailable && (
-              <p className="setup-field-help">
-                {t(
-                  "The server must allow the camera’s network before it can request a photo.",
-                )}
-              </p>
-            )}
           </>
         )}
         {step === 2 && source === "usb" && (

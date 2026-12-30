@@ -79,8 +79,6 @@ export const deSetup: Record<string, string> = {
   "JPEG image URL": "Adresse des JPEG-Bilds",
   "Enter a local HTTP link that opens a single JPEG, for example http://192.168.1.50/snapshot.jpg. RTSP streams and cameras that require a login are not supported here.":
     "Die Adresse muss im lokalen Netz direkt ein JPEG-Bild öffnen, zum Beispiel http://192.168.1.50/snapshot.jpg. RTSP-Streams und Kameras mit Anmeldung werden hier derzeit nicht unterstützt.",
-  "The server must allow the camera’s network before it can request a photo.":
-    "Für den Fotoabruf muss das Kameranetzwerk auf dem Server freigegeben sein.",
   "Other board": "Andere Platine",
   "See other ways to set up your meter.":
     "Weitere Wege zur Einrichtung ansehen.",
