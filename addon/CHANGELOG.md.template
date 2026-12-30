@@ -2,17 +2,4 @@
 
 ## {{ version }}
 
-- Existing readings are converted once on the first start, after a safety copy is made. Readings, times and consumption stay the same. To return to 0.1.0-alpha.12 or older, restore a Home Assistant backup from before this update.
-- Water and gas meters now show the current flow, in the app and as an additional sensor in Home Assistant. It is the average between the last photos: every five minutes by default, or as often as every 30 seconds with a shorter capture interval. The existing meter sensor and its history stay unchanged.
-- Water consumption is also shown in liters, below the cubic meters in the total and next to them when you select a bar. Water meters set to liters, and the sensors in Home Assistant, are unchanged.
-- When scheduled photos are missing for longer than the capture interval, the app shows this on the meter page and in its log.
-- Camera firmware updates now start with one click and run in the background. The camera card shows the progress and the result, so you can open another page or close the browser meanwhile. If an update fails, the card shows the reason and offers another attempt. The switch for automatic updates stays visible.
-- With MQTT, new camera firmware now also appears in Home Assistant under **Settings → Updates**. You can install it there, follow the progress or skip the version. Installing it there requires saved Wi-Fi details in the app. Each camera is added as a device with an update entity. The existing meter sensors stay unchanged.
-- The database grows much more slowly. While the meter shows the same value, the app now extends the stored reading instead of adding a new one for every photo. Consumption is kept as ready-made totals, so charts and history open quickly even after years.
-- Correcting or deleting a reading now applies to the whole time the meter showed this value without a longer break.
-- App updates keep working with cameras whose firmware you have not updated, from camera firmware 0.1.0-alpha.7 on. Every release is now checked against each of these firmware versions.
-- On phones, the tab bar now sits at the bottom of the screen in the Home Assistant app. The pencil no longer covers the camera name in the overview. You can still rename a meter on its page.
-- Later updates that only change the app should download far less. This update is still a large download, and so are later ones that renew system or compiler packages.
-- Version numbers no longer carry the "alpha" suffix. This version follows 0.1.0-alpha.12, and the next ones are 0.1.1, 0.1.2 and so on. The project is still at an early stage, so keep comparing the readings with your meter.
-- The camera firmware is unchanged at 0.1.0-alpha.7. If a camera still runs an older version, install it as described in the notes for 0.1.0-alpha.5.
-- Known limitation: All dials must be completely visible in the photo. If one is cut off at the edge, the decimal places of the reading can be wrong.
+- New readings no longer make the page flicker. The chart, the readings and the photo stay visible and only the changed parts are replaced, on the meter page, in the overview, in the camera list and in the meter settings.
