@@ -15,6 +15,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       owner: ${{ steps.version.outputs.owner }}
+      previous: ${{ steps.version.outputs.previous }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: version
@@ -32,6 +33,10 @@ jobs:
           owner="${GITHUB_REPOSITORY%%/*}"
           owner="$(printf '%s' "$owner" | tr '[:upper:]' '[:lower:]')"
           echo "owner=$owner" >> "$GITHUB_OUTPUT"
+          # The catalog still names the version that users have installed.
+          previous="$(sed -n 's/^version: "\(.*\)"$/\1/p' ai_on_the_ha/config.yaml)"
+          test -n "$previous"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
 
   checks:
     uses: ./.github/workflows/check.yml
@@ -61,6 +66,9 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - id: refresh
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      # Reuse unchanged layers of the previous release, so an update downloads only what changed.
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -68,6 +76,11 @@ jobs:
           platforms: ${{ matrix.platform }}
           load: true
           tags: ghcr.io/${{ needs.verify-version.outputs.owner }}/ai-on-the-ha-${{ matrix.arch }}:${{ needs.verify-version.outputs.version }}
+          cache-from: type=registry,ref=ghcr.io/${{ needs.verify-version.outputs.owner }}/ai-on-the-ha-${{ matrix.arch }}:${{ needs.verify-version.outputs.previous }}
+          cache-to: type=inline
+          build-args: |
+            PACKAGE_CHECK=${{ github.run_id }}-${{ github.run_attempt }}
+            COMPILER_REFRESH=${{ steps.refresh.outputs.month }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.verify-version.outputs.version }}
@@ -160,6 +173,20 @@ jobs:
           docker pull --platform "$PLATFORM" "$IMAGE"
           actual="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$IMAGE")"
           test "$actual" = "$PLATFORM"
+      - name: Report the update size for ${{ matrix.arch }}
+        continue-on-error: true
+        env:
+          REPOSITORY: ghcr.io/${{ needs.verify-version.outputs.owner }}/ai-on-the-ha-${{ matrix.arch }}
+          VERSION: ${{ needs.verify-version.outputs.version }}
+          PREVIOUS: ${{ needs.verify-version.outputs.previous }}
+        run: |
+          docker manifest inspect "$REPOSITORY:$PREVIOUS" > previous.json
+          docker manifest inspect "$REPOSITORY:$VERSION" > current.json
+          jq -rn --slurpfile old previous.json --slurpfile new current.json --arg from "$PREVIOUS" '
+            [$old[0].layers[].digest] as $known
+            | def megabytes: map(.size) | add // 0 | . / 1e6 | round;
+            "Update from \($from): \($new[0].layers | map(select(.digest | IN($known[]) | not)) | megabytes) MB of \($new[0].layers | megabytes) MB"
+          ' | tee -a "$GITHUB_STEP_SUMMARY"
 
   update-addon-pr:
     needs: [verify-version, verify-pull, metadata]

@@ -15,6 +15,21 @@ Require the `checks` status check on the default branch when repository settings
 
 The registry images and add-on repository metadata must be available to the user's Home Assistant instance. A local installation package uses separate storage and a separate slug. See [local installation and recovery](home-assistant.md).
 
+## Keep updates small
+
+Home Assistant downloads only the image layers that changed. The candidate workflow therefore reuses the layers of the version currently named in `ai_on_the_ha/config.yaml`. An update that only changes the app downloads a few megabytes instead of the whole image.
+
+Reused layers still receive package updates:
+
+| Part | Rebuilt when |
+| --- | --- |
+| Python base image | its digest in `Dockerfile` changes, for example through Dependabot |
+| Debian packages | Debian offers a newer version of any package the image adds, checked in every run |
+| ESPHome and its dependencies | the ESPHome version changes, or in the first release of a month |
+| Python packages of the app | `requirements.txt` changes |
+
+A rebuilt part also rebuilds the parts below it, so these updates are larger. In `Dockerfile`, keep steps that change often at the end. The job that checks the anonymous pull reports the download size in the run summary. If a small change reports several hundred megabytes, check the build log for steps that were not reused. To rebuild everything, run a release without the `cache-from` line.
+
 ## Release a camera firmware change
 
 Published app images contain the firmware generator and the compiler. They contain no finished camera binaries, because each binary includes the Wi-Fi credentials and keys of one camera. The user's server compiles the firmware when a camera is set up or updated. It reuses compiled SDK components from its local cache when the board, SDK version and build options are unchanged.
