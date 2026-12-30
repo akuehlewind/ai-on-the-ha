@@ -57,7 +57,7 @@ The server keeps the camera's key, meters, readings, photos and settings. From 0
 
 Choose **Gauge with a needle** for a round instrument with a scale whose value rises and falls, for example a pressure gauge or a dial thermometer. This type is experimental. Compare the values with your instrument for a while before you rely on them. It is not meant for medical purposes, and it does not replace a safety device or an alarm.
 
-1. Mount the camera so that it looks at the dial as straight as possible. The needle floats above the scale, so a photo from the side shifts the value. From 30 degrees, the difference can be several percent of the scale. The whole dial has to be visible, and no reflection may lie on the needle.
+1. Mount the camera so that it looks at the dial as straight as possible. The needle floats above the scale, so a photo from the side shifts the value. From 30 degrees, the difference can be several percent of the scale. The whole dial has to be visible. Avoid reflections on the needle: if one hides only a part of it, the app extends the visible part to the scale. If too little is left, the photo gives no value.
 2. The first photo is turned upright, and the app looks for the numbers, the unit and the needle. If a dial has two scales, choose the one you want to read and its unit.
 3. Compare the value with the photo. If it is wrong, check the start and the end of the scale, or drag their points and the center of the needle in the photo. You can also enter the value that the needle shows. The app then knows which end of the needle is the tip.
 4. If the numbers are not evenly spaced, open **More numbers on the scale** and add the missing ones.

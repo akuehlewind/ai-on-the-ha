@@ -114,6 +114,25 @@ def test_the_short_end_is_not_the_tip_while_a_reflection_hides_the_other_side():
     assert result.value is None or error(gauge, result.value, -0.1783) < 0.05
 
 
+def test_a_partly_hidden_needle_is_extended_to_the_scale():
+    """The lamp hides the tip and most of the needle, but its direction is still clear."""
+    reference, scale, needle = set_up(PRESSURE, 6.4, NORMAL)
+    for value in (6.0, 6.5, 6.9, 7.3, 8.0):
+        photo = photograph(PRESSURE, value, moved(CONDITIONS["lamp reflection"], round(value * 10)))
+        result = reader.read(photo, reference, scale, needle)
+        assert result.value is not None, (value, result)
+        assert error(PRESSURE, result.value, value) < 0.01
+
+
+def test_the_short_end_is_not_extended_while_something_covers_the_tip():
+    gauge = GAUGES["vacuum"]
+    reference, scale, needle = set_up(gauge, -0.6, NORMAL)
+    for value in (-0.15, -0.13, -0.1):
+        photo = photograph(gauge, value, replace(moved(HARSH["covered"], 300102), light=1.1))
+        result = reader.read(photo, reference, scale, needle)
+        assert result.value is None or error(gauge, result.value, value) < 0.05
+
+
 def test_photos_without_this_gauge_or_its_needle_are_refused():
     reference, scale, needle = set_up(PRESSURE, 4, NORMAL)
     meter = camera_photo(meter_face()).resize(reference.size)

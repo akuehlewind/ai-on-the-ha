@@ -8,6 +8,7 @@ import numpy as np
 from .scale import difference
 
 Pixels = np.typing.NDArray[np.float32]
+Mask = np.typing.NDArray[np.bool_]
 
 BINS = 720  # Half a degree each.
 RINGS = 60
@@ -15,6 +16,10 @@ INNER, OUTER = 0.18, 1.12
 DISTANCES = np.linspace(INNER, OUTER, RINGS)
 # Half the width of the strip that is compared with the learned needle.
 REACH = 9
+# How much of the learned needle has to be visible, by contrast and in tenths of its length.
+ENOUGH, PIECES = 0.4, 4
+# The part near the center, where a needle is thick and there is hardly any print.
+BASE = 0.36
 
 
 @dataclass(frozen=True)
@@ -22,8 +27,8 @@ class Direction:
     angle: float
     score: float
     margin: float
-    # Against the other end of the same needle.
-    opposite_margin: float = 1.0
+    # Against the other end of the same needle. Nothing if the ends cannot be told apart.
+    opposite_margin: float | None = 1.0
 
 
 @dataclass(frozen=True)
@@ -154,7 +159,7 @@ def learn(strip: Pixels, angle: float) -> Needle:
     return Needle(angle, np.stack((around[index], around[(index + BINS // 2) % BINS])))
 
 
-def locate(strip: Pixels, needle: Needle, usable: Pixels) -> Direction:
+def locate(strip: Pixels, needle: Needle, usable: Pixels, static: Pixels) -> Direction:
     """Compare every direction with the learned needle, including its shorter end."""
     look = needle.look
     # Beyond its short end there is only print, which stays where it is.
@@ -188,7 +193,14 @@ def locate(strip: Pixels, needle: Needle, usable: Pixels) -> Direction:
     pieces = (found > 0.25 * strength[:, None] * present) & counted
     complete = pieces.sum(axis=1) / np.maximum(counted.sum(axis=1), 1)
     rating = likeness * np.minimum(1, strength / 0.35) * complete
-    judged = (known > 0.4 * whole) & (counted.sum(axis=1) >= 4)
+    judged = (known > ENOUGH * whole) & (counted.sum(axis=1) >= PIECES)
+    # This part alone also shows the direction, like a line that is extended to the scale.
+    inner = DISTANCES < BASE
+    base = look[0][:, inner]
+    places = open_places[..., inner]
+    shown = np.einsum("drc,adr->a", base**2, places)
+    matching = np.einsum("adrc,drc,adr->a", around[:, :, inner], base, places)
+    judged |= (shown > 0.6 * (base**2).sum()) & (matching > 0.6 * shown)
     rating = np.where(judged, rating, 0)
     best = int(rating.argmax())
     angle = best * 360 / BINS
@@ -198,11 +210,38 @@ def locate(strip: Pixels, needle: Needle, usable: Pixels) -> Direction:
     score = float(rating[best])
     if score <= 0:
         return Direction(angle, 0.0, 0.0, 0.0)
-    turned_margin = 1 - opposite / score
-    if not judged[(best + BINS // 2) % BINS] and min(score, known[best] / whole) < 0.9:
-        # A reflection hides the other direction, so this could be the short end.
-        turned_margin = 0.0
+    beyond = ~tail & (DISTANCES > 0.25)
+    turned_margin: float | None = 1 - opposite / score
+    if not judged[(best + BINS // 2) % BINS]:
+        turned_margin = 1.0
+    if long_end(strip, look[0], usable * beyond, best) is not True:
+        # Only the part that both ends have in common is visible.
+        other = best + BINS // 2
+        if long_end(strip, look[0], usable * beyond, other) is not False or not uncovered(
+            strip, static, other
+        ):
+            turned_margin = None
     return Direction(straight(strip, angle, usable), score, 1 - others / score, turned_margin)
+
+
+def long_end(strip: Pixels, look: Pixels, places: Pixels, index: int) -> bool | None:
+    """Whether the tip is in this direction. Nothing if too little of its place is visible."""
+    rows = (index + np.arange(-REACH, REACH + 1)) % BINS
+    whole = float((look[:, places.any(axis=0)] ** 2).sum())
+    expected = float(np.einsum("drc,dr->", look**2, places[rows]))
+    found = float(np.einsum("drc,drc,dr->", strip[rows], look, places[rows]))
+    if expected <= 0.3 * whole:
+        return None
+    if found > 0.3 * expected:
+        return True
+    return False if found < 0.15 * expected else None
+
+
+def uncovered(strip: Pixels, static: Pixels, index: int) -> bool:
+    """Whether the print around a direction is still there, so that nothing is in front of it."""
+    near = (index + np.arange(-BINS // 12, BINS // 12 + 1)) % BINS
+    printed = np.where(np.abs(static[near]) > 0.12, static[near], 0)
+    return bool((strip[near] * printed).sum() > 0.5 * (printed**2).sum())
 
 
 def another_needle(

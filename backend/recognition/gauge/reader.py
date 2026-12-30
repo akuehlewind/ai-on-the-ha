@@ -67,7 +67,9 @@ def overexposed(image: Pixels) -> Mask:
     white = cv2.morphologyEx(white, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))
     if white.mean() > 0.35:
         return np.zeros(white.shape, dtype=bool)
-    return np.asarray(cv2.dilate(white, np.ones((9, 9), np.uint8)) > 0)
+    # A needle in front of a reflection is dark and stays visible, up to its very edge.
+    near = cv2.dilate(white, np.ones((9, 9), np.uint8)) > 0
+    return np.asarray(near & (image.min(axis=2) > 200))
 
 
 def reference_needle(image: Image.Image, scale: Scale, value: float | None) -> Direction | None:
@@ -90,11 +92,15 @@ def read(photo: Image.Image, reference: Image.Image, scale: Scale, needle_angle:
     needle = learn(static, needle_angle)
     usable = usable_places(static, visible, overexposed(dial), needle_angle)
     strip = contrast(dial, CENTER, RADIUS)
-    found = locate(strip, needle, usable)
+    found = locate(strip, needle, usable, static)
+    opposite = found.opposite_margin
+    if opposite is None:
+        # The tip cannot be where there is no scale.
+        opposite = 0.0 if scale.value((found.angle + 180) % 360) is not None else 1.0
     if (
         found.score < CLEAR_NEEDLE
         or found.margin < CLEAR_MARGIN
-        or found.opposite_margin < CLEAR_END
+        or opposite < CLEAR_END
         or (
             abs(difference(found.angle, needle_angle)) < 15
             and another_needle(strip, static, usable, needle_angle, found.angle)
