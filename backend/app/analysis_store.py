@@ -12,6 +12,7 @@ from backend.recognition.alignment import Area
 from backend.recognition.analysis import Estimate, Frame, analyze
 from backend.recognition.validation import exceeds_rate
 
+from . import readings
 from .imaging import ImageError, decode_jpeg, orient
 from .store import Store, now
 
@@ -144,7 +145,9 @@ class AnalysisStore:
                     "The profile changed. Refresh and check this photo again.",
                 )
             if self.store.one(
-                "SELECT 1 FROM reading_reviews WHERE capture_id=?", (frame.capture_id,)
+                "SELECT 1 FROM reading_reviews WHERE capture_id=? UNION ALL "
+                "SELECT 1 FROM estimates WHERE capture_id=? AND status='confirmed'",
+                (frame.capture_id, frame.capture_id),
             ):
                 return
             if accept_snapshot and row["source"] == "snapshot" and estimate.candidate_value:
@@ -188,39 +191,13 @@ class AnalysisStore:
                     reason="The reading exceeds the maximum consumption per hour.",
                 )
 
-        self.record_camera_reading(
+        readings.record_photo(
+            self.store,
             frame.meter_id,
             frame.capture_id,
             frame.revision,
             estimate.candidate_value,
             frame.captured_at.isoformat().replace("+00:00", "Z"),
-            "Automatic camera reading",
+            readings.AUTOMATIC,
         )
         return replace(estimate, status="confirmed", reason="Camera reading accepted.")
-
-    def record_camera_reading(
-        self, meter_id: str, capture_id: str, revision: int, value: str, stamp: str, reason: str
-    ) -> None:
-        event = self.store.uid()
-        self.store.db.execute(
-            "UPDATE publications SET state='superseded' WHERE state='pending' "
-            "AND event_id IN (SELECT id FROM baseline_events WHERE meter_id=?)",
-            (meter_id,),
-        )
-        self.store.db.execute(
-            "INSERT INTO baseline_events VALUES(?,?,?,?,?)",
-            (event, meter_id, value, reason, stamp),
-        )
-        self.store.db.execute(
-            "INSERT INTO reading_reviews VALUES(?,?,?,?)",
-            (capture_id, event, revision, value),
-        )
-        self.store.db.execute(
-            "INSERT INTO baseline_history_metadata(event_id,interval_seconds) "
-            "SELECT ?,interval_seconds FROM meters WHERE id=?",
-            (event, meter_id),
-        )
-        self.store.db.execute(
-            "UPDATE meters SET baseline_value=?,baseline_at=? WHERE id=?",
-            (value, stamp, meter_id),
-        )

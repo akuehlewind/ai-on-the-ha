@@ -110,8 +110,9 @@ class Publications:
         with self.lock:
             row = self.store.one(
                 "SELECT m.id,m.name,m.quantity,m.unit,b.value AS baseline_value,"
-                "b.created_at AS baseline_at,p.attempts FROM publications p "
+                "COALESCE(x.last_at,b.created_at) AS baseline_at,p.attempts FROM publications p "
                 "JOIN baseline_events b ON b.id=p.event_id JOIN meters m ON m.id=b.meter_id "
+                "LEFT JOIN reading_confirmations x ON x.event_id=b.id "
                 "WHERE p.event_id=? AND p.state IN ('pending','failed') AND p.retry_at<=? "
                 "AND b.rowid=(SELECT max(rowid) FROM baseline_events WHERE meter_id=m.id)",
                 (event, time.time()),
@@ -128,6 +129,14 @@ class Publications:
             retry_at = time.time() + min(300, 10 * 2 ** min(5, attempts - 1))
             self.store.execute(
                 "UPDATE publications SET attempts=?,state=?,retry_at=?,updated_at=? "
-                "WHERE event_id=? AND state IN ('pending','failed')",
-                (attempts, state, retry_at, now(), event),
+                "WHERE event_id=? AND state IN ('pending','failed') AND NOT EXISTS("
+                "SELECT 1 FROM reading_confirmations WHERE event_id=? AND last_at>?)",
+                (attempts, state, retry_at, now(), event, event, row["baseline_at"]),
             )
+            if state == "sent":
+                self.store.execute(
+                    "DELETE FROM publications WHERE event_id<>? AND event_id IN "
+                    "(SELECT p.event_id FROM publications p CROSS JOIN baseline_events b "
+                    "ON b.id=p.event_id WHERE b.meter_id=?)",
+                    (event, row["id"]),
+                )

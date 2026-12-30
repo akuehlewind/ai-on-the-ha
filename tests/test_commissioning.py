@@ -617,8 +617,8 @@ def test_scheduled_upgrade_and_capture_settings(tmp_path, monkeypatch):
         prefs = device + "/updates"
         photos = device + "/photo-settings"
         update = device + "/firmware/update"
-        assert client.get(meter + "/usage?days=3").status_code == 422
-        assert client.get(meter + "/usage?automatic=true").json()["amount"] is None
+        assert client.get(meter + "/usage?period=decade").status_code == 422
+        assert client.get(meter + "/usage").json()["amount"] is None
         assert client.put(photos, json={"flash": 100}).status_code == 409
         app.state.builds.identity(device.split("/")[-1], create=True)
         address = {"host": "192.168.10.4"}
@@ -866,21 +866,6 @@ def test_update_settings_migrate_existing_preferences(tmp_path, conflicting):
         assert client.get(second + "/updates").json()["enabled"]
 
 
-def test_usage_breaks_gaps_and_keeps_real_zero():
-    from backend.app.usage import summarize
-
-    data = summarize(
-        [
-            {"at": f"1970-01-01T00:00:0{i}Z", "value": v}
-            for i, v in enumerate(["4", "4", None, "8", "7", "7.2"])
-        ],
-        86400,
-        1,
-    )
-    assert data.skipped == 2 and data.amount == "0.2"
-    assert data.buckets[0].samples == 2 and data.buckets[1].amount is None
-
-
 def test_setup_assigns_names_and_reuses_opt_in_wifi(tmp_path, monkeypatch):
     app = create_app(Settings(data_dir=tmp_path, api_token="secret"))
     app.state.builds.cli = "test-compiler"
@@ -1000,7 +985,7 @@ def test_calendar_consumption_uses_local_days_and_months():
     from datetime import date, datetime
     from zoneinfo import ZoneInfo
 
-    from backend.app.usage import calendar_boundaries, summarize_calendar
+    from backend.app.usage import calendar_boundaries, summarize
 
     zone = ZoneInfo("Europe/Berlin")
     spring = calendar_boundaries(date(2026, 3, 29), "day", zone)
@@ -1010,22 +995,21 @@ def test_calendar_consumption_uses_local_days_and_months():
     year = calendar_boundaries(date(2024, 7, 4), "year", zone)
     assert len(year) == 13
     assert datetime.fromtimestamp(year[2], zone).date() == date(2024, 3, 1)
-    data = summarize_calendar(
+    data = summarize(
         [
-            {"at": "2024-02-28T00:00:00+01:00", "value": "5"},
-            {"at": "2024-02-29T00:00:00+01:00", "value": "7"},
-            {"at": "2024-03-01T00:00:00+01:00", "value": "8"},
-            {"at": "2025-01-01T00:00:00+01:00", "value": "9"},
+            {"start": int(datetime(2024, *day, tzinfo=zone).timestamp()), "amount": amount}
+            for day, amount in (((2, 29), "2"), ((3, 1), "1"), ((4, 2), "0"))
         ],
         year,
     )
     assert data.amount == "3"
-    assert [bucket.amount for bucket in data.buckets[:4]] == [None, "2", "1", None]
+    assert [bucket.amount for bucket in data.buckets[:4]] == [None, "2", "1", "0"]
 
 
 def test_consumption_across_a_period_boundary_is_counted_once(tmp_path):
     from decimal import Decimal
 
+    from backend.app import readings
     from backend.app.store import Store
 
     app = create_app(Settings(data_dir=tmp_path, api_token="secret", worker_enabled=False))
@@ -1034,13 +1018,10 @@ def test_consumption_across_a_period_boundary_is_counted_once(tmp_path):
         store = Store(tmp_path / "meter.sqlite3")
 
         def record(at, value, reset=False):
-            event = store.uid()
-            store.execute(
-                "INSERT INTO baseline_events VALUES(?,?,?,?,?)",
-                (event, meter.split("/")[-1], value, "Manual reading", at),
-            )
-            if reset:
-                store.execute("INSERT INTO reading_resets VALUES(?)", (event,))
+            ident = meter.split("/")[-1]
+            with store.db:
+                event = readings.add(store, ident, value, "Manual reading", at, reset=reset)
+                readings.count_usage(store, ident, event)
 
         def usage(period, on):
             query = {"period": period, "on": on, "zone": "Europe/Berlin"}
@@ -1079,8 +1060,7 @@ def test_consumption_across_a_period_boundary_is_counted_once(tmp_path):
         assert usage("day", "2025-01-02")["amount"] is None
         # A reading below the previous one is skipped across midnight as well.
         record("2025-01-03T00:10:00Z", "240")
-        lower = usage("day", "2025-01-03")
-        assert lower["amount"] is None and lower["skipped"] == 1
+        assert usage("day", "2025-01-03")["amount"] is None
 
 
 def test_camera_reachability_checks_identity_and_configured_network(tmp_path, monkeypatch):

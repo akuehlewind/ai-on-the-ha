@@ -285,7 +285,14 @@ export function UsageChart({
     return () => {
       current = false;
     };
-  }, [load, query, meter.id, meter.baseline_id, readingVersion]);
+  }, [
+    load,
+    query,
+    meter.id,
+    meter.baseline_id,
+    meter.baseline_at,
+    readingVersion,
+  ]);
   return (
     <>
       <header>

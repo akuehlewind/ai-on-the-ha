@@ -208,7 +208,7 @@ export function Consumption({
         <ReadingHistory
           meterId={meter.id}
           unit={meter.unit}
-          version={`${meter.baseline_id ?? ""}/${meter.baseline_value ?? ""}`}
+          version={`${meter.baseline_id ?? ""}/${meter.baseline_value ?? ""}/${meter.baseline_at ?? ""}`}
           api={api}
           changed={() => {
             setReadingVersion((version) => version + 1);

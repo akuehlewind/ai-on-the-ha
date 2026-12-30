@@ -51,13 +51,15 @@ def current_flow(store: Store, meter_id: str, at: datetime) -> Flow | None:
         if not meter or not meter["enabled"] or not supported(meter["quantity"]):
             return None
         events = store.rows(
-            "SELECT b.value,COALESCE(c.created_at,b.created_at) AS at,"
+            "SELECT b.value,CASE WHEN x.event_id IS NULL "
+            "THEN COALESCE(c.created_at,b.created_at) ELSE b.created_at END AS at,"
             "c.id IS NOT NULL AND COALESCE(h.edited,0)=0 AS measured,"
-            "s.event_id IS NOT NULL AS reset FROM baseline_events b "
+            "x.last_at,s.event_id IS NOT NULL AS reset FROM baseline_events b "
             "LEFT JOIN reading_reviews r ON r.event_id=b.id "
             "LEFT JOIN captures c ON c.id=r.capture_id "
             "LEFT JOIN baseline_history_metadata h ON h.event_id=b.id "
             "LEFT JOIN reading_resets s ON s.event_id=b.id "
+            "LEFT JOIN reading_confirmations x ON x.event_id=b.id "
             "WHERE b.meter_id=? ORDER BY b.created_at DESC,b.rowid DESC LIMIT 50",
             (meter_id,),
         )
@@ -77,22 +79,24 @@ def current_flow(store: Store, meter_id: str, at: datetime) -> Flow | None:
     scale = Decimal("0.001") if meter["unit"] == "L" else Decimal(1)
     newest = Decimal(events[0]["value"])
     step = step_size(newest)
+    # The meter showed each value from its first until its last photo.
     observations = []
     since = datetime.fromisoformat(events[0]["at"])
     for row in events:
         if not row["measured"]:
             break
         since = datetime.fromisoformat(row["at"])
-        observations.append((since, Decimal(row["value"])))
+        last = datetime.fromisoformat(row["last_at"]) if row["last_at"] else since
+        observations.append((since, last, Decimal(row["value"])))
         if row["reset"]:
             break
     observations += [
-        (photo_at, newest)
+        (photo_at, photo_at, newest)
         for row in unchanged
         if (photo_at := datetime.fromisoformat(row["at"])) > since
         and 0 <= newest - Decimal(row["candidate"]) <= step
     ]
-    observations.sort(key=lambda observation: observation[0], reverse=True)
+    observations.sort(key=lambda observation: observation[1], reverse=True)
     if not observations:
         return None
 
@@ -102,11 +106,14 @@ def current_flow(store: Store, meter_id: str, at: datetime) -> Flow | None:
         return None
     # Allow for photos taken a few seconds early.
     shortest = max(SHORTEST_SPAN, needed - 5)
-    latest_at, latest = observations[0]
+    _, latest_at, latest = observations[0]
     if (at - latest_at).total_seconds() > expires_after(interval):
         return None
-    for previous_at, previous in observations[1:]:
-        seconds = int((latest_at - previous_at).total_seconds())
+    for first, last, previous in observations:
+        seconds = int((latest_at - last).total_seconds())
+        if seconds < shortest:
+            # Repeated photos show the same value at any time in between.
+            seconds = min(max(shortest, interval), int((latest_at - first).total_seconds()))
         if seconds < shortest:
             continue
         if seconds > expires_after(max(interval, needed)) or latest < previous:

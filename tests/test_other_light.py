@@ -199,9 +199,8 @@ def test_unreadable_scheduled_photos_are_repeated_with_other_light(tmp_path, mon
             assert client.get(photos).json() == initial
             unreadable_frame(number, stored=2, attempts=1)
             assert flashes == [initial["flash"] * 2 // 5]
-        events = client.get(meter + "/baseline-events").json()["items"]
-        assert len(events) == 4
-        assert {event["value"] for event in events} == {value}
+        history = client.get(meter + "/baseline-history").json()["items"]
+        assert [(group["latest"]["value"], group["count"]) for group in history] == [(value, 4)]
         # Light chosen by a person helps the reading, but the choice itself stays.
         kept = client.get(photos).json()["flash"]
         assert kept == (90 if chosen else 40)

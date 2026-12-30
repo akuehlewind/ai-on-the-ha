@@ -294,7 +294,7 @@ def test_scheduled_readings_keep_the_last_valid_value_and_exclude_corrections(
             assert before["unit"] == unit
             assert before["baseline_value"] == "7"
             assert before["latest_analysis"] == "invalid"
-            assert client.get(path + "/usage?automatic=true").json()["amount"] == "5"
+            assert client.get(path + "/usage").json()["amount"] == "5"
             correction = {"value": "9", "reason": "Correction", "reset_series": True}
             assert client.post(path + "/baseline-events", json=correction).status_code == 409
             client.post(

@@ -1064,17 +1064,12 @@ export interface components {
         };
         /** Bucket */
         Bucket: {
+            /** Start */
+            start: number;
             /** End */
             end: number;
-            /** Start */
-            start?: number | null;
             /** Amount */
             amount?: string | null;
-            /**
-             * Samples
-             * @default 0
-             */
-            samples: number;
         };
         /** BuildStatus */
         BuildStatus: {
@@ -1962,14 +1957,6 @@ export interface components {
             buckets: components["schemas"]["Bucket"][];
             /** Amount */
             amount: string | null;
-            /** Skipped */
-            skipped: number;
-            /** First */
-            first: string | null;
-            /** Last */
-            last: string | null;
-            /** Latest */
-            latest: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -4165,9 +4152,7 @@ export interface operations {
     usage_api_v1_meters__meter_id__usage_get: {
         parameters: {
             query?: {
-                days?: number;
-                automatic?: boolean;
-                period?: ("day" | "week" | "month" | "year") | null;
+                period?: "day" | "week" | "month" | "year";
                 on?: string | null;
                 zone?: string;
             };

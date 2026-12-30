@@ -181,13 +181,10 @@ async function openFixture(page: Page) {
     const usage: Schema["Usage"] = {
       amount: isWater ? "0.42" : null,
       buckets: hourly.map((amount, index) => ({
+        start: midnight + index * 3600,
         end: midnight + (index + 1) * 3600,
         amount: isWater ? amount : null,
       })),
-      first: isWater ? "2026-01-15T05:30:00Z" : null,
-      last: isWater ? captureTime : null,
-      latest: isWater ? currentValue : null,
-      skipped: 0,
     };
     return route.fulfill({ json: usage });
   });

@@ -3861,44 +3861,18 @@
             }
           },
           {
-            "name": "days",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 1,
-              "title": "Days"
-            }
-          },
-          {
-            "name": "automatic",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Automatic"
-            }
-          },
-          {
             "name": "period",
             "in": "query",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "day",
-                    "week",
-                    "month",
-                    "year"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "enum": [
+                "day",
+                "week",
+                "month",
+                "year"
               ],
+              "type": "string",
+              "default": "day",
               "title": "Period"
             }
           },
@@ -4394,20 +4368,13 @@
       },
       "Bucket": {
         "properties": {
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
           "end": {
             "type": "integer",
             "title": "End"
-          },
-          "start": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Start"
           },
           "amount": {
             "anyOf": [
@@ -4419,15 +4386,11 @@
               }
             ],
             "title": "Amount"
-          },
-          "samples": {
-            "type": "integer",
-            "title": "Samples",
-            "default": 0
           }
         },
         "type": "object",
         "required": [
+          "start",
           "end"
         ],
         "title": "Bucket"
@@ -6735,53 +6698,12 @@
               }
             ],
             "title": "Amount"
-          },
-          "skipped": {
-            "type": "integer",
-            "title": "Skipped"
-          },
-          "first": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "First"
-          },
-          "last": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last"
-          },
-          "latest": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Latest"
           }
         },
         "type": "object",
         "required": [
           "buckets",
-          "amount",
-          "skipped",
-          "first",
-          "last",
-          "latest"
+          "amount"
         ],
         "title": "Usage"
       },

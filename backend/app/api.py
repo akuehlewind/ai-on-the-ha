@@ -43,7 +43,7 @@ from backend.recognition.proposals import suggest_regions
 from backend.recognition.templates import signature
 from firmware.generator import BOARD_PROFILES
 
-from . import camera_networks, diagnostics, native_camera, retention
+from . import camera_networks, diagnostics, native_camera, readings, retention
 from .analysis_store import AnalysisError, AnalysisStore, reading_limit
 from .builds import FIRMWARE_VERSION, Builds, BuildStatus, Network, hostname, newer_than
 from .config import Settings
@@ -66,7 +66,7 @@ from .updates import (
     UpdateInfo,
     supports_dimming,
 )
-from .usage import Usage, UsagePeriod, calendar_boundaries, summarize, summarize_calendar
+from .usage import Usage, UsagePeriod, calendar_boundaries, summarize
 
 VERSION_FILE = Path(__file__).resolve().parents[2] / "VERSION"
 APP_VERSION = (
@@ -2257,7 +2257,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         c.freshness,COALESCE(r.candidate,e.candidate) AS candidate_value,
         CASE WHEN r.event_id IS NOT NULL THEN 'confirmed' ELSE e.status END AS analysis,
         COALESCE(r.revision,e.revision) AS analysis_revision,
-        e.reason AS analysis_reason,b.value AS confirmed_value
+        e.reason AS analysis_reason,
+        COALESCE(b.value,CASE WHEN e.status='confirmed' THEN e.candidate END) AS confirmed_value
         FROM captures c LEFT JOIN meter_camera_changes mcc ON mcc.meter_id=c.meter_id
         LEFT JOIN estimates e ON c.id=e.capture_id
         LEFT JOIN reading_reviews r ON c.id=r.capture_id
@@ -2485,7 +2486,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if body.confirmed_initial_reading is not None and meter["baseline_value"] is None:
                 if not any(region.kind != "anchor" for region in body.regions):
                     raise HTTPException(422, "Mark the reading areas before confirming a reading.")
-                analysis.record_camera_reading(
+                readings.record_photo(
+                    store,
                     meter_id,
                     reference_id,
                     revision,
@@ -2780,7 +2782,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         dependencies=[Depends(auth)],
     )
     def add_baseline(meter_id: str, body: BaselineRequest):
-        ident = store.uid()
         created = now()
         with store.lock, store.db:
             meter = item("meters", meter_id, "Meter")
@@ -2795,17 +2796,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 latest = publications.latest(meter_id)
                 if (latest["id"] if latest else None) != body.expected_baseline_id:
                     raise HTTPException(409, "The current reading changed. Refresh and try again.")
-            store.db.execute(
-                "UPDATE publications SET state='superseded' WHERE state='pending' "
-                "AND event_id IN (SELECT id FROM baseline_events WHERE meter_id=?)",
-                (meter_id,),
+            ident = readings.add(
+                store, meter_id, body.value, body.reason, created, reset=body.reset_series
             )
-            store.db.execute(
-                "INSERT INTO baseline_events VALUES(?,?,?,?,?)",
-                (ident, meter_id, body.value, body.reason, created),
-            )
-            if body.reset_series:
-                store.db.execute("INSERT INTO reading_resets VALUES(?)", (ident,))
             if body.review:
                 review = body.review
                 cap = capture_row(review.capture_id)
@@ -2824,10 +2817,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "INSERT INTO reading_reviews VALUES(?,?,?,?)",
                     (review.capture_id, ident, review.revision, review.candidate),
                 )
-            store.db.execute(
-                "UPDATE meters SET baseline_value=?,baseline_at=? WHERE id=?",
-                (body.value, created, meter_id),
-            )
+            readings.count_usage(store, meter_id, ident)
         return {
             "id": ident,
             "meter_id": meter_id,
@@ -2860,23 +2850,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ),
             }
 
-    def history_runs_sql():
-        return """
-            WITH readings AS (
-                SELECT b.*, r.capture_id, r.candidate, b.rowid AS sequence,
-                    CASE WHEN instr(b.value,'.') THEN rtrim(rtrim(b.value,'0'),'.')
-                         ELSE b.value END AS numeric_text
-                FROM baseline_events b LEFT JOIN reading_reviews r ON r.event_id=b.id
-                WHERE b.meter_id=?
-            ), neighbors AS (
-                SELECT *, lag(numeric_text) OVER (ORDER BY created_at DESC,sequence DESC)
-                    AS previous_value FROM readings
-            ), runs AS (
-                SELECT *, sum(numeric_text IS NOT previous_value)
-                    OVER (ORDER BY created_at DESC,sequence DESC ROWS UNBOUNDED PRECEDING) AS run
-                FROM neighbors
-            )
-        """
+    numeric_text = (
+        "CASE WHEN instr(b.value,'.') THEN rtrim(rtrim(b.value,'0'),'.') ELSE b.value END"
+    )
+    history_entry = (
+        "SELECT b.*,b.rowid AS sequence,r.capture_id,r.candidate,COALESCE(x.count,1) AS count,"
+        f"COALESCE(x.last_at,b.created_at) AS last_at,{numeric_text} AS number "
+        "FROM baseline_events b LEFT JOIN reading_reviews r ON r.event_id=b.id "
+        "LEFT JOIN reading_confirmations x ON x.event_id=b.id "
+        "WHERE b.meter_id=:meter_id "
+    )
+
+    def history_group(newest: dict):
+        """Equal neighbors form one group, even when photos were missing in between."""
+        older = store.one(
+            history_entry + "AND (b.created_at,b.rowid)<(:created_at,:sequence) "
+            f"AND {numeric_text}<>:number ORDER BY b.created_at DESC,b.rowid DESC LIMIT 1",
+            newest,
+        )
+        return (
+            "AND (b.created_at,b.rowid)<=(:created_at,:sequence) "
+            "AND (b.created_at,b.rowid)>(:older_at,:older_sequence) ",
+            {
+                **newest,
+                "older_at": older["created_at"] if older else "",
+                "older_sequence": older["sequence"] if older else 0,
+            },
+        )
 
     @app.get(
         "/api/v1/meters/{meter_id}/baseline-history",
@@ -2886,50 +2886,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def baseline_history(meter_id: str, limit: int = 100, offset: int = 0):
         item("meters", meter_id, "Meter")
         bounded(limit, offset)
-        sql = history_runs_sql()
         with store.lock:
-            total = store.one(sql + "SELECT coalesce(max(run),0) AS n FROM runs", (meter_id,))["n"]
-            rows = store.rows(
-                sql
-                + """, endpoints AS (
-                    SELECT *, lead(numeric_text) OVER (ORDER BY created_at DESC,sequence DESC)
-                        AS next_value FROM runs
-                ), heads AS (
-                    SELECT run, count(*) AS count,
-                        max(CASE WHEN numeric_text IS NOT previous_value THEN id END) AS head_id,
-                        max(CASE WHEN numeric_text IS NOT next_value THEN id END) AS first_id
-                    FROM endpoints GROUP BY run ORDER BY run LIMIT ? OFFSET ?
-                )
-                SELECT r.*, h.count, h.first_id FROM heads h JOIN runs r ON r.id=h.head_id
-                ORDER BY h.run
-                """,
-                (meter_id, limit, offset),
+            heads = store.rows(
+                "WITH numbers AS (SELECT b.id,b.created_at,b.rowid AS sequence,"
+                f"{numeric_text} AS number FROM baseline_events b WHERE b.meter_id=:meter), "
+                "neighbors AS (SELECT *,lag(number) OVER (ORDER BY created_at DESC,sequence DESC) "
+                "AS later FROM numbers), "
+                "groups AS MATERIALIZED (SELECT id,created_at,sequence FROM neighbors "
+                "WHERE number IS NOT later) "
+                "SELECT total,id FROM (SELECT count(*) AS total FROM groups) LEFT JOIN "
+                "(SELECT * FROM groups ORDER BY created_at DESC,sequence DESC "
+                "LIMIT :limit OFFSET :offset) ON 1 ORDER BY created_at DESC,sequence DESC",
+                {"meter": meter_id, "limit": limit, "offset": offset},
             )
-            first_ids = [row["first_id"] for row in rows]
-            first_entries = {}
-            if first_ids:
-                placeholders = ",".join("?" for _ in first_ids)
-                first_entries = {
-                    entry["id"]: entry
-                    for entry in store.rows(
-                        "SELECT b.*,r.capture_id,r.candidate FROM baseline_events b "
-                        "LEFT JOIN reading_reviews r ON b.id=r.event_id "
-                        f"WHERE b.id IN ({placeholders})",
-                        tuple(first_ids),
-                    )
-                }
-            return {
-                "total": total,
-                "items": [
+            items = []
+            for head in heads:
+                if head["id"] is None:  # The page is empty.
+                    continue
+                newest = store.one(
+                    history_entry + "AND b.id=:id", {"meter_id": meter_id, "id": head["id"]}
+                )
+                where, args = history_group(newest)
+                oldest = store.one(
+                    history_entry + where + "ORDER BY b.created_at,b.rowid LIMIT 1", args
+                )
+                count = store.one(f"SELECT sum(count) AS n FROM ({history_entry + where})", args)[
+                    "n"
+                ]
+                items.append(
                     {
-                        "latest": row,
-                        "earliest": first_entries[row["first_id"]],
-                        "earliest_at": first_entries[row["first_id"]]["created_at"],
-                        "count": row["count"],
+                        "latest": {**newest, "created_at": newest["last_at"]},
+                        "earliest": oldest,
+                        "earliest_at": oldest["created_at"],
+                        "count": count,
                     }
-                    for row in rows
-                ],
-            }
+                )
+            return {"total": heads[0]["total"], "items": items}
 
     @app.get(
         "/api/v1/meters/{meter_id}/baseline-history/{latest_id}",
@@ -2939,27 +2931,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def baseline_history_entries(meter_id: str, latest_id: str, limit: int = 100, offset: int = 0):
         item("meters", meter_id, "Meter")
         bounded(limit, offset)
-        sql = history_runs_sql()
         with store.lock:
-            head = store.one(
-                sql
-                + """, head AS (
-                SELECT id, run FROM runs WHERE id=?
-            ) SELECT head.run FROM head JOIN runs r ON r.run=head.run
-              GROUP BY head.run HAVING head.id=(SELECT id FROM runs x WHERE x.run=head.run
-                ORDER BY created_at DESC,sequence DESC LIMIT 1)
-            """,
-                (meter_id, latest_id),
+            newest = store.one(
+                history_entry + "AND b.id=:id", {"meter_id": meter_id, "id": latest_id}
             )
-            if not head:
+            later = newest and store.one(
+                history_entry + "AND (b.created_at,b.rowid)>(:created_at,:sequence) "
+                "ORDER BY b.created_at,b.rowid LIMIT 1",
+                newest,
+            )
+            if not newest or later and later["number"] == newest["number"]:
                 raise HTTPException(404, "Reading group was not found. Refresh the history.")
-            total = store.one(
-                sql + "SELECT count(*) AS n FROM runs WHERE run=?", (meter_id, head["run"])
-            )["n"]
+            where, args = history_group(newest)
+            total = store.one(f"SELECT count(*) AS n FROM ({history_entry + where})", args)["n"]
             rows = store.rows(
-                sql + "SELECT * FROM runs WHERE run=? ORDER BY created_at DESC,sequence DESC "
-                "LIMIT ? OFFSET ?",
-                (meter_id, head["run"], limit, offset),
+                history_entry + where + "ORDER BY b.created_at DESC,b.rowid DESC "
+                "LIMIT :limit OFFSET :offset",
+                {**args, "limit": limit, "offset": offset},
             )
             return {"total": total, "items": rows}
 
@@ -2974,16 +2962,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return event
 
     def sync_current_reading(meter_id: str):
-        current = store.one(
-            "SELECT value,created_at FROM baseline_events WHERE meter_id=? "
-            "ORDER BY rowid DESC LIMIT 1",
-            (meter_id,),
-        )
+        current = readings.latest(store, meter_id)
         store.db.execute(
             "UPDATE meters SET baseline_value=?,baseline_at=? WHERE id=?",
             (
                 current["value"] if current else None,
-                current["created_at"] if current else None,
+                current["last_at"] if current else None,
                 meter_id,
             ),
         )
@@ -3003,9 +2987,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "ON CONFLICT(event_id) DO UPDATE SET edited=1",
                     (event_id, meter_id),
                 )
-                store.db.execute(
-                    "UPDATE baseline_events SET value=? WHERE id=?", (body.value, event_id)
-                )
+                readings.edit(store, meter_id, event_id, body.value)
                 store.db.execute("DELETE FROM publications WHERE event_id=?", (event_id,))
                 sync_current_reading(meter_id)
                 event["value"] = body.value
@@ -3018,13 +3000,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     def delete_baseline(meter_id: str, event_id: str):
         with publications.lock, store.lock, store.db:
-            event = reading_event(meter_id, event_id)
+            reading_event(meter_id, event_id)
             latest = publications.latest(meter_id)
             store.db.execute("DELETE FROM publications WHERE event_id=?", (event_id,))
-            store.db.execute("DELETE FROM reading_reviews WHERE event_id=?", (event_id,))
-            if event["capture_id"]:
-                store.db.execute("DELETE FROM estimates WHERE capture_id=?", (event["capture_id"],))
-            store.db.execute("DELETE FROM baseline_events WHERE id=?", (event_id,))
+            readings.remove(store, meter_id, event_id)
             sync_current_reading(meter_id)
             if latest and latest["id"] == event_id:
                 store.db.execute(
@@ -3038,49 +3017,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/v1/meters/{meter_id}/usage", dependencies=[Depends(auth)])
     def usage(
         meter_id: str,
-        days: int = 1,
-        automatic: bool = False,
-        period: UsagePeriod | None = None,
+        period: UsagePeriod = "day",
         on: date | None = None,
         zone: str = "UTC",
     ) -> Usage:
-        if days not in (1, 7, 30):
-            raise HTTPException(422, "Choose 1, 7 or 30 days.")
         item("meters", meter_id, "Meter")
-        end = int(datetime.now(UTC).timestamp())
-        boundaries = None
-        if period:
-            try:
-                local_zone = ZoneInfo(zone)
-                anchor = on or datetime.now(local_zone).date()
-                if not 1970 <= anchor.year <= 9998:
-                    raise ValueError("Invalid calendar year")
-                boundaries = calendar_boundaries(anchor, period, local_zone)
-            except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
-                raise HTTPException(422, "Choose a valid date and time zone.") from exc
-        start = datetime.fromtimestamp(
-            boundaries[0] if boundaries else end - days * 86400, UTC
-        ).strftime("%Y-%m-%dT%H:%M:%SZ")
-        stop = datetime.fromtimestamp(
-            min(end + 1, boundaries[-1]) if boundaries else end + 1, UTC
-        ).strftime("%Y-%m-%dT%H:%M:%SZ")
-        rows = store.rows(
-            """
-            WITH readings AS (
-                SELECT COALESCE(c.created_at,b.created_at) AS at,b.value,
-                    s.event_id IS NOT NULL AS reset,b.rowid AS sequence
-                FROM baseline_events b LEFT JOIN reading_reviews r ON r.event_id=b.id
-                LEFT JOIN captures c ON r.capture_id=c.id
-                LEFT JOIN reading_resets s ON s.event_id=b.id
-                WHERE b.meter_id=?
-            )
-            SELECT at,value,reset FROM readings
-            WHERE at>=COALESCE((SELECT max(at) FROM readings WHERE at<?),'') AND at<?
-            ORDER BY at,sequence
-            """,
-            (meter_id, start, stop),
+        try:
+            local_zone = ZoneInfo(zone)
+            anchor = on or datetime.now(local_zone).date()
+            if not 1970 <= anchor.year <= 9998:
+                raise ValueError("Invalid calendar year")
+            boundaries = calendar_boundaries(anchor, period, local_zone)
+        except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
+            raise HTTPException(422, "Choose a valid date and time zone.") from exc
+        quarters = store.rows(
+            "SELECT start,amount FROM usage_quarters WHERE meter_id=? AND start>=? AND start<?",
+            (meter_id, boundaries[0], boundaries[-1]),
         )
-        return summarize_calendar(rows, boundaries) if boundaries else summarize(rows, end, days)
+        return summarize(quarters, boundaries)
 
     async def worker() -> None:
         while not stop.is_set():

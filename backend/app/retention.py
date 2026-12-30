@@ -1,8 +1,12 @@
-"""Release old photo files while retaining capture and reading history."""
+"""Release old photos while retaining the reading history."""
 
 from pathlib import Path
 
+from .readings import AUTOMATIC
 from .store import Store
+
+# Enough to follow recent photos, for example for the current flow. Readings stay for good.
+KEEP_RECORDS = 100
 
 
 def _artifact(root: Path, name: str) -> Path | None:
@@ -36,7 +40,7 @@ def remove_unused_artifacts(store: Store, artifacts: Path, names: set[str]) -> i
 
 
 def prune(store: Store, artifacts: Path, keep: int) -> dict:
-    """Detach expired images without deleting their metadata or foreign keys."""
+    """Detach expired images, and forget old photos that nothing refers to."""
     if keep not in (1, 3, 10):
         raise ValueError("Invalid photo retention count")
     with store.lock:
@@ -67,8 +71,57 @@ def prune(store: Store, artifacts: Path, keep: int) -> dict:
                 )
             rows = [r for r in rows if r["id"] not in store.inflight_photos]
             db.executemany("UPDATE captures SET artifact='' WHERE id=?", [(r["id"],) for r in rows])
+            forget_old_photos(store)
         removed = remove_unused_artifacts(store, artifacts, {r["artifact"] for r in rows})
         return {"released_captures": len(rows), "deleted_artifacts": removed}
+
+
+def forget_old_photos(store: Store) -> None:
+    """Called inside the caller's locked transaction."""
+    for meter in store.rows("SELECT id FROM meters"):
+        for table in ("captures", "jobs"):
+            oldest = store.one(
+                f"SELECT created_at FROM {table} WHERE meter_id=? "
+                "ORDER BY created_at DESC LIMIT 1 OFFSET ?",
+                (meter["id"], KEEP_RECORDS - 1),
+            )
+            if oldest is None:
+                continue
+            args = {"meter": meter["id"], "oldest": oldest["created_at"], "reason": AUTOMATIC}
+            if table == "jobs":
+                store.db.execute(
+                    "DELETE FROM jobs WHERE meter_id=:meter AND created_at<:oldest "
+                    "AND state NOT IN ('queued','running')",
+                    args,
+                )
+                continue
+            # An automatic reading keeps its value and time without the photo.
+            store.db.execute(
+                "DELETE FROM reading_reviews WHERE capture_id IN (SELECT c.id FROM captures c "
+                "JOIN reading_reviews r ON r.capture_id=c.id "
+                "JOIN baseline_events b ON b.id=r.event_id "
+                "LEFT JOIN reading_confirmations x ON x.event_id=b.id "
+                "WHERE c.meter_id=:meter AND c.created_at<:oldest AND c.artifact='' "
+                "AND b.reason=:reason AND c.created_at=COALESCE(x.last_at,b.created_at) "
+                "AND NOT EXISTS(SELECT 1 FROM baseline_history_metadata h "
+                "WHERE h.event_id=b.id AND h.edited=1))",
+                args,
+            )
+            store.db.executemany(
+                "DELETE FROM captures WHERE id=?",
+                [
+                    (row["id"],)
+                    for row in store.rows(
+                        "SELECT c.id FROM captures c WHERE c.meter_id=:meter "
+                        "AND c.created_at<:oldest AND c.artifact='' "
+                        "AND NOT EXISTS(SELECT 1 FROM reading_reviews WHERE capture_id=c.id) "
+                        "AND c.id NOT IN (SELECT reference_capture_id FROM profiles) "
+                        "AND c.id NOT IN (SELECT capture_id FROM digit_examples)",
+                        {"meter": meter["id"], "oldest": oldest["created_at"]},
+                    )
+                    if row["id"] not in store.inflight_photos
+                ],
+            )
 
 
 def sweep_orphans(store: Store, artifacts: Path) -> None:

@@ -10,9 +10,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from . import readings
 from .recovery import snapshot_db
 
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 
 
 def now() -> str:
@@ -229,6 +230,7 @@ class Store:
                 INSERT OR IGNORE INTO schema_migrations
                     VALUES(2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
                 """
+                + readings.SCHEMA
             )
             columns = {row[1] for row in self.db.execute("PRAGMA table_info(profile_orientation)")}
             for name in ("flip_horizontal", "flip_vertical", "auto_register"):
@@ -245,6 +247,12 @@ class Store:
                 "INSERT OR IGNORE INTO schema_migrations "
                 "VALUES(13, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
             )
+            if not self.db.execute("SELECT 1 FROM schema_migrations WHERE version=18").fetchone():
+                readings.condense(self.db)
+                self.db.execute(
+                    "INSERT INTO schema_migrations "
+                    "VALUES(18, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
+                )
             self.db.commit()
 
     def _delete_meter_rows(self, meter_id: str) -> set[str]:
@@ -304,11 +312,11 @@ class Store:
         with self.lock:
             self.db.close()
 
-    def rows(self, sql: str, args: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+    def rows(self, sql: str, args: tuple[Any, ...] | dict[str, Any] = ()) -> list[dict[str, Any]]:
         with self.lock:
             return [dict(r) for r in self.db.execute(sql, args)]
 
-    def one(self, sql: str, args: tuple[Any, ...] = ()) -> dict[str, Any] | None:
+    def one(self, sql: str, args: tuple[Any, ...] | dict[str, Any] = ()) -> dict[str, Any] | None:
         with self.lock:
             r = self.db.execute(sql, args).fetchone()
             return dict(r) if r else None

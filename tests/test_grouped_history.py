@@ -45,6 +45,10 @@ def test_equal_readings_keep_latest_across_gaps_and_edits(tmp_path):
             ("4", "4"),
             ("0", "3"),
         ]
+        page = client.get(path + "/baseline-history?limit=1&offset=1").json()
+        assert page["total"] == 2 and page["items"][0]["latest"]["id"] == "3"
+        assert client.get(path + "/baseline-history?offset=2").json() == {"total": 2, "items": []}
+        assert client.get(path + "/baseline-history/2").status_code == 404
         detail = client.get(path + "/baseline-history/3?limit=1&offset=1").json()
         assert detail["total"] == 4 and detail["items"][0]["id"] == "2"
         client.patch(path + "/baseline-events/2", json={"value": "2"}).raise_for_status()
