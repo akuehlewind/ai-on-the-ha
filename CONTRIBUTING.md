@@ -12,6 +12,23 @@ Open pull requests with the user-visible change and the checks you ran. Use exis
 
 Use synthetic measurements and redistributable fixtures in issues, tests and screenshots. See the [security policy](SECURITY.md) for private reports.
 
+## Keep installed cameras working
+
+An app update never changes the firmware of a camera, and many people will not update it. **Every app version must therefore work with every camera firmware since 0.1.0-alpha.7, without any action by the user.** This covers photos, light and exposure settings, scheduled photos, the connection status and the wireless update to newer firmware.
+
+- Do not rename or remove anything the app uses on a camera: the actions `configure_capture`, `latest_capture`, `read_capture_chunk` and `capture_with_light`, their parameters and answers, the size of a photo chunk, the project name `local.meter-camera` or the way the device name and keys are created.
+- Treat everything newer firmware adds as optional. Check which actions a camera offers, or compare its version with the one that introduced the feature, and keep the previous behaviour for all others.
+- A new feature may need newer firmware. The app then says so for that feature, and everything else keeps working.
+- Support for a firmware version ends only if it cannot be avoided, for example because of a security problem. That needs its own issue, an announcement at least one release ahead, a clear message in the app and a tested way to update.
+
+`tests/released_firmware` contains the source of each supported firmware version. CI builds each of them as a program for the test computer and connects the app to it. Only the sensor, the lamp and the chip are simulated. The camera's actions, photo cache, encrypted connection and wireless update are the released code. Run the same check on Linux or macOS with a C++ compiler and internet access:
+
+```sh
+python scripts/check_camera_compatibility.py
+```
+
+After changing the firmware, raise `FIRMWARE_VERSION` and record it with `python scripts/released_firmware.py`. Never edit or delete the record of a version that was part of an app release. CI rejects that.
+
 ## Translating the interface
 
 English UI messages serve as the translation keys. New languages use a UTF-8 JSON object in `frontend/src/locales/<language-tag>.json`. Use a canonical language tag such as `fr`. The app discovers these files and lists each language by its native name.

@@ -74,7 +74,7 @@ The app publishes each meter as a sensor through MQTT. If you use the Mosquitto 
 
 Home Assistant offers new versions of the app under **Settings**. Everyone receives the same versions. Read the update notes, and create a backup before you update, because an older version may not be able to open data from a newer one. To return to an older version, restore the backup you made before the update.
 
-Camera firmware is updated separately. If an app update includes newer firmware, the app shows **Firmware update available** under **Cameras**. See [Update an installed camera](docs/guides/camera.md#update-an-installed-camera).
+Camera firmware is updated separately. Cameras with firmware 0.1.0-alpha.7 or newer keep working if you skip a firmware update. If an app update includes newer firmware, the app shows **Firmware update available** under **Cameras**. See [Update an installed camera](docs/guides/camera.md#update-an-installed-camera).
 
 For a test installation built directly from a checkout, use the [local installation guide](docs/guides/home-assistant.md). That package uses separate storage and is updated manually.
 

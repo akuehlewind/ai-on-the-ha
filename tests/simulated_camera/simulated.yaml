@@ -1,0 +1,19 @@
+# Runs released camera firmware as a program on this computer. Only the hardware
+# is replaced. The actions, photo cache and network protocols are the released ones.
+packages:
+  firmware: !include firmware.yaml
+esphome:
+  build_flags:
+    - !secret simulated_headers
+esp32: !remove
+psram: !remove
+wifi: !remove
+captive_portal: !remove
+i2c: !remove
+host:
+  mac_address: "02:00:00:00:00:01"
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [esp32_camera, ledc]

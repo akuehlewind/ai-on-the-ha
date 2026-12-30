@@ -1,0 +1,129 @@
+esphome:
+  includes:
+    - capture_cache.h
+  on_boot:
+    priority: -100
+    then:
+      - lambda: meter_capture::capture_cache.setup(id(meter_camera));
+  name: "meter-000000000000"
+  min_version: "2026.11.3"
+  friendly_name: "meter-000000000000"
+  project:
+    name: local.meter-camera
+    version: "0.1.0-alpha.7"
+esp32:
+  board: seeed_xiao_esp32s3
+  flash_size: 8MB
+  framework:
+    type: arduino
+    sdkconfig_options:
+      CONFIG_LWIP_TCP_MSS: "1024"
+psram:
+  mode: octal
+  speed: 40MHz
+logger:
+api:
+  reboot_timeout: 0s
+  encryption:
+    key: !secret api_encryption_key
+  actions:
+    - action: configure_capture
+      supports_response: status
+      variables:
+        period: int
+        flash_percent: int
+        settle_ms: int
+        exposure: int
+        compensation: int
+        gain: int
+      then:
+        - lambda: |-
+            id(meter_settings) = {
+                period <= 0 ? 0 : std::clamp<int>(period, 30, 31536000),
+                std::clamp<int>(flash_percent, 0, 0),
+                std::clamp<int>(settle_ms, 0, 2000),
+                std::clamp<int>(exposure, -1, 1200),
+                std::clamp<int>(compensation, -2, 2),
+                std::clamp<int>(gain, -1, 30)};
+        - api.respond:
+            success: !lambda return period <= 0 || meter_capture::capture_cache.available();
+            error_message: "Photo cache unavailable"
+    - action: latest_capture
+      supports_response: only
+      then:
+        - api.respond:
+            data: !lambda |-
+              auto &cache = meter_capture::capture_cache;
+              root["id"] = cache.id();
+              root["size"] = cache.size();
+              root["age_ms"] = cache.age();
+    - action: read_capture_chunk
+      supports_response: only
+      variables:
+        frame_id: string
+        offset: int
+      then:
+        - api.respond:
+            data: !lambda |-
+              root["data"] = meter_capture::capture_cache.read(frame_id, offset);
+globals:
+  - id: meter_settings
+    type: std::array<int, 6>
+    restore_value: true
+    initial_value: '{0, 0, 750, -1, 0, -1}'
+  - id: next_flash_percent
+    type: int
+    initial_value: '0'
+interval:
+  - interval: 250ms
+    then:
+      - lambda: meter_capture::capture_cache.tick(id(meter_camera), id(meter_settings)[0]);
+ota:
+  - platform: esphome
+    encryption:
+      key: !secret api_encryption_key
+wifi:
+  reboot_timeout: 0s
+  power_save_mode: none
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "meter-000000000000-fallback"
+    password: !secret fallback_password
+captive_portal:
+esp32_camera:
+  id: meter_camera
+  name: "meter-000000000000 camera"
+  external_clock:
+    pin: GPIO10
+    frequency: 20MHz
+  i2c_id: camera_i2c
+  data_pins: [GPIO15, GPIO17, GPIO18, GPIO16, GPIO14, GPIO12, GPIO11, GPIO48]
+  vsync_pin: GPIO38
+  href_pin: GPIO47
+  pixel_clock_pin: GPIO13
+  resolution: 1600x1200
+  jpeg_quality: 18
+  max_framerate: 1 fps
+  idle_framerate: 0 fps
+  capture_delay: 750ms
+  frame_buffer_count: 1
+  frame_buffer_location: PSRAM
+  vertical_flip: false
+  horizontal_mirror: false
+  on_capture_start:
+    then:
+      - lambda: |-
+          meter_capture::capture_cache.exposure_started();
+          meter_capture::apply_sensor_settings(id(meter_camera), id(meter_settings));
+  on_capture_end:
+    then:
+      - lambda: meter_capture::capture_cache.exposure_finished();
+i2c:
+  - id: camera_i2c
+    sda: GPIO40
+    scl: GPIO39
+    scan: false
+
+# Required keys in the adjacent ESPHome secrets file:
+# wifi_ssid, wifi_password, api_encryption_key, fallback_password
