@@ -391,6 +391,8 @@ test.describe("Language preference", () => {
   test("switches without losing input and persists an override", async ({
     page,
   }) => {
+    // Scheduled photos of this unreachable camera fail at any time. Keep their result pending.
+    await page.route("**/api/v1/jobs/*", () => {});
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("lang", "de-DE");
     await page
