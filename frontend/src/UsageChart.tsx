@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { BusyStatus } from "./BusyStatus";
 import { OverviewDatePicker, usageCalendarLocale } from "./OverviewDatePicker";
-import { locale, reading, t } from "./i18n";
+import { liters, locale, reading, t } from "./i18n";
 import type { components } from "./generated-api";
 
 type Meter = components["schemas"]["MeterOut"];
@@ -130,11 +130,13 @@ function Bars({
   data,
   period,
   unit,
+  showLiters,
   compact = false,
 }: {
   data: Usage;
   period: Period;
   unit: string;
+  showLiters: boolean;
   compact?: boolean;
 }) {
   const [hovered, setHovered] = useState<number>();
@@ -176,7 +178,10 @@ function Bars({
     const amount =
       bucket.amount == null
         ? t("No readings")
-        : reading(bucket.amount) + " " + unit;
+        : reading(bucket.amount) +
+          " " +
+          unit +
+          (showLiters ? ` · ${liters(bucket.amount)}\u00a0L` : "");
     return label + " · " + amount;
   }
   return (
@@ -265,6 +270,7 @@ export function UsageChart({
 }) {
   const [usage, setUsage] = useState<Usage>();
   const [failed, setFailed] = useState(false);
+  const showLiters = meter.quantity === "water" && meter.unit === "m³";
   useEffect(() => {
     let current = true;
     setUsage(undefined);
@@ -285,8 +291,15 @@ export function UsageChart({
       <header>
         {heading}
         <strong className="usage-amount">
-          {usage?.amount == null ? "—" : reading(usage.amount)}{" "}
-          <small>{meter.unit}</small>
+          <span>
+            <span>{usage?.amount == null ? "—" : reading(usage.amount)}</span>{" "}
+            <small>{meter.unit}</small>
+          </span>
+          {showLiters && usage?.amount != null && (
+            <small className="usage-liters">
+              <span>{liters(usage.amount)}</span> <span>L</span>
+            </small>
+          )}
         </strong>
       </header>
       {children}
@@ -296,6 +309,7 @@ export function UsageChart({
           data={usage}
           period={period}
           unit={meter.unit}
+          showLiters={showLiters}
           compact
         />
       ) : (

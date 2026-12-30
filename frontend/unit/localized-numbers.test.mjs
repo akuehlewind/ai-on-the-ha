@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  formatLiters,
   formatReading,
   normalizeReading,
   readingPattern,
@@ -46,4 +47,18 @@ test("meter readings retain exact digits through localized entry and display", (
     );
   }
   assert.equal(normalizeReading("?", "de"), "?");
+});
+
+test("cubic meters are shown as rounded liters", () => {
+  for (const [value, shown] of [
+    ["0", "0"],
+    ["0.0004", "0,4"],
+    ["0.0099", "9,9"],
+    ["0.0340", "34"],
+    ["0.2347", "235"],
+    ["12.3456", "12\u202f346"],
+  ])
+    assert.equal(formatLiters(value, "de"), shown);
+  assert.equal(formatLiters("0.0084", "en"), "8.4");
+  assert.equal(formatLiters("12.3456", "en"), "12\u202f346");
 });

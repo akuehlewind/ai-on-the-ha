@@ -756,6 +756,11 @@ test("overview cards reserve equal chart space in every data state", async ({
   await expect(cards).toHaveCount(4);
   await expect(cards.nth(0).locator(".usage-amount")).toContainText("1.25");
   await expect(cards.nth(1).locator(".usage-amount")).toContainText("0");
+  await expect(cards.nth(0).locator(".usage-liters")).toHaveText(
+    "1\u202f250 L",
+  );
+  // Gas is billed by volume or energy, so liters only help for water.
+  await expect(cards.nth(1).locator(".usage-liters")).toHaveCount(0);
   await expect(cards.nth(2).getByRole("status")).toHaveText(
     "No consumption data yet",
   );
@@ -811,7 +816,9 @@ test("overview cards reserve equal chart space in every data state", async ({
   };
   const desktop = await verifyGeometry();
   await cards.first().locator(".bars button").first().hover();
-  await expect(cards.first().locator(".plot-top")).toContainText("1.25");
+  await expect(cards.first().locator(".plot-top")).toContainText(
+    "1.25 m³ · 1\u202f250\u00a0L",
+  );
   await expect(cards.first().locator(".plot-top")).toHaveCSS("opacity", "1");
   expect(await verifyGeometry()).toEqual(desktop);
   await cards.first().locator(".usage-amount").hover();

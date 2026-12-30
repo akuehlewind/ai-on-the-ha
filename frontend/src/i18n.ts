@@ -2,7 +2,7 @@ import { deApp } from "./deApp";
 import { deSetup } from "./deSetup";
 import { deFirmware } from "./deFirmware";
 import { deApi } from "./deApi";
-import { formatReading } from "./localizedNumbers";
+import { formatLiters, formatReading } from "./localizedNumbers";
 
 type Catalog = Record<string, string>;
 const german: Catalog = { ...deSetup, ...deApi, ...deFirmware, ...deApp };
@@ -128,4 +128,8 @@ export function t(source: string, params: Record<string, unknown> = {}) {
 
 export function reading(value: string) {
   return formatReading(value, locale);
+}
+
+export function liters(cubicMeters: string) {
+  return formatLiters(cubicMeters, locale);
 }

@@ -640,6 +640,29 @@ button.card-action:focus-visible,
   font-size: 13px;
   letter-spacing: 0;
 }
+/* Numbers and units share columns. The two rows match the meter name and its
+   subtitle in IconHeading. */
+.usage-amount:has(.usage-liters) {
+  display: grid;
+  grid-template: 22px 16px / auto auto;
+  align-items: baseline;
+  column-gap: 5px;
+  line-height: 22px;
+}
+.usage-amount:has(.usage-liters) > * {
+  display: contents;
+}
+.usage-amount:has(.usage-liters) > span > * {
+  position: relative;
+  top: -3px;
+}
+.usage-amount:has(.usage-liters) > * > :last-child {
+  text-align: start;
+}
+.usage-amount .usage-liters {
+  font-weight: 400;
+  line-height: 16px;
+}
 .usage-card .bars i {
   background: var(--chart-fill);
 }

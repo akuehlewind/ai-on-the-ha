@@ -60,6 +60,20 @@ export function formatReading(value: string, locale: string) {
   );
 }
 
+// Rounded for reading at a glance. The exact amount is always shown next to it.
+export function formatLiters(cubicMeters: string, locale: string) {
+  const liters = Number(cubicMeters) * 1000;
+  return new Intl.NumberFormat(locale, {
+    maximumFractionDigits: Math.abs(liters) < 10 ? 1 : 0,
+  })
+    .formatToParts(liters)
+    .map(({ type, value }) =>
+      // A point or comma would look like a decimal separator beside the m³ value.
+      type === "group" ? "\u202f" : value,
+    )
+    .join("");
+}
+
 export function normalizeReading(value: string, locale: string) {
   const { inputs, inputSeparators } = symbols(locale);
   return [...value]
