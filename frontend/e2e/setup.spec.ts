@@ -177,6 +177,13 @@ test("USB onboarding opens a device-specific build and supports download without
       json: [{ device_id: "saved-camera", ssid: "Saved network" }],
     }),
   );
+  // Searching the real network can take longer than this test waits.
+  await page.route("**/api/v1/devices/*/discover", (route) =>
+    route.fulfill({
+      status: 404,
+      json: { error: { code: "not_found", message: "Camera not found." } },
+    }),
+  );
   let posts = 0;
   let buildState = "idle";
   let installState = "uploading";
