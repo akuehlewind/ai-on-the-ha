@@ -14,7 +14,7 @@ If the camera is turned or moved later, the app aligns new photos with the saved
 
 ## Camera in another network
 
-The app contacts cameras only in the home networks your Home Assistant is connected to. It detects these by itself, so you usually don't need to set anything.
+The app contacts cameras only in the home networks your Home Assistant is connected to. It detects these by itself, so you usually don't need to set anything. For this, the app has read access to system information of Home Assistant and only requests the network settings and the MQTT broker.
 
 If your camera is in another network, or the app asks you to allow the camera network, open the **Configuration** tab and show the unused optional settings. Enter the network in `camera_networks`. If the address of the camera starts with `192.168.20.`, for example, enter `192.168.20.0/24`. To allow a single camera with a reserved address, enter that address followed by `/32`. Separate several networks with commas. Save and restart the app.
 
@@ -35,6 +35,8 @@ The app stores photos, readings and camera keys in its data directory. Home Assi
 ## Light and picture
 
 You usually don't need to change anything here. To adjust the light or the picture, open **Meter settings → Light and picture**. When you release a slider, the app takes a trial photo and reads the meter again. Choose **Save settings** to keep the change. Adjustable light intensity requires camera firmware 0.1.0-alpha.2 or later.
+
+Photos that are too dark are brightened before they are read. If a scheduled photo still cannot be read, the app takes up to two more with different light. Light that helps several times in a row is kept, unless you chose the current light yourself. See the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#light-and-picture).
 
 ## Updates
 
