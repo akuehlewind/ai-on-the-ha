@@ -963,6 +963,66 @@ def test_calendar_consumption_uses_local_days_and_months():
     assert [bucket.amount for bucket in data.buckets[:4]] == [None, "2", "1", None]
 
 
+def test_consumption_across_a_period_boundary_is_counted_once(tmp_path):
+    from decimal import Decimal
+
+    from backend.app.store import Store
+
+    app = create_app(Settings(data_dir=tmp_path, api_token="secret", worker_enabled=False))
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        _, meter = setup(client)
+        store = Store(tmp_path / "meter.sqlite3")
+
+        def record(at, value, reset=False):
+            event = store.uid()
+            store.execute(
+                "INSERT INTO baseline_events VALUES(?,?,?,?,?)",
+                (event, meter.split("/")[-1], value, "Manual reading", at),
+            )
+            if reset:
+                store.execute("INSERT INTO reading_resets VALUES(?)", (event,))
+
+        def usage(period, on):
+            query = {"period": period, "on": on, "zone": "Europe/Berlin"}
+            response = client.get(meter + "/usage", params=query)
+            response.raise_for_status()
+            data = response.json()
+            amounts = [Decimal(b["amount"]) for b in data["buckets"] if b["amount"] is not None]
+            assert sum(amounts) == Decimal(data["amount"] or 0)
+            return data
+
+        # Stored in UTC, one hour behind the local time used for the periods.
+        record("2024-12-30T12:00:00Z", "100.0000")
+        record("2024-12-31T22:10:00Z", "100.4189")
+        assert usage("day", "2025-01-01")["amount"] is None
+        record("2025-01-01T00:36:00Z", "100.4273")
+        record("2025-01-01T00:41:00Z", "100.4273")
+        record("2025-01-01T04:05:00Z", "100.5000")
+
+        day = usage("day", "2025-01-01")
+        assert day["amount"] == "0.0811"
+        assert {i: b["amount"] for i, b in enumerate(day["buckets"]) if b["amount"]} == {
+            1: "0.0084",
+            5: "0.0727",
+        }
+        # A long gap counts where it ends, in every view and only once.
+        assert usage("day", "2024-12-30")["amount"] is None
+        assert usage("day", "2024-12-31")["amount"] == "0.4189"
+        assert usage("week", "2025-01-01")["amount"] == "0.5000"
+        assert usage("month", "2024-12-01")["amount"] == "0.4189"
+        assert usage("month", "2025-01-01")["amount"] == "0.0811"
+        assert usage("year", "2024-01-01")["amount"] == "0.4189"
+        assert usage("year", "2025-01-01")["amount"] == "0.0811"
+
+        # A deliberate correction is no consumption, also right after midnight.
+        record("2025-01-02T00:10:00Z", "250", reset=True)
+        assert usage("day", "2025-01-02")["amount"] is None
+        # A reading below the previous one is skipped across midnight as well.
+        record("2025-01-03T00:10:00Z", "240")
+        lower = usage("day", "2025-01-03")
+        assert lower["amount"] is None and lower["skipped"] == 1
+
+
 def test_camera_reachability_checks_identity_and_configured_network(tmp_path, monkeypatch):
     from backend.app import api
     from backend.app.builds import hostname

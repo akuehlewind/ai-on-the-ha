@@ -73,7 +73,11 @@ def summarize_buckets(rows: list[dict], buckets: list[Bucket], start: int, end: 
     for row in rows:
         at = row["at"]
         timestamp = int(datetime.fromisoformat(at).timestamp())
-        if not start <= timestamp <= end:
+        if timestamp > end:
+            continue
+        if timestamp < start:
+            # Only the starting point for the first change in this period.
+            previous = None if row["value"] is None else (Decimal(row["value"]), at)
             continue
         if row["value"] is None:
             previous = None

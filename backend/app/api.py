@@ -2970,13 +2970,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ).strftime("%Y-%m-%dT%H:%M:%SZ")
         rows = store.rows(
             """
-            SELECT COALESCE(c.created_at,b.created_at) AS at,b.value,s.event_id IS NOT NULL AS reset
-            FROM baseline_events b LEFT JOIN reading_reviews r ON r.event_id=b.id
-            LEFT JOIN captures c ON r.capture_id=c.id
-            LEFT JOIN reading_resets s ON s.event_id=b.id
-            WHERE b.meter_id=? AND COALESCE(c.created_at,b.created_at)>=?
-              AND COALESCE(c.created_at,b.created_at)<?
-            ORDER BY at,b.rowid
+            WITH readings AS (
+                SELECT COALESCE(c.created_at,b.created_at) AS at,b.value,
+                    s.event_id IS NOT NULL AS reset,b.rowid AS sequence
+                FROM baseline_events b LEFT JOIN reading_reviews r ON r.event_id=b.id
+                LEFT JOIN captures c ON r.capture_id=c.id
+                LEFT JOIN reading_resets s ON s.event_id=b.id
+                WHERE b.meter_id=?
+            )
+            SELECT at,value,reset FROM readings
+            WHERE at>=COALESCE((SELECT max(at) FROM readings WHERE at<?),'') AND at<?
+            ORDER BY at,sequence
             """,
             (meter_id, start, stop),
         )
