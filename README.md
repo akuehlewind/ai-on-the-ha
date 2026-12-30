@@ -10,9 +10,9 @@
 
 [![Checks](https://github.com/akuehlewind/ai-on-the-ha/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/akuehlewind/ai-on-the-ha/actions/workflows/check.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Release status: experimental alpha](https://img.shields.io/badge/status-experimental%20alpha-orange)](docs/guides/releasing.md)
+[![Project status: early stage](https://img.shields.io/badge/status-early%20stage-orange)](docs/guides/releasing.md)
 
-**Experimental alpha.** The project is at an early stage and looking for testers. Compare the readings with your physical meter, and don't rely on them for billing. See the [add-on changelog](ai_on_the_ha/CHANGELOG.md) for the version offered in Home Assistant and what changed.
+**Early stage.** The project is still young and looking for testers. Compare the readings with your physical meter, and don't rely on them for billing. See the [add-on changelog](ai_on_the_ha/CHANGELOG.md) for the version offered in Home Assistant and what changed.
 
 **Other installation options:** [Docker Compose and Proxmox VE](#start-with-docker-compose).
 
@@ -72,7 +72,7 @@ The app publishes each meter as a sensor through MQTT. If you use the Mosquitto 
 
 ### Updates
 
-Home Assistant offers new versions of the app under **Settings**. During the alpha phase everyone receives the same versions. Read the update notes, and create a backup before you update, because an older version may not be able to open data from a newer one. To return to an older version, restore the backup you made before the update.
+Home Assistant offers new versions of the app under **Settings**. Everyone receives the same versions. Read the update notes, and create a backup before you update, because an older version may not be able to open data from a newer one. To return to an older version, restore the backup you made before the update.
 
 Camera firmware is updated separately. If an app update includes newer firmware, the app shows **Firmware update available** under **Cameras**. See [Update an installed camera](docs/guides/camera.md#update-an-installed-camera).
 

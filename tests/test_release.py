@@ -3,7 +3,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from packaging.version import Version
+
 import scripts.prepare_release as release
+from backend.app import builds
+from backend.app.native_camera import supports_autonomous_capture
+from backend.app.updates import supports_dimming
 
 
 class ReleasePreparationTests(unittest.TestCase):
@@ -94,6 +99,17 @@ class ReleasePreparationTests(unittest.TestCase):
             self.assertIn("## 1.2.1", changelog)
             self.assertIn("## 1.2.0", changelog)
             self.assertIn("Already released change.", changelog)
+
+    def test_plain_versions_follow_the_alpha_versions(self):
+        ordered = ["0.1.0-alpha.9", "0.1.0-alpha.12", "0.1.0", "0.1.1", "0.1.10", "0.2.0"]
+        self.assertEqual(sorted(reversed(ordered), key=Version), ordered)
+        for version in ordered:
+            self.assertRegex(version, release.VERSION_RE)
+        with patch.object(builds, "FIRMWARE_VERSION", "0.1.0"):
+            self.assertTrue(builds.newer_than("0.1.0-alpha.7"))
+            self.assertFalse(builds.newer_than("0.1.0"))
+        self.assertTrue(supports_autonomous_capture("0.1.0"))
+        self.assertTrue(supports_dimming("0.1.0"))
 
     def test_rejects_bad_repository_and_version(self):
         with tempfile.TemporaryDirectory() as temporary:
