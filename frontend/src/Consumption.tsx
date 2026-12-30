@@ -41,12 +41,22 @@ type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
 function ReadingPhoto({
   meter,
   captureId,
+  revision,
   api,
+  state,
+  onReady,
+  onFailed,
 }: {
   meter: Meter;
   captureId: string;
+  revision: number;
   api: Api;
+  /** A newer photo loads out of sight and then fades in over the old one. */
+  state?: "loading" | "entering";
+  onReady?: () => void;
+  onFailed?: () => void;
 }) {
+  const [areasDone, setAreasDone] = useState(false);
   const [size, setSize] = useState<{ width: number; height: number }>();
   const [overlay, setOverlay] = useState<{
     regions: Schema["ProfileOut"]["regions"];
@@ -58,8 +68,9 @@ function ReadingPhoto({
     outline: Schema["PhotoSection"] | null;
   } | null>();
   useEffect(() => {
-    if (!meter.profile_revision) {
+    if (!revision) {
       setFit(null);
+      setAreasDone(true);
       return;
     }
     const controller = new AbortController();
@@ -69,10 +80,7 @@ function ReadingPhoto({
         `/meters/${meter.id}/profile`,
         options,
       );
-      if (
-        profile.revision !== meter.profile_revision ||
-        !profile.regions.length
-      ) {
+      if (profile.revision !== revision || !profile.regions.length) {
         setFit(null);
         return;
       }
@@ -109,22 +117,35 @@ function ReadingPhoto({
       if (!controller.signal.aborted)
         setOverlay({ regions: profile.regions, transform });
     }
-    void loadAreas().catch(() => {
-      if (controller.signal.aborted) return;
-      setOverlay(undefined);
-      // Keep a fit that was found, but never wait for one that will not come.
-      setFit((current) => current ?? null);
-    });
+    void loadAreas()
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setOverlay(undefined);
+        // Keep a fit that was found, but never wait for one that will not come.
+        setFit((current) => current ?? null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAreasDone(true);
+      });
     return () => controller.abort();
-  }, [api, captureId, meter.id, meter.profile_revision]);
+  }, [api, captureId, meter.id, revision]);
   const view =
     size &&
     (meter.photo_view
       ? limitView(meter.photo_view, size)
       : fit && viewOfMeter(fit.outline, fit.areas, size));
   const waiting = !!size && !meter.photo_view && fit === undefined;
+  const ready = !!size && areasDone && !waiting;
+  useEffect(() => {
+    if (ready) onReady?.();
+  }, [ready]);
   return (
-    <div className="reading-photo" style={{ aspectRatio: stageRatio }}>
+    <div
+      className="reading-photo"
+      data-state={state}
+      aria-hidden={state === "loading" || undefined}
+      style={{ aspectRatio: stageRatio }}
+    >
       <div
         className="image-surface"
         style={{
@@ -132,7 +153,7 @@ function ReadingPhoto({
           visibility: waiting ? "hidden" : undefined,
         }}
       >
-        <Photo id={captureId} load={api} onSize={setSize} />
+        <Photo id={captureId} load={api} onSize={setSize} onFailed={onFailed} />
         {size && overlay && (
           <svg
             className="reading-photo-areas"
@@ -166,6 +187,69 @@ function ReadingPhoto({
         )}
       </div>
     </div>
+  );
+}
+
+const photoFade = 300;
+
+function LatestPhoto({
+  meter,
+  captureId,
+  api,
+}: {
+  meter: Meter;
+  captureId: string;
+  api: Api;
+}) {
+  const latest = {
+    captureId,
+    at: meter.last_capture_at,
+    revision: meter.profile_revision,
+    key: `${captureId}/${meter.profile_revision}`,
+  };
+  const [shown, setShown] = useState(latest);
+  const [next, setNext] = useState<typeof latest>();
+  const [entering, setEntering] = useState(false);
+  const [failed, setFailed] = useState("");
+  useEffect(() => {
+    // One photo at a time, so that a slow one still gets its turn.
+    if (!next && latest.key !== shown.key && latest.key !== failed)
+      setNext(latest);
+  }, [latest.key, next, shown, failed]);
+  useEffect(() => {
+    if (!next || !entering) return;
+    const timer = window.setTimeout(() => {
+      setShown(next);
+      setNext(undefined);
+      setEntering(false);
+    }, photoFade);
+    return () => window.clearTimeout(timer);
+  }, [next, entering]);
+  const { at } = entering && next ? next : shown;
+  return (
+    <section
+      className="panel latest-meter-photo"
+      aria-label={t("Latest meter photo")}
+    >
+      {[shown, ...(next ? [next] : [])].map((photo) => (
+        <ReadingPhoto
+          key={photo.key}
+          meter={meter}
+          captureId={photo.captureId}
+          revision={photo.revision}
+          api={api}
+          {...(photo === next && {
+            state: entering ? "entering" : "loading",
+            onReady: () => setEntering(true),
+            onFailed: () => {
+              setFailed(photo.key);
+              setNext(undefined);
+            },
+          })}
+        />
+      ))}
+      {at && <PhotoTimestamp at={at} />}
+    </section>
   );
 }
 
@@ -249,20 +333,11 @@ export function Consumption({
           )}
         </section>
         {meter.last_capture_id ? (
-          <section
-            className="panel latest-meter-photo"
-            aria-label={t("Latest meter photo")}
-          >
-            <ReadingPhoto
-              key={`${meter.id}/${meter.last_capture_id}/${meter.profile_revision}`}
-              meter={meter}
-              captureId={meter.last_capture_id}
-              api={api}
-            />
-            {meter.last_capture_at && (
-              <PhotoTimestamp at={meter.last_capture_at} />
-            )}
-          </section>
+          <LatestPhoto
+            meter={meter}
+            captureId={meter.last_capture_id}
+            api={api}
+          />
         ) : (
           <section className="panel">
             <h2>{t("Latest meter photo")}</h2>

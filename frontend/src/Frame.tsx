@@ -228,9 +228,11 @@ export function Photo({
   load,
   showStatus = false,
   onSize,
+  onFailed,
 }: {
   showStatus?: boolean;
   onSize?: (size: { width: number; height: number }) => void;
+  onFailed?: () => void;
   id?: string | null;
   path?: string;
   alt?: string;
@@ -240,25 +242,27 @@ export function Photo({
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setFailed(false);
-    set("");
-    if (!id && !path) return;
-    let alive = true,
-      url = "";
+    if (!id && !path) {
+      set("");
+      return;
+    }
+    // The previous photo stays visible until the new one can replace it.
+    let alive = true;
     load(path ?? "/captures/" + id + "/image")
       .then((blob) => {
-        if (alive) {
-          url = URL.createObjectURL(blob);
-          set(url);
-        }
+        if (alive) set(URL.createObjectURL(blob));
       })
       .catch(() => {
-        if (alive) setFailed(true);
+        if (!alive) return;
+        set("");
+        setFailed(true);
+        onFailed?.();
       });
     return () => {
       alive = false;
-      if (url) URL.revokeObjectURL(url);
     };
   }, [id, path, load]);
+  useEffect(() => () => URL.revokeObjectURL(src), [src]);
   return src ? (
     <img
       className="camera-photo"

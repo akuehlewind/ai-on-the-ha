@@ -669,6 +669,7 @@ button.card-action:focus-visible,
 }
 .usage-card .bars i {
   background: var(--chart-fill);
+  transition: height 300ms ease-in-out;
 }
 .compact-plot .bars {
   height: 145px;
@@ -1809,6 +1810,7 @@ img.brand-mark {
   cursor: default;
 }
 @media (prefers-reduced-motion: reduce) {
+  .usage-card .bars i,
   .capture-interval-select,
   .capture-interval-trigger,
   .capture-interval-trigger svg {

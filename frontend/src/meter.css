@@ -143,6 +143,20 @@
   overflow: hidden;
   background: #1b292b;
 }
+/* The timestamp follows both photos and stays on top of them. */
+.reading-photo[data-state] {
+  position: absolute;
+  inset: 0;
+  transition: opacity 300ms ease-in-out;
+}
+.reading-photo[data-state="loading"] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-photo[data-state] {
+    transition: none;
+  }
+}
 .reading-photo-areas :is(rect, ellipse) {
   vector-effect: non-scaling-stroke;
   stroke-width: 1.5px;

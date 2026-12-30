@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { BusyStatus } from "./BusyStatus";
 import { OverviewDatePicker, usageCalendarLocale } from "./OverviewDatePicker";
 import { liters, locale, reading, t } from "./i18n";
+import { useLiveData } from "./useLiveData";
 import type { components } from "./generated-api";
 
 type Meter = components["schemas"]["MeterOut"];
@@ -268,31 +269,15 @@ export function UsageChart({
   children?: ReactNode;
   readingVersion?: number;
 }) {
-  const [usage, setUsage] = useState<Usage>();
-  const [failed, setFailed] = useState(false);
+  const { data: usage, error } = useLiveData(
+    useCallback(
+      () => load(`/meters/${meter.id}/usage?${query}`),
+      [load, meter.id, query],
+    ),
+    [meter.baseline_id, meter.baseline_at, readingVersion].join("/"),
+  );
+  const failed = !!error;
   const showLiters = meter.quantity === "water" && meter.unit === "m³";
-  useEffect(() => {
-    let current = true;
-    setUsage(undefined);
-    setFailed(false);
-    void load(`/meters/${meter.id}/usage?${query}`)
-      .then((result) => {
-        if (current) setUsage(result);
-      })
-      .catch(() => {
-        if (current) setFailed(true);
-      });
-    return () => {
-      current = false;
-    };
-  }, [
-    load,
-    query,
-    meter.id,
-    meter.baseline_id,
-    meter.baseline_at,
-    readingVersion,
-  ]);
   return (
     <>
       <header>

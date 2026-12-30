@@ -1,4 +1,11 @@
-import { Fragment, useEffect, useId, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { BusyStatus } from "./BusyStatus";
 import { AlertBanner } from "./AlertBanner";
@@ -7,6 +14,7 @@ import { InlineEditAction, InlineEditTrigger } from "./InlineEditValue";
 import { Modal } from "./Modal";
 import { locale, reading, t } from "./i18n";
 import { normalizeReading, readingPattern } from "./localizedNumbers";
+import { useLiveData } from "./useLiveData";
 import type { components } from "./generated-api";
 
 type Schema = components["schemas"];
@@ -33,36 +41,33 @@ export function ReadingHistory({
   const path = `/meters/${meterId}/baseline-events`;
   const historyPath = `/meters/${meterId}/baseline-history`;
   const [page, setPage] = useState(0);
-  const [data, setData] = useState<Schema["BaselineGroupList"]>();
-  const [reload, setReload] = useState(0);
-  const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState<string>();
   const [value, setValue] = useState("");
   const [deleting, setDeleting] = useState<Entry>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // New readings wait, so that they never move the row that is being edited.
+  const shownVersion = useRef(version);
+  if (editing === undefined && !deleting) shownVersion.current = version;
+  const {
+    data,
+    error: loadError,
+    reload,
+  } = useLiveData(
+    useCallback(
+      () =>
+        api<Schema["BaselineGroupList"]>(
+          `${historyPath}?limit=${pageSize}&offset=${page * pageSize}`,
+        ),
+      [api, historyPath, page],
+    ),
+    shownVersion.current,
+  );
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
 
   useEffect(() => {
-    let active = true;
-    setLoadError("");
-    setData(undefined);
-    void api<Schema["BaselineGroupList"]>(
-      `${historyPath}?limit=${pageSize}&offset=${page * pageSize}`,
-    )
-      .then((result) => {
-        if (!active) return;
-        const lastPage = Math.max(0, Math.ceil(result.total / pageSize) - 1);
-        if (page > lastPage) setPage(lastPage);
-        else setData(result);
-      })
-      .catch((failure: Error) => {
-        if (active) setLoadError(failure.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [api, historyPath, page, reload, version]);
+    if (data && page >= pages) setPage(pages - 1);
+  }, [data, page, pages]);
 
   async function mutate(id: string, request: RequestInit) {
     if (busy) return;
@@ -70,9 +75,9 @@ export function ReadingHistory({
     setError("");
     try {
       await api(`${path}/${id}`, request);
+      await reload();
       setEditing(undefined);
       setDeleting(undefined);
-      setReload((count) => count + 1);
       changed();
     } catch (failure) {
       setError((failure as Error).message);
@@ -84,8 +89,8 @@ export function ReadingHistory({
   return (
     <section className="panel logbook" aria-label={title}>
       <h2>{title}</h2>
-      {loadError ? (
-        <AlertBanner kind="danger" message={loadError} />
+      {!data && loadError ? (
+        <AlertBanner kind="danger" message={loadError.message} />
       ) : !data ? (
         <p>
           <BusyStatus label={t("Loading readings…")} />

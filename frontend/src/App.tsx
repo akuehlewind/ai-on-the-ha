@@ -150,6 +150,8 @@ function retainDraftDigits(
     return unchangedRegions(lowerDials(previous.profile), lowerDials(profile));
   });
 }
+const photoPath = (captureId: string, orientation: string) =>
+  `/captures/${captureId}/image?${orientation}`;
 /** Ends waiting with an error when a request gets no answer. */
 function withDeadline<T>(request: Promise<T>, seconds: number) {
   let timer = 0;
@@ -411,6 +413,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     flip_horizontal: String(flipHorizontal),
     flip_vertical: String(flipVertical),
   }).toString();
+  const orientationQueryRef = useRef(orientationQuery);
+  orientationQueryRef.current = orientationQuery;
+  // The next photo is loaded before it replaces the one on screen.
+  const preparedPhoto = useRef<{ path: string; url: string } | null>(null);
   const [orientationPreview, setOrientationPreview] = useState(0);
   // A changed light also changes what can be read, so all checks use its trial photo.
   const trialReady =
@@ -699,6 +705,33 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         const currentCaptures = cs.items.filter(
           (c) => c.current_camera !== false,
         );
+        const newest = currentCaptures[0]?.id;
+        if (
+          latest &&
+          newest &&
+          initiallySelected &&
+          newest !== initiallySelected &&
+          !dirtyRef.current &&
+          !regionDraftRef.current
+        ) {
+          const path = photoPath(newest, orientationQueryRef.current);
+          const url = await api<Blob>(path)
+            .then(async (blob) => {
+              const url = URL.createObjectURL(blob);
+              const photo = new Image();
+              photo.src = url;
+              await photo.decode().catch(() => undefined);
+              return url;
+            })
+            .catch(() => "");
+          if (!current() || activeCaptureRef.current !== initiallySelected) {
+            if (url) URL.revokeObjectURL(url);
+            return;
+          }
+          if (preparedPhoto.current)
+            URL.revokeObjectURL(preparedPhoto.current.url);
+          preparedPhoto.current = url ? { path, url } : null;
+        }
         const pinned = dirtyRef.current || regionDraftRef.current;
         setCaptures((previous) => {
           const photo =
@@ -1160,11 +1193,19 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       setImage("");
       return;
     }
-    if (!turnRef.current) setImage("");
+    const rawPath = photoPath(activeCapture, orientationQuery);
+    const prepared = preparedPhoto.current;
+    preparedPhoto.current = null;
+    if (prepared) {
+      if (prepared.path === rawPath && !alignmentPath) url = prepared.url;
+      else URL.revokeObjectURL(prepared.url);
+    }
+    if (url) setImage(url);
+    else if (!turnRef.current) setImage("");
     setLoadedImage("");
     setRegistration(undefined);
+    if (url) return () => URL.revokeObjectURL(url);
     let cancelled = false;
-    const rawPath = `/captures/${activeCapture}/image?${orientationQuery}`;
     const controller = new AbortController();
     const options = { signal: controller.signal };
     const loadImage = async () => {
