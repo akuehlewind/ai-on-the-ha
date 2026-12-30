@@ -36,6 +36,8 @@ Build percentages are estimates based on compiler milestones, elapsed time and t
 
 App and camera firmware have separate versions. After an app update that includes newer firmware, a paired camera under **Cameras** shows **Firmware update available**. Choose **Update** to build the firmware on your server and send it over Wi-Fi. The update runs on the server and the card shows its progress, so you can open another page or close the browser. The app asks for the Wi-Fi details only if none are saved. If an update fails, the card shows the reason and offers **Try again**. The camera keeps its pairing, and your meters, readings and photos stay on the server. Keep the camera powered until the app confirms the new version and a valid photo.
 
+With MQTT, the update also appears in Home Assistant under **Settings → Updates**. You can install it there if the Wi-Fi details are saved in the app. Several requested cameras are updated one after the other.
+
 The wireless transfer stops after 180 seconds. If it fails, check the camera's connection before retrying. A camera that no longer responds needs installation over USB.
 
 ### Update firmware older than 0.1.0-alpha.7 over USB

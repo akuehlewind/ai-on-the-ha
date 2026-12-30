@@ -48,6 +48,8 @@ Photos that are too dark are brightened before they are read. If a scheduled pho
 
 **Camera:** App updates leave the camera firmware unchanged. If newer firmware is included, a camera shows **Firmware update available** under **Cameras**. Choose **Update**. Your server builds the firmware and sends it over Wi-Fi. Keep the camera powered until the app confirms the new version. If the transfer fails and the camera no longer responds, install the firmware over USB. Replace firmware older than 0.1.0-alpha.7 over USB once, as described in the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#update-firmware-older-than-010-alpha7-over-usb).
 
+With MQTT, each camera also has an update entity in Home Assistant. Available firmware appears under **Settings → Updates**, where you can install it, follow the progress or skip the version. Installing it there requires saved Wi-Fi details in the app. If an update fails, the camera card in the app shows the reason. Without MQTT, updates are shown only in the app.
+
 **Automatic updates** for cameras are off by default. Test a manual update first. They need your Wi-Fi details, which are stored in a plain text file in the app data directory and can be part of backups. Choose a daily start time and check the time zone. The update can start within the following hour, but not after midnight. If you remove the saved Wi-Fi details, scheduled updates stop.
 
 ## Language

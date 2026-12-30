@@ -40,7 +40,7 @@ Published app images contain the firmware generator and the compiler. They conta
 4. On a physical board, install the previously released firmware and update it over Wi-Fi from the app. The upload has a limit of 180 seconds. Check that the camera reconnects, reports the new version and returns a photo, and that its pairing, readings and settings are unchanged. Verify USB recovery as well.
 5. State in the update notes that cameras need a firmware update, what it changes and whether USB may be required.
 
-After installing the app update, users see **Firmware update available** for each eligible paired camera and start the update there. Cameras with **Automatic updates** enabled update at their scheduled time. Installing the app update alone does not change a camera.
+After installing the app update, users see **Firmware update available** for each eligible paired camera and start the update there. With MQTT, Home Assistant lists the same updates under **Settings → Updates**. Cameras with **Automatic updates** enabled update at their scheduled time. Installing the app update alone does not change a camera.
 
 ## Write the update notes
 

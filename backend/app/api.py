@@ -47,9 +47,11 @@ from . import camera_networks, diagnostics, native_camera, retention
 from .analysis_store import AnalysisError, AnalysisStore, reading_limit
 from .builds import FIRMWARE_VERSION, Builds, BuildStatus, Network, hostname, newer_than
 from .config import Settings
+from .firmware_entities import CameraFirmware, FirmwareEntities
 from .flow import Flow, current_flow
 from .imaging import ImageError, crop, decode_jpeg, encode_jpeg, orient
 from .light_search import LightSearch
+from .mqtt import configured as mqtt_configured
 from .mqtt_settings import BrokerInput, BrokerSettings, BrokerStatus, BrokerTest
 from .photo_settings import PhotoSettings
 from .publication import Publications
@@ -626,6 +628,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     capture_config_changed = asyncio.Event()
     capture_loop: asyncio.AbstractEventLoop | None = None
     tasks: list[asyncio.Task[None]] = []
+    # Updates requested in Home Assistant. They run one after the other.
+    requested_updates: dict[str, None] = {}
+
+    def request_update(device_id: str) -> None:
+        if capture_loop:
+            capture_loop.call_soon_threadsafe(requested_updates.setdefault, device_id)
+
+    firmware_entities = FirmwareEntities(config.data_dir / "firmware-entities.json", request_update)
     deleting_cameras: set[str] = set()
 
     def allowed_networks() -> list[str]:
@@ -672,6 +682,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             tasks.append(asyncio.create_task(collect_autonomous_captures()))
             tasks.append(asyncio.create_task(retry_publications()))
             tasks.append(asyncio.create_task(clean_storage()))
+            tasks.append(asyncio.create_task(publish_firmware()))
         yield
         stop.set()
         capture_loop = None
@@ -685,6 +696,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # A running photo cannot be cancelled, but it must not outlive the database.
         await asyncio.gather(*light_tasks.values(), return_exceptions=True)
         await builds.close()
+        await asyncio.to_thread(firmware_entities.close)
         store.close()
 
     app = FastAPI(
@@ -1299,6 +1311,60 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         )
 
+    def update_available(board, host, version) -> bool:
+        return bool(board in BOARD_PROFILES and can_update(host) and newer_than(version))
+
+    def camera_firmware() -> list[CameraFirmware]:
+        shared = shared_network() is not None
+        cameras = []
+        for row in store.rows(
+            "SELECT d.id,d.name,d.board,n.host,n.version,p.result FROM devices d "
+            "JOIN native_cameras n ON n.device_id=d.id "
+            "LEFT JOIN update_plans p ON p.device_id=d.id"
+        ):
+            available = update_available(row["board"], row["host"], row["version"])
+            running = row["result"] == "running"
+            cameras.append(
+                CameraFirmware(
+                    id=row["id"],
+                    name=row["name"],
+                    installed=row["version"],
+                    latest=FIRMWARE_VERSION if available else row["version"],
+                    installable=shared or credentials.path(row["id"]).exists(),
+                    updating=running or row["id"] in requested_updates,
+                    percent=(builds.status(row["id"]).percent or None) if running else None,
+                )
+            )
+        return cameras
+
+    def start_requested_update() -> None:
+        if not requested_updates or (builds.task and not builds.task.done()):
+            return
+        device_id = next(iter(requested_updates))
+        del requested_updates[device_id]
+        try:
+            launch_update(device_id, None)
+        except HTTPException as exc:
+            logger.warning("Update requested in Home Assistant not started: %s", exc.detail)
+
+    async def publish_firmware() -> None:
+        checked = -60.0
+        while not stop.is_set():
+            try:
+                start_requested_update()
+                if monotonic() - checked >= 30:
+                    settings = await asyncio.to_thread(broker.effective)
+                    checked = monotonic()
+                    # The Supervisor may be unable to name the broker for a moment.
+                    if mqtt_configured(settings) or not config.ingress:
+                        await asyncio.to_thread(firmware_entities.connect, settings)
+                # Without a known network, the app cannot tell whether an update is possible.
+                if allowed_networks() or not config.ingress:
+                    await asyncio.to_thread(firmware_entities.update, camera_firmware())
+            except Exception as exc:
+                logger.warning("Firmware updates not sent: %s", type(exc).__name__)
+            await asyncio.sleep(2)
+
     def global_plan() -> Plan:
         return Plan(**store.one("SELECT time,zone FROM update_settings"))
 
@@ -1679,8 +1745,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 and profile.led_pin is not None
                 and supports_dimming(row["firmware_version"])
             )
-            row["update_available"] = bool(
-                profile and can_update(row["native_host"]) and newer_than(row["firmware_version"])
+            row["update_available"] = update_available(
+                row["board"], row["native_host"], row["firmware_version"]
             )
         return {"items": rows}
 
@@ -2201,6 +2267,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return store.one(capture_query + " WHERE c.id=?", (ident,))
 
     app.state.save_photo = save_photo
+    app.state.store = store
     app.state.light_tasks = light_tasks
     app.state.capture_row = capture_row
 
