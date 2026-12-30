@@ -41,6 +41,10 @@ button:disabled {
   cursor: not-allowed;
 }
 .app-shell {
+  --safe-bottom: max(
+    0px,
+    env(safe-area-inset-bottom, 0px) - var(--frame-space-bottom, 0px)
+  );
   min-height: 100vh;
   display: flex;
 }
@@ -1872,7 +1876,7 @@ button:disabled {
     width: 100%;
     height: auto;
     flex-direction: row;
-    padding: 5px 8px calc(5px + env(safe-area-inset-bottom));
+    padding: 5px 8px calc(5px + var(--safe-bottom));
     gap: 4px;
   }
   .sidebar .brand,
@@ -1892,7 +1896,7 @@ button:disabled {
   .main {
     width: 100%;
     margin-inline-start: 0;
-    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+    padding-bottom: calc(68px + var(--safe-bottom));
   }
   .device-row .firmware-status {
     width: 100%;

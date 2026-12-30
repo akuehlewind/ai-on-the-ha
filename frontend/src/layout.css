@@ -1382,6 +1382,15 @@ button.card-action:focus-visible,
     --inline-edit-action-size: 40px;
   }
 }
+/* The meter page offers renaming where the overview has no room for it. */
+@media (max-width: 560px) {
+  .usage-cards .meter-title.inline-edit-value {
+    padding-inline-end: 0;
+  }
+  .usage-cards .meter-title > .inline-edit-action {
+    display: none;
+  }
+}
 .content .page-head {
   display: grid;
   grid-template:

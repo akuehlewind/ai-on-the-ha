@@ -1,0 +1,86 @@
+import { expect, test } from "@playwright/test";
+
+const token = "test-only-workspace";
+const safeArea = 34;
+
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 393, height: 852 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  // The host either stops its frame above the safe area with padding, ends the
+  // frame early, or lets the frame reach the bottom edge of the screen.
+  for (const [layout, style, gap] of [
+    ["padded frame", `height:100%;padding-bottom:${safeArea}px`, safeArea],
+    ["shorter frame", `height:calc(100% - ${safeArea}px)`, safeArea],
+    ["full-height frame", "height:100%", 0],
+  ] as const) {
+    test(`tabs keep one safe area below them in a ${layout}`, async ({
+      page,
+      context,
+    }) => {
+      const session = await context.newCDPSession(page);
+      await session.send("Emulation.setSafeAreaInsetsOverride", {
+        insets: { bottom: safeArea },
+      });
+      await page.route("**/host", (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: `<!doctype html><meta name="viewport" content="width=device-width,viewport-fit=cover">
+            <style>html,body{height:100%;margin:0}iframe{display:block;box-sizing:border-box;width:100%;border:0;${style}}</style>
+            <iframe src="/"></iframe>`,
+        }),
+      );
+      await page.goto("/host");
+      const app = page.frameLocator("iframe");
+      await app.locator('input[type="password"]').first().fill(token);
+      await app.getByRole("button", { name: "Connect", exact: true }).click();
+      const bar = app.locator(".sidebar");
+      await expect(bar).toBeVisible();
+      // Playwright reports boxes relative to the outer page.
+      const box = (await bar.boundingBox())!;
+      const tab = (await bar.locator(".nav-item").first().boundingBox())!;
+      expect(box.y + box.height).toBeCloseTo(852 - gap, 0);
+      expect(852 - tab.y - tab.height).toBeCloseTo(safeArea + 4.5, 0);
+    });
+  }
+
+  test("renaming is offered on the meter page, not in the overview", async ({
+    page,
+  }) => {
+    const name = "Phone meter";
+    const response = await page.request.post("/api/v1/setup", {
+      headers: { Authorization: `Bearer ${token}` },
+      data: {
+        name,
+        quantity: "water",
+        device: {
+          name: "Phone camera",
+          board: "esp32cam-ai-thinker",
+          snapshot_url: "http://192.168.10.8/image.jpg",
+        },
+      },
+    });
+    expect(response.ok()).toBe(true);
+    await page.goto("/");
+    await page.locator('input[type="password"]').first().fill(token);
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    const card = page.locator(".usage-card").filter({ hasText: name });
+    const rename = page.getByRole("button", { name: "Edit meter name" });
+    await expect(card).toBeVisible();
+    await expect(rename).toHaveCount(0);
+    if (process.env.METER_PREVIEW_DIR)
+      await page.screenshot({
+        path: `${process.env.METER_PREVIEW_DIR}/overview-phone.png`,
+      });
+    await page.setViewportSize({ width: 1024, height: 852 });
+    await expect(
+      card.getByRole("button", { name: "Edit meter name" }),
+    ).toBeVisible();
+    await page.setViewportSize({ width: 393, height: 852 });
+    await card.getByRole("button", { name: "View meter details" }).click();
+    await expect(rename).toBeVisible();
+  });
+});

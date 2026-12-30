@@ -11,6 +11,7 @@ import {
 } from "./i18n";
 import App from "./App";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { watchFrameInset } from "./frameInset";
 import "./style.css";
 import "./theme.css";
 import "./meter.css";
@@ -47,6 +48,7 @@ function Workspace() {
     </I18nProvider>
   );
 }
+watchFrameInset();
 void initializeLanguage().then(() =>
   createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
