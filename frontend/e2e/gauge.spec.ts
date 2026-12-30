@@ -491,3 +491,27 @@ test("a camera that cannot be reached is named, and its photo follows by itself"
   });
   await expect.poll(() => photos).toBe(before + 1);
 });
+
+test("a photo that could not be read names the reason", async ({ page }) => {
+  const meter = await openGauge(page, "Reflection", 4, "bar");
+  await page.route("**/api/v1/meters", async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const json = await response.json();
+    for (const item of json.items)
+      if (item.id === meter.id)
+        Object.assign(item, {
+          latest_analysis: "unreadable",
+          latest_analysis_reason: "The needle is not clearly visible.",
+        });
+    await route.fulfill({ response, json });
+  });
+  await page.goto(`/#/meters/${meter.id}`);
+  await page.reload();
+  await expect(
+    page.getByText("The last photo could not be read."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("The needle is not clearly visible."),
+  ).toBeVisible();
+});

@@ -3174,7 +3174,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
               kind="warning"
               message={readingWarning}
               detail={
-                meter?.latest_analysis === "invalid" &&
+                (meter?.latest_analysis === "invalid" ||
+                  meter?.quantity === "gauge") &&
                 meter.latest_analysis_reason
                   ? t(meter.latest_analysis_reason)
                   : undefined
