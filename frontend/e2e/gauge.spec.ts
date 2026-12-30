@@ -426,4 +426,18 @@ for (const [interval, lines] of [
     await page.goto(`/#/meters/${meter.id}`);
     await page.reload();
     await expect(page.locator(".course-lines polyline")).toHaveCount(lines);
+    // In one column the list of values comes after the course and the photo.
+    await page.setViewportSize({ width: 375, height: 900 });
+    const tops = await page
+      .locator(".dashboard-grid.usage")
+      .evaluate((grid) =>
+        [
+          ".consumption",
+          ".current-reading",
+          ".latest-meter-photo",
+          ".logbook",
+        ].map((part) => grid.querySelector(part)!.getBoundingClientRect().top),
+      );
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+    expect(new Set(tops).size).toBe(4);
   });

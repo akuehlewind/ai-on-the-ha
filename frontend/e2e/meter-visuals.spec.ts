@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Locator } from "@playwright/test";
 import type { components } from "../src/generated-api";
 
 type Schema = components["schemas"];
@@ -220,6 +220,33 @@ async function openFixture(page: Page) {
   await page.goto("/#/overview");
 }
 
+async function expectMeterLayout(detail: Locator, twoColumns: boolean) {
+  const parts = await detail.evaluate((grid) =>
+    [".consumption", ".current-reading", ".latest-meter-photo", ".logbook"].map(
+      (selector) => {
+        const box = grid.querySelector(selector)!.getBoundingClientRect();
+        return { left: box.left, top: box.top, bottom: box.bottom };
+      },
+    ),
+  );
+  const [chart, current, photo, readings] = parts;
+  if (twoColumns) {
+    expect(current.left).toBeGreaterThan(chart.left);
+    expect(current.top).toBe(chart.top);
+    expect(readings.left).toBe(chart.left);
+    // The gap stays the same however tall the side column is.
+    expect(readings.top - chart.bottom).toBeCloseTo(
+      photo.top - current.bottom,
+      0,
+    );
+    return;
+  }
+  for (const [index, part] of parts.slice(1).entries()) {
+    expect(part.left).toBe(chart.left);
+    expect(part.top).toBeGreaterThan(parts[index].bottom);
+  }
+}
+
 async function compareView(page: Page, name: string) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
@@ -320,12 +347,17 @@ for (const viewport of [
           .decode();
         window.scrollTo({ top: 0, behavior: "instant" });
       });
+      await expectMeterLayout(detail, viewport.width > 738);
       await compareView(page, `meter-detail-${viewport.width}.png`);
       if (viewport.width === 375) {
-        await page.evaluate(() =>
-          window.scrollTo(0, document.documentElement.scrollHeight),
+        await card.evaluate((photo) =>
+          photo.scrollIntoView({ block: "center", behavior: "instant" }),
         );
         await compareView(page, `meter-detail-photo-${viewport.width}.png`);
+        for (const width of [700, 800]) {
+          await page.setViewportSize({ width, height: 900 });
+          await expectMeterLayout(detail, width > 738);
+        }
       }
     });
   });

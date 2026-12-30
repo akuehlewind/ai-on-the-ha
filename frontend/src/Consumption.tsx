@@ -275,41 +275,28 @@ export function Consumption({
   const Chart = isGauge ? MeasurementChart : UsageChart;
   return (
     <div className="dashboard-grid usage">
-      <div className="right-stack usage-main">
-        <section
-          className={`panel consumption usage-card usage-${meter.quantity}`}
+      <section
+        className={`panel consumption usage-card usage-${meter.quantity}`}
+      >
+        <Chart
+          meter={meter}
+          query={selection.query}
+          period={selection.period}
+          load={api}
+          readingVersion={readingVersion}
+          heading={
+            <h2>
+              {isGauge
+                ? t("Course of the values")
+                : meter.quantity === "generic"
+                  ? t("Increase")
+                  : t("Consumption")}
+            </h2>
+          }
         >
-          <Chart
-            meter={meter}
-            query={selection.query}
-            period={selection.period}
-            load={api}
-            readingVersion={readingVersion}
-            heading={
-              <h2>
-                {isGauge
-                  ? t("Course of the values")
-                  : meter.quantity === "generic"
-                    ? t("Increase")
-                    : t("Consumption")}
-              </h2>
-            }
-          >
-            <UsagePeriodControls {...selection} />
-          </Chart>
-        </section>
-        <ReadingHistory
-          meterId={meter.id}
-          unit={meter.unit}
-          signed={isGauge}
-          version={`${meter.baseline_id ?? ""}/${meter.baseline_value ?? ""}/${meter.baseline_at ?? ""}`}
-          api={api}
-          changed={() => {
-            setReadingVersion((version) => version + 1);
-            void refresh();
-          }}
-        />
-      </div>
+          <UsagePeriodControls {...selection} />
+        </Chart>
+      </section>
       <aside className="right-stack">
         <section className="panel current-reading">
           <h2>{isGauge ? t("Last valid value") : t("Last valid reading")}</h2>
@@ -355,6 +342,17 @@ export function Consumption({
           </section>
         )}
       </aside>
+      <ReadingHistory
+        meterId={meter.id}
+        unit={meter.unit}
+        signed={isGauge}
+        version={`${meter.baseline_id ?? ""}/${meter.baseline_value ?? ""}/${meter.baseline_at ?? ""}`}
+        api={api}
+        changed={() => {
+          setReadingVersion((version) => version + 1);
+          void refresh();
+        }}
+      />
     </div>
   );
 }

@@ -103,6 +103,20 @@
 .usage .right-stack {
   display: flex;
 }
+/* In one column the readings come last. In two columns they sit below the chart
+   and take up the space next to a taller side column. */
+@media (min-width: 821px) {
+  .dashboard-grid.usage {
+    grid-template-rows: auto 1fr;
+  }
+  .usage > aside {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .usage > .logbook {
+    align-self: start;
+  }
+}
 .consumption .overview-toolbar {
   margin: 16px 0 0;
 }
