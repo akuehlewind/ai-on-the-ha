@@ -15,6 +15,6 @@ The camera in this [printable water meter housing](https://makerworld.com/en/mod
 
 ![The reading-area editor with frames around the digit wheels and pointer dials](https://raw.githubusercontent.com/akuehlewind/ai-on-the-ha/main/docs/screenshots/reading-areas.png)
 
-The picture above shows a generated meter. This is an experimental alpha version, so compare the readings with your meter, especially during the first days. Open the **Documentation** tab for camera network settings, retention and firmware updates.
+The picture above shows a generated meter. The project is at an early stage, so compare the readings with your meter, especially during the first days. Open the **Documentation** tab for camera network settings, retention and firmware updates.
 
 [Installation and hardware guide](https://github.com/akuehlewind/ai-on-the-ha#setup-in-a-nutshell) · [Report a problem](https://github.com/akuehlewind/ai-on-the-ha/issues/new/choose)

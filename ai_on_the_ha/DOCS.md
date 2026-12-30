@@ -24,6 +24,8 @@ Your entry replaces the detected networks. If you also use cameras in your home 
 
 Readings are sent through MQTT. With the Mosquitto broker app and Home Assistant's MQTT integration, leave `mqtt_host`, `mqtt_user` and `mqtt_password` empty. The app then uses the broker registered with Home Assistant. The sensor appears after the first valid reading and can be used in the **Energy** dashboard for water, gas and electricity.
 
+Water and gas meters also get a sensor for the current flow, in L/min for water and m³/h for gas. It is the average between the last photos, so a capture interval of 30 seconds or one minute follows changes faster than the usual five minutes. A shorter interval turns on the camera light more often. You can add this sensor to the water or gas meter in the **Energy** dashboard as its flow rate. If several photos in a row are missing, the sensor becomes unknown until the flow can be measured again.
+
 For another broker, set `mqtt_host`, `mqtt_port`, `mqtt_user` and `mqtt_password`, and enable `mqtt_tls` for a TLS connection. Use plain MQTT only in a trusted private network. If the broker is unavailable, the app tries again with increasing delays of up to five minutes. MQTT is optional. The app also works without it.
 
 ## Photos and storage
@@ -36,13 +38,17 @@ The app stores photos, readings and camera keys in its data directory. Home Assi
 
 You usually don't need to change anything here. To adjust the light or the picture, open **Meter settings → Light and picture**. When you release a slider, the app takes a trial photo and reads the meter again. Choose **Save settings** to keep the change. Adjustable light intensity requires camera firmware 0.1.0-alpha.2 or later.
 
+When no new photo arrives for longer than the capture interval, the meter page shows a message and the app writes a log entry.
+
 Photos that are too dark are brightened before they are read. If a scheduled photo still cannot be read, the app takes up to two more with different light. Light that helps several times in a row is kept, unless you chose the current light yourself. See the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#light-and-picture).
 
 ## Updates
 
 **App:** Home Assistant offers new versions. Create a backup before updating. An older version may not be able to open data from a newer one, so returning to it requires that backup.
 
-**Camera:** App updates leave the camera firmware unchanged. If newer firmware is included, a camera shows **Firmware update available** under **Cameras**. Choose **Update**. Your server builds the firmware and sends it over Wi-Fi. Keep the camera powered until the app confirms the new version. If the transfer fails and the camera no longer responds, install the firmware over USB. Replace firmware older than 0.1.0-alpha.7 over USB once, as described in the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#update-firmware-older-than-010-alpha7-over-usb).
+**Camera:** App updates leave the camera firmware unchanged, and cameras with firmware 0.1.0-alpha.7 or newer keep working without a firmware update. If newer firmware is included, a camera shows **Firmware update available** under **Cameras**. Choose **Update**. Your server builds the firmware and sends it over Wi-Fi. Keep the camera powered until the app confirms the new version. If the transfer fails and the camera no longer responds, install the firmware over USB. Replace firmware older than 0.1.0-alpha.7 over USB once, as described in the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#update-firmware-older-than-010-alpha7-over-usb).
+
+With MQTT, each camera also has an update entity in Home Assistant. Available firmware appears under **Settings → Updates**, where you can install it, follow the progress or skip the version. Installing it there requires saved Wi-Fi details in the app. If an update fails, the camera card in the app shows the reason. Without MQTT, updates are shown only in the app.
 
 **Automatic updates** for cameras are off by default. Test a manual update first. They need your Wi-Fi details, which are stored in a plain text file in the app data directory and can be part of backups. Choose a daily start time and check the time zone. The update can start within the following hour, but not after midnight. If you remove the saved Wi-Fi details, scheduled updates stop.
 
