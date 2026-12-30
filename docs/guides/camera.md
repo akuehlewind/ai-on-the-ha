@@ -53,6 +53,22 @@ If the browser cannot access USB, see [Install without USB access in the browser
 
 The server keeps the camera's key, meters, readings, photos and settings. From 0.1.0-alpha.7, the sensor clock only runs while the camera takes a photo. The first photos after a restart can be darker or tinted until the exposure has adapted.
 
+## Gauges with a needle
+
+Choose **Gauge with a needle** for a round instrument with a scale whose value rises and falls, for example a pressure gauge or a dial thermometer. This type is experimental. Compare the values with your instrument for a while before you rely on them. It is not meant for medical purposes, and it does not replace a safety device or an alarm.
+
+1. Mount the camera so that it looks at the dial as straight as possible. The needle floats above the scale, so a photo from the side shifts the value. From 30 degrees, the difference can be several percent of the scale. The whole dial has to be visible, and no reflection may lie on the needle.
+2. The first photo is turned upright, and the app looks for the numbers, the unit and the needle. If a dial has two scales, choose the one you want to read and its unit.
+3. Compare the value with the photo. If it is wrong, check the start and the end of the scale, or drag their points and the center of the needle in the photo. You can also enter the value that the needle shows. The app then knows which end of the needle is the tip.
+4. If the numbers are not evenly spaced, open **More numbers on the scale** and add the missing ones.
+5. Choose **Save settings**. Automatic reading starts, and the photo becomes the reference for all later ones.
+
+The app reads about a hundredth of the scale. It compares every new photo with the reference, so small movements of the camera do not matter. If the dial or the needle is not clear, it stores no value. A change of more than a quarter of the scale counts only after a second scheduled photo confirms it, so a short interval suits values that change quickly. After a larger movement of the camera, set up the scale again on a new photo.
+
+The meter page shows the course of the values with the lowest and the highest one instead of a consumption. Home Assistant receives a measurement. If no photo could be read for a while, the sensor becomes unknown or unavailable instead of showing an old value. Once the scale is saved, the light of the camera is no longer changed automatically for a gauge.
+
+Rectangular instruments, needles that turn around more than once and several needles on one scale are not supported. This includes a second hand that marks the highest or lowest value.
+
 ## Generic counters
 
 Choose **Generic meter** for a cumulative numeric display, such as a machine’s operating hours or completed cycles. Give it a name and select its displayed unit, select **No unit** for a plain count, or select **Custom** to enter a unit. The selected unit labels the readings and chart directly. Reading areas support the same digit wheels, digital digits and pointer dials as the other meter types.
