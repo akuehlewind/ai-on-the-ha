@@ -14,6 +14,10 @@ The add-on compiles device-specific firmware locally. The distributed app image 
 
 Recipients who redistribute compiled camera firmware containing the ESPHome runtime must provide the GPLv3 notices and corresponding source, including the matching runtime, applicable component sources, generated project configuration and build scripts. Preserve the toolchain versions and supply a configuration that accepts the recipient's own secrets. Generated factory and OTA images can contain network credentials and device keys. Build a fresh distribution configuration before sharing firmware.
 
+## Networks that read the numbers on gauges
+
+The image contains the text detection and recognition networks PP-OCRv6 small by the PaddlePaddle authors, in the ONNX form that [RapidOCR 3.10.1](https://pypi.org/project/rapidocr/3.10.1/) distributes. Both are licensed under the Apache License 2.0 and are unmodified. The networks, the license text and RapidOCR's overview of model licenses are in `/usr/share/ai-on-the-ha/models`. RapidOCR's program code is not included. The networks run inside the app and send nothing to the internet.
+
 ## Linux image components
 
 The SPDX inventories attached to releases describe each architecture. A scanner can omit the declared license even when the distribution includes a license file. The following entries refer to the packaged components.

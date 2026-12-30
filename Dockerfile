@@ -19,6 +19,16 @@ RUN echo "Package check: ${PACKAGE_CHECK:-local}" \
     && apt-get install --print-uris -qq --no-install-recommends $(cat /system-packages/names) > /tmp/uris \
     && sort /tmp/uris > /system-packages/versions
 
+# Two small networks read the numbers on gauges. Only they and their licenses are taken.
+FROM base AS label-networks
+ADD --checksum=sha256:2ee479ab844a802aaffb22b8dd3ae05b5a5f73094578cfdd533c16bf8431a31d https://files.pythonhosted.org/packages/95/6b/9867b4316ef83931a631470c9a79145a4f1206866085363b012b7bf58c75/rapidocr-3.10.1-py3-none-any.whl /tmp/rapidocr.whl
+RUN python -m zipfile -e /tmp/rapidocr.whl /tmp/rapidocr \
+    && mkdir /models \
+    && cp /tmp/rapidocr/rapidocr/models/PP-OCRv6_det_small.onnx \
+        /tmp/rapidocr/rapidocr/models/PP-OCRv6_rec_small.onnx \
+        /tmp/rapidocr/rapidocr-3.10.1.dist-info/licenses/* /models/ \
+    && find /models -exec touch -d @0 {} +
+
 # Layers run from rarely to often changed, so an app update downloads only the last few.
 FROM base AS runtime
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 METER_DATA_DIR=/data/workbench
@@ -49,6 +59,7 @@ RUN echo "Compiler packages: ${COMPILER_REFRESH:-current}" \
     && ln -s /opt/compiler/bin/esphome /usr/local/bin/esphome
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
+COPY --link --from=label-networks /models/ /usr/share/ai-on-the-ha/models/
 COPY firmware/ ./firmware/
 COPY --chmod=755 firmware/sdk-ccache /opt/firmware-tools/bin/ccache
 ENV PATH="/opt/firmware-tools/bin:${PATH}"

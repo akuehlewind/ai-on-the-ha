@@ -45,6 +45,18 @@ def main() -> None:
         ):
             if not (sources / filename).is_file():
                 raise RuntimeError(f"Missing corresponding source: {filename}")
+        subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import numpy, pathlib;"
+                "from backend.recognition.gauge.labels import LabelReader;"
+                "folder = pathlib.Path('/usr/share/ai-on-the-ha/models');"
+                "LabelReader(folder).read(numpy.zeros((64, 64, 3), numpy.float32))",
+            ],
+            check=True,
+            timeout=120,
+        )
         request = Request(
             base + "/api/v1/system", headers={"Authorization": "Bearer container-smoke-test"}
         )
