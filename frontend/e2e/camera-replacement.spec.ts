@@ -295,3 +295,67 @@ test("deleting a meter requires confirmation and leaves its camera available", a
       .assigned_meter_count,
   ).toBe(0);
 });
+
+test("an older photo list does not remove a photo that was just taken", async ({
+  page,
+}) => {
+  await declineCameras(page);
+  const headers = { Authorization: "Bearer test-only-workspace" };
+  const created = await page.request.post("/api/v1/setup", {
+    headers,
+    data: {
+      name: "Slow list",
+      quantity: "water",
+      device: {
+        name: "Camera with a slow list",
+        board: "esp32cam-ai-thinker",
+        snapshot_url: "http://192.168.10.1/fixture.jpg",
+      },
+    },
+  });
+  expect(created.ok()).toBe(true);
+  const meter = await created.json();
+  await page.addInitScript(() => {
+    sessionStorage.setItem("meter-token", "test-only-workspace");
+    localStorage.setItem("meter-language", "en");
+  });
+  // Only the photos that this test adds may appear.
+  await page.route(`**/meters/${meter.id}/capture`, (route) =>
+    route.fulfill({ status: 409, json: { detail: "Busy." } }),
+  );
+  await page.route(`**/meters/${meter.id}/area-suggestions*`, (route) =>
+    route.fulfill({ json: { regions: [], uncertain_places: [] } }),
+  );
+  await page.goto(`/#/meters/${meter.id}/settings`);
+  await expect(page.getByText("No camera photo yet")).toBeVisible();
+  const jpeg = Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 160;
+      canvas.height = 100;
+      return canvas.toDataURL("image/jpeg").split(",")[1];
+    }),
+    "base64",
+  );
+  let answer = () => {};
+  const released = new Promise<void>((resolve) => (answer = resolve));
+  let held = false;
+  await page.route(`**/meters/${meter.id}/captures?*`, async (route) => {
+    if (held) return route.continue();
+    held = true;
+    const response = await route.fetch();
+    const body = await response.body();
+    await released;
+    await route.fulfill({ response, body });
+  });
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect.poll(() => held).toBe(true);
+  await takeFixturePhoto(page, meter.id, jpeg);
+  const photo = page.locator(".reference-head");
+  const shown = await photo.getAttribute("data-capture-id");
+  const late = page.waitForResponse(`**/meters/${meter.id}/captures?*`);
+  answer();
+  await late;
+  await page.waitForTimeout(300);
+  await expect(photo).toHaveAttribute("data-capture-id", shown!);
+});

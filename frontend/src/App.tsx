@@ -1458,6 +1458,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                 setActiveCapture(photo.id);
               }
             }
+            // A list that was requested before this photo must not remove it again.
+            void loadMeter(meterId);
             void refresh();
           } catch (e) {
             if (!active || activeMeterRef.current !== meterId) return;
