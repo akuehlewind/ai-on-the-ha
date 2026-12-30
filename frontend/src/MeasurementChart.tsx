@@ -179,7 +179,17 @@ function Course({
           </span>
         ))}
       </div>
-      <div className="plot-top">{point ? describe(point) : range}</div>
+      <div
+        className="plot-top"
+        style={
+          point &&
+          ({
+            "--chart-at": `${(x(point.start) / plot.width) * 100}%`,
+          } as React.CSSProperties)
+        }
+      >
+        {point ? describe(point) : range}
+      </div>
     </div>
   );
 }

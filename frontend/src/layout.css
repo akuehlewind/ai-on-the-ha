@@ -815,10 +815,13 @@ button.card-action:focus-visible,
 .usage-overview .compact-plot .plot-top {
   position: absolute;
   top: 4px;
-  inset-inline: 0;
+  /* Shifting by the same share of its own width keeps the label over the
+     selected value and inside the chart. */
+  left: var(--chart-at, 50%);
+  translate: calc(-1 * var(--chart-at, 50%));
   width: max-content;
   max-width: 100%;
-  margin: 0 auto;
+  margin: 0;
   padding: 4px 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -829,7 +832,9 @@ button.card-action:focus-visible,
   pointer-events: none;
   opacity: 0;
 }
-.usage-overview .compact-plot:has(.bars [aria-pressed="true"]) .plot-top {
+.usage-overview
+  .compact-plot:has(.bars [aria-pressed="true"], .course-lines i)
+  .plot-top {
   opacity: 1;
 }
 .usage-overview .usage-placeholder {

@@ -1,4 +1,9 @@
-import { useCallback, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { BusyStatus } from "./BusyStatus";
 import { OverviewDatePicker, usageCalendarLocale } from "./OverviewDatePicker";
@@ -187,7 +192,17 @@ function Bars({
   }
   return (
     <div className={compact ? "plot compact-plot" : "plot"}>
-      <div className="plot-top" aria-live="polite">
+      <div
+        className="plot-top"
+        aria-live="polite"
+        style={
+          active === undefined
+            ? undefined
+            : ({
+                "--chart-at": `${((active + 0.5) / data.buckets.length) * 100}%`,
+              } as CSSProperties)
+        }
+      >
         {active !== undefined
           ? describe(active)
           : compact

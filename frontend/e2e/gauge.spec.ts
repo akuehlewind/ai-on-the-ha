@@ -440,6 +440,26 @@ for (const [interval, lines] of [
       );
     expect(tops).toEqual([...tops].sort((a, b) => a - b));
     expect(new Set(tops).size).toBe(4);
+    // The overview shows the value at the pointer instead of below the course.
+    await page.goto("/#/overview");
+    const card = page.locator(".usage-gauge").first();
+    const chart = card.locator(".course-lines");
+    const label = card.locator(".plot-top");
+    await expect(label).toHaveCSS("opacity", "0");
+    for (const x of [1, 160]) {
+      await chart.hover({ position: { x, y: 60 } });
+      await expect(label).toHaveCSS("opacity", "1");
+      const [point, text, area] = await Promise.all(
+        [chart.locator("i"), label, chart].map((part) => part.boundingBox()),
+      );
+      const center = point!.x + point!.width / 2;
+      expect(text!.x).toBeLessThanOrEqual(center + 1);
+      expect(text!.x + text!.width).toBeGreaterThanOrEqual(center - 1);
+      expect(text!.x).toBeGreaterThanOrEqual(area!.x - 1);
+      expect(text!.x + text!.width).toBeLessThanOrEqual(
+        area!.x + area!.width + 1,
+      );
+    }
   });
 
 test("a camera that cannot be reached is named, and its photo follows by itself", async ({

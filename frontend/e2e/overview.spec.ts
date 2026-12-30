@@ -904,10 +904,30 @@ test("overview cards reserve equal chart space in every data state", async ({
   );
   await expect(cards.first().locator(".plot-top")).toHaveCSS("opacity", "1");
   expect(await verifyGeometry()).toEqual(desktop);
+  const verifyLabelPosition = async () => {
+    const card = cards.first();
+    const chart = (await card.locator(".bars").boundingBox())!;
+    for (const index of [0, 6, 12, 23]) {
+      const bar = card.locator(".bars button").nth(index);
+      await bar.hover();
+      await expect(bar).toHaveAttribute("aria-pressed", "true");
+      const label = (await card.locator(".plot-top").boundingBox())!;
+      const target = (await bar.boundingBox())!;
+      const center = target.x + target.width / 2;
+      expect(label.x).toBeLessThanOrEqual(center);
+      expect(label.x + label.width).toBeGreaterThanOrEqual(center);
+      expect(label.x).toBeGreaterThanOrEqual(chart.x - 1);
+      expect(label.x + label.width).toBeLessThanOrEqual(
+        chart.x + chart.width + 1,
+      );
+    }
+  };
+  await verifyLabelPosition();
   await cards.first().locator(".usage-amount").hover();
   await expect(cards.first().locator(".plot-top")).toHaveCSS("opacity", "0");
   await page.setViewportSize({ width: 390, height: 900 });
   const mobile = await verifyGeometry();
+  await verifyLabelPosition();
   expect(
     await page.evaluate(() => {
       const root = document.documentElement;
