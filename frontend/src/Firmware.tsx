@@ -34,6 +34,7 @@ type Props = {
   usbRequest?: number;
   onPrevious?: () => Promise<boolean>;
   onClose: () => void;
+  onUpdating: (updating: boolean) => void;
   onUpdated: (message: string) => void;
   onDiscardSetup?: () => Promise<boolean>;
   onKeepSetup?: () => Promise<boolean>;
@@ -55,13 +56,14 @@ export function Firmware({
   usbRequest,
   onPrevious,
   onClose,
+  onUpdating,
   onUpdated,
   onDiscardSetup,
   onKeepSetup,
   onConnect,
 }: Props) {
   const [remember, setRemember] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [startedUpdates, setStartedUpdates] = useState(0);
   const [wireless, setWireless] = useState(false);
   const [open, setOpen] = useState(initiallyOpen);
   useEffect(() => {
@@ -104,7 +106,6 @@ export function Firmware({
   const [discardError, setDiscardError] = useState("");
   const [percent, setPercent] = useState<number>();
   const hostPending = useRef(false);
-  const updatePending = useRef(false);
   const flashOperation = useRef<AbortController | null>(null);
   const [confirmStopFlash, setConfirmStopFlash] = useState(false);
   const [progress, setProgress] = useState("");
@@ -139,8 +140,8 @@ export function Firmware({
     setState(result);
     return result;
   };
-  const closeModal = () => {
-    if (!busy) {
+  const closeModal = (force = false) => {
+    if (!busy || force) {
       setOpen(false);
       setDestination("browser");
       setStep("destination");
@@ -219,31 +220,8 @@ export function Firmware({
     }
     if (state?.state === "failed") hostPending.current = false;
   }, [busy, open, state]);
-  useEffect(() => {
-    // An older success can still be reported when the dialog is reopened.
-    if (!open || !wireless || !state) updatePending.current = false;
-    else if (["checking", "uploading", "reconnecting"].includes(state.state))
-      updatePending.current = true;
-    else if (state.state === "failed") updatePending.current = false;
-    else if (!busy && updatePending.current && state.state === "succeeded") {
-      updatePending.current = false;
-      const { message } = state;
-      closeModal();
-      onUpdated(message);
-    }
-  }, [busy, open, wireless, state]);
   const build = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (
-      wireless &&
-      !window.confirm(
-        t(
-          "Update {name} over Wi-Fi to {version}? Verify the Wi-Fi details. Incorrect credentials can require USB recovery.",
-          { name, version: state?.version ?? "" },
-        ),
-      )
-    )
-      return;
     setBusy(true);
     setTask("Starting…");
     setError("");
@@ -257,24 +235,24 @@ export function Firmware({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body:
-            wireless && saved
-              ? undefined
-              : JSON.stringify(
-                  !wireless && networkId
-                    ? { device_id: networkId }
-                    : { ssid, password },
-                ),
+          body: JSON.stringify(
+            !wireless && networkId
+              ? { device_id: networkId }
+              : { ssid, password },
+          ),
         },
       );
+      if (wireless) {
+        // The camera card shows the progress from here on.
+        setStartedUpdates((count) => count + 1);
+        closeModal(true);
+        return;
+      }
       statusRevision.current++;
       setState(started);
-      if (wireless) setPassword("");
       setRebuild(false);
-      if (!wireless) {
-        setInstallationBack("network");
-        setStep("install");
-      }
+      setInstallationBack("network");
+      setStep("install");
       await refresh();
     } catch (e) {
       setError(
@@ -567,7 +545,7 @@ export function Firmware({
   );
   const operating = writing || building;
   const blocked = busy || operating;
-  const showStatus = wireless || step === "install" || operating;
+  const showStatus = step === "install" || operating;
   const canGoBackToBoard =
     onPrevious &&
     !wireless &&
@@ -576,7 +554,7 @@ export function Firmware({
   const showNetwork = !wireless && step === "network" && !operating;
   const showForm =
     state?.available &&
-    (wireless ? !prepared : showNetwork && (rebuild || !prepared));
+    (wireless ? !operating : showNetwork && (rebuild || !prepared));
   const stepTitle = wireless
     ? t("Update firmware")
     : building
@@ -594,14 +572,16 @@ export function Firmware({
       {paired ? (
         <UpdatePlan
           api={api}
-          saved={setSaved}
           deviceId={deviceId}
           offer={updateAvailable}
           currentVersion={currentVersion}
-          onUpdate={() => {
+          started={startedUpdates}
+          onNeedsNetwork={() => {
             setWireless(true);
             setOpen(true);
           }}
+          onUpdating={onUpdating}
+          onUpdated={onUpdated}
         />
       ) : (
         <footer className="camera-firmware-footer" aria-label={t("Firmware")}>
@@ -706,7 +686,7 @@ export function Firmware({
                   dismiss={() => dismissBuild(state.build_id ?? state.message)}
                 />
               )}
-            {showForm && !(wireless && saved) && (
+            {showForm && (
               <>
                 {!wireless && networks.length > 0 && (
                   <SelectField
@@ -758,10 +738,10 @@ export function Firmware({
                 )}
               </>
             )}
-            {showForm && wireless && saved && (
+            {showForm && wireless && (
               <p className="setup-field-help">
                 {t(
-                  "Using saved Wi-Fi details. Keep the camera powered until verification finishes.",
+                  "The camera uses these Wi-Fi details after the update. If they are wrong, you need USB to recover it.",
                 )}
               </p>
             )}
@@ -907,7 +887,7 @@ export function Firmware({
                     type="submit"
                     isDisabled={blocked}
                   >
-                    {wireless ? t("Build and update") : t("Build firmware")}
+                    {wireless ? t("Update") : t("Build firmware")}
                   </Button>
                 )}
                 {showNetwork && state?.available && !showForm && (

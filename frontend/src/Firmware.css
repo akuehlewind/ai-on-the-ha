@@ -27,20 +27,22 @@
   color: #825110;
 }
 .firmware-strip {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 8px 12px;
   min-height: 48px;
   padding: 6px 16px;
   white-space: nowrap;
 }
 .firmware-strip-version {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .firmware-update-button {
-  justify-self: end;
+  flex-shrink: 0;
   border: 1px solid #d7ae74;
   background: #fffaf2;
   color: inherit;
@@ -54,6 +56,13 @@
 .firmware-update-button[data-hovered] {
   background: #fff;
 }
+.firmware-update-button[data-disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+.firmware-strip-schedule {
+  margin-inline-start: auto;
+}
 .firmware-strip-schedule .setting-switch {
   min-height: 28px;
   font-size: inherit;
@@ -65,7 +74,17 @@
   text-decoration: underline;
 }
 .firmware-footer-details {
-  padding: 0 24px 12px;
+  padding: 0 16px 12px;
+}
+.firmware-footer-details .task-progress {
+  margin: 0 0 8px;
+  padding: 0;
+  gap: 8px;
+  background: none;
+  font-size: inherit;
+}
+.firmware-footer-details .task-progress span {
+  font-size: inherit;
 }
 .firmware-footer-details p {
   margin: 0 0 8px;
@@ -73,9 +92,4 @@
 .firmware-footer-details .update-settings {
   padding: 4px 0 12px;
   max-width: 420px;
-}
-@container (max-width: 560px) {
-  .firmware-footer-details {
-    padding-inline: 16px;
-  }
 }

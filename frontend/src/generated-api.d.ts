@@ -1954,6 +1954,7 @@ export interface components {
             result: string | null;
             /** Attempted */
             attempted: string | null;
+            progress?: components["schemas"]["BuildStatus"] | null;
         };
         /** Usage */
         Usage: {

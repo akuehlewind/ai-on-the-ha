@@ -10,6 +10,7 @@ import { SettingSwitch } from "./SettingSwitch";
 import { Sun } from "lucide-react";
 import { Button } from "react-aria-components";
 import { BusyStatus } from "./BusyStatus";
+import { Progress } from "./Progress";
 import { t } from "./i18n";
 import type { components } from "./generated-api";
 type Options = components["schemas"]["PhotoSettings"];
@@ -313,56 +314,98 @@ export function PhotoControls({
   );
 }
 
+/** The firmware state of a camera. An update runs on the server, not here. */
 export function UpdatePlan({
   deviceId,
   api,
-  saved,
   offer,
   currentVersion,
-  onUpdate,
+  started,
+  onNeedsNetwork,
+  onUpdating,
+  onUpdated,
 }: Props & {
-  saved: (v: boolean) => void;
   offer: boolean;
   currentVersion?: string | null;
-  onUpdate: () => void;
+  /** Counts updates started elsewhere, so that they show up right away. */
+  started: number;
+  onNeedsNetwork: () => void;
+  onUpdating: (updating: boolean) => void;
+  onUpdated: (message: string) => void;
 }) {
-  const url = "/devices/" + deviceId + "/updates";
+  const url = "/devices/" + deviceId;
   const [plan, set] = useState<Plan>();
   const [updateError, setUpdateError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [pending, wait] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const running = starting || plan?.result === "running";
+  const wasRunning = useRef(false);
   useEffect(() => {
-    if (pending) return;
+    if (pending || starting) return;
     let active = true;
     async function refresh() {
       try {
-        const next = await api<Plan>(url);
-        if (active) {
-          set(next);
-          saved(next.saved);
-        }
+        const next = await api<Plan>(url + "/updates");
+        if (!active) return;
+        set(next);
+        setLoadError("");
       } catch (error) {
-        if (active) setUpdateError((error as Error).message);
+        if (active) setLoadError((error as Error).message);
       }
     }
     void refresh();
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void refresh();
-    }, 10000);
+    const timer = window.setInterval(
+      () => {
+        if (!document.hidden) void refresh();
+      },
+      running ? 1500 : 10000,
+    );
     return () => {
       active = false;
       window.clearInterval(timer);
     };
-  }, [url, api, saved, pending]);
+  }, [url, api, pending, starting, running, started]);
+  useEffect(() => {
+    onUpdating(running);
+    if (!running && wasRunning.current && plan?.result === "succeeded") {
+      setFinished(true);
+      onUpdated("Camera reconnected with the new firmware and a valid photo.");
+    }
+    wasRunning.current = running;
+  }, [running]);
+  useEffect(() => {
+    // The camera list still offers the old update until it is loaded again.
+    if (!offer) setFinished(false);
+  }, [offer]);
+  async function update() {
+    if (!plan?.saved) {
+      onNeedsNetwork();
+      return;
+    }
+    setStarting(true);
+    setUpdateError("");
+    try {
+      const progress = await api<Plan["progress"]>(url + "/firmware/update", {
+        method: "POST",
+      });
+      set({ ...plan, result: "running", progress });
+    } catch (error) {
+      setUpdateError((error as Error).message);
+    } finally {
+      setStarting(false);
+    }
+  }
   async function toggle(enabled: boolean) {
     wait(true);
     setUpdateError("");
     try {
-      const next = await api<Plan>(url, {
+      const next = await api<Plan>(url + "/updates", {
         method: "PUT",
         body: JSON.stringify({ enabled }),
       });
       set(next);
-      saved(next.saved);
     } catch (error) {
       setUpdateError((error as Error).message);
     } finally {
@@ -370,20 +413,33 @@ export function UpdatePlan({
     }
   }
   const canSchedule = Boolean(plan?.available || plan?.saved || plan?.enabled);
-  const title = offer
-    ? t("Firmware update available")
-    : currentVersion && plan?.target === currentVersion
-      ? t("Firmware up to date")
-      : currentVersion
-        ? t("Firmware")
-        : t("Firmware not verified");
+  const offering = offer && !finished && !running;
+  const failed =
+    offering && (plan?.result === "failed" || plan?.result === "interrupted");
+  const title = running
+    ? t("Updating firmware…")
+    : offering
+      ? t("Firmware update available")
+      : finished || (currentVersion && plan?.target === currentVersion)
+        ? t("Firmware up to date")
+        : currentVersion
+          ? t("Firmware")
+          : t("Firmware not verified");
   const version =
-    offer && plan?.target
+    (offering || running) && plan?.target
       ? [currentVersion, plan.target].filter(Boolean).join(" → ")
       : currentVersion;
+  const progress = plan?.progress;
+  const error =
+    updateError ||
+    loadError ||
+    (failed
+      ? progress?.message ||
+        "The update did not finish. Keep the camera powered and try again."
+      : "");
   return (
     <footer
-      className={`camera-firmware-footer${offer ? " has-update" : ""}`}
+      className={`camera-firmware-footer${offering ? " has-update" : ""}`}
       aria-label={t("Firmware updates")}
     >
       <div className="firmware-footer-content">
@@ -396,12 +452,16 @@ export function UpdatePlan({
           >
             {title}
           </strong>
-          {offer && (
-            <Button className="firmware-update-button" onPress={onUpdate}>
-              {t("Update")}
+          {offering && (
+            <Button
+              className="firmware-update-button"
+              isDisabled={!plan}
+              onPress={() => void update()}
+            >
+              {failed ? t("Try again") : t("Update")}
             </Button>
           )}
-          {!offer && canSchedule && (
+          {canSchedule && (
             <div className="firmware-strip-schedule">
               <SettingSwitch
                 label={t("Automatic updates")}
@@ -413,13 +473,37 @@ export function UpdatePlan({
             </div>
           )}
         </div>
-        {updateError && (
+        {(running || error) && (
           <div className="firmware-footer-details">
-            <AlertBanner
-              kind="danger"
-              message={updateError}
-              dismiss={() => setUpdateError("")}
-            />
+            {running && (
+              <>
+                <Progress
+                  label={t((!starting && progress?.message) || "Starting…")}
+                  {...(!starting && progress?.state === "building"
+                    ? {
+                        percent: progress.percent,
+                        elapsed: progress.elapsed,
+                        remaining: progress.remaining,
+                        estimate: true,
+                      }
+                    : {})}
+                />
+                <p>{t("Keep the camera powered. You can leave this page.")}</p>
+              </>
+            )}
+            {error && (
+              <AlertBanner
+                kind="danger"
+                message={error}
+                dismiss={
+                  updateError
+                    ? () => setUpdateError("")
+                    : loadError
+                      ? () => setLoadError("")
+                      : undefined
+                }
+              />
+            )}
           </div>
         )}
       </div>

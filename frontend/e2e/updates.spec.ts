@@ -62,6 +62,7 @@ test("manage a global update schedule and opt cameras in without exposing stored
   let ssid: string | null = null;
   let enabled = false;
   let failToggle = false;
+  let result: string | null = null;
   const toggles: boolean[] = [];
   await page.route("**/api/v1/update-settings", async (route) => {
     if (route.request().method() === "PUT") {
@@ -121,12 +122,15 @@ test("manage a global update schedule and opt cameras in without exposing stored
         enabled,
         saved,
         zone,
+        result,
+        progress: result && result !== "interrupted" ? firmware : null,
       },
     });
   });
   const success = "Camera reconnected with the new firmware and a valid photo.";
   const firmware = {
     state: "idle",
+    percent: 0,
     message: "",
     version: target,
     available: true,
@@ -134,6 +138,7 @@ test("manage a global update schedule and opt cameras in without exposing stored
   await page.route(base + "/firmware", (r) => r.fulfill({ json: firmware }));
   await page.route(base + "/firmware/update", (r) => {
     Object.assign(firmware, { state: "checking", message: "Checking." });
+    result = "running";
     return r.fulfill({ json: firmware });
   });
   await page.goto("/");
@@ -304,7 +309,8 @@ test("manage a global update schedule and opt cameras in without exposing stored
   await page.setViewportSize({ width: 390, height: 844 });
   offer = true;
   await page.reload();
-  await expect(toggle).toHaveCount(0);
+  // The switch stays available while an update is offered.
+  await expect(toggle).toBeVisible();
   const action = footer.getByRole("button", { name: "Update", exact: true });
   const titleBox = (await footer
     .getByText("Firmware update available", { exact: true })
@@ -316,22 +322,81 @@ test("manage a global update schedule and opt cameras in without exposing stored
       actionBox.y + actionBox.height / 2 - titleBox.y - titleBox.height / 2,
     ),
   ).toBeLessThan(2);
-  await action.click();
-  await expect(
-    page.getByRole("dialog").locator('input[type="password"]'),
-  ).toHaveCount(0);
-  page.once("dialog", (d) => d.accept());
+
+  // One click starts the update on the server. No dialog opens.
   const post = page.waitForRequest("**/firmware/update");
-  await page.getByRole("button", { name: "Build and update" }).click();
-  expect((await post).postData()).toBeNull();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("Checking.")).toBeVisible();
-  Object.assign(firmware, { state: "succeeded", message: success });
-  await expect(dialog).toHaveCount(0);
-  await expect(page.getByText(success, { exact: true })).toBeVisible();
-  // The finished update stays on the server and must not close a new dialog.
   await action.click();
-  await expect(dialog.getByText(success, { exact: true })).toBeVisible();
-  await page.waitForTimeout(1500);
-  await expect(dialog).toBeVisible();
+  expect((await post).postData()).toBeNull();
+  await expect(footer.getByText("Updating firmware…")).toBeVisible();
+  await expect(footer.getByText("Checking.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(action).toHaveCount(0);
+  await cameraActions.click();
+  for (const name of ["Prepare USB firmware", "Delete camera"])
+    await expect(page.getByRole("menuitem", { name })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  await page.keyboard.press("Escape");
+
+  // Another view and a reload both find the running update again.
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  Object.assign(firmware, {
+    state: "building",
+    message: "Compiling camera software",
+    percent: 45,
+  });
+  await page.getByRole("button", { name: "Cameras", exact: true }).click();
+  await expect(footer.getByText("≈ 45%")).toBeVisible();
+  await page.reload();
+  await expect(footer.getByText("≈ 45%")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+
+  // A failure stays on the card, also after a reload, until the next attempt.
+  const failure =
+    "Update stopped during uploading. Check the camera before retrying.";
+  Object.assign(firmware, { state: "failed", message: failure });
+  result = "failed";
+  await expect(footer.getByText(failure)).toBeVisible();
+  await page.reload();
+  await expect(footer.getByText(failure)).toBeVisible();
+  result = "interrupted";
+  await page.reload();
+  await expect(
+    footer.getByText(
+      "The update did not finish. Keep the camera powered and try again.",
+    ),
+  ).toBeVisible();
+  await footer.getByRole("button", { name: "Try again" }).click();
+  await expect(footer.getByText("Checking.")).toBeVisible();
+  offer = false;
+  Object.assign(firmware, { state: "succeeded", message: success });
+  result = "succeeded";
+  await expect(page.getByText(success, { exact: true })).toBeVisible();
+  await expect(footer.getByRole("progressbar")).toHaveCount(0);
+  await expect(action).toHaveCount(0);
+
+  // Without saved Wi-Fi details the app asks for them first.
+  offer = true;
+  saved = false;
+  result = null;
+  await page.reload();
+  await action.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Wi-Fi network name").fill("Test room");
+  await dialog.getByLabel("Wi-Fi password").fill("test-only");
+  const typed = page.waitForRequest("**/firmware/update");
+  await dialog.getByRole("button", { name: "Update", exact: true }).click();
+  expect((await typed).postDataJSON()).toEqual({
+    ssid: "Test room",
+    password: "test-only",
+  });
+  await expect(dialog).toHaveCount(0);
+  await expect(footer.getByText("Checking.")).toBeVisible();
 });

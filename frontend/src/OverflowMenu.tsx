@@ -7,7 +7,12 @@ import {
 } from "react-aria-components";
 import { Ellipsis } from "lucide-react";
 
-type Action = { label: string; run: () => void; destructive?: boolean };
+type Action = {
+  label: string;
+  run: () => void;
+  destructive?: boolean;
+  disabled?: boolean;
+};
 
 export function OverflowMenu({
   label,
@@ -36,6 +41,7 @@ export function OverflowMenu({
             <MenuItem
               key={action.label}
               onAction={action.run}
+              isDisabled={action.disabled}
               data-destructive={action.destructive || undefined}
             >
               {action.label}

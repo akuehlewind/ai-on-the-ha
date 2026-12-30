@@ -130,8 +130,13 @@ export const deFirmware: Record<string, string> = {
     "Prüfe Länge und Zeichen der WLAN-Zugangsdaten.",
   "Could not check firmware status.":
     "Firmwarestatus konnte nicht abgerufen werden.",
-  "Update {name} over Wi-Fi to {version}? Verify the Wi-Fi details. Incorrect credentials can require USB recovery.":
-    "{name} per WLAN auf {version} aktualisieren? Prüfe die WLAN-Daten. Falsche Zugangsdaten können eine Wiederherstellung per USB erfordern.",
+  "Updating firmware…": "Firmware wird aktualisiert …",
+  "Keep the camera powered. You can leave this page.":
+    "Lass die Kamera eingeschaltet. Du kannst diese Seite verlassen.",
+  "The update did not finish. Keep the camera powered and try again.":
+    "Das Update wurde nicht abgeschlossen. Lass die Kamera eingeschaltet und versuche es erneut.",
+  "The camera uses these Wi-Fi details after the update. If they are wrong, you need USB to recover it.":
+    "Die Kamera nutzt diese WLAN-Daten nach dem Update. Sind sie falsch, lässt sie sich nur per USB wiederherstellen.",
   "Firmware build could not be started.":
     "Firmware-Build konnte nicht gestartet werden.",
   "Firmware download failed.": "Firmware-Download fehlgeschlagen.",
@@ -169,7 +174,6 @@ export const deFirmware: Record<string, string> = {
     "Der Firmware-Build konnte nicht abgebrochen werden.",
   "Keep the USB cable connected.": "Lass das USB-Kabel angeschlossen.",
   "Build firmware": "Firmware erstellen",
-  "Build and update": "Erstellen und aktualisieren",
   "Wi-Fi network name": "WLAN-Name",
   "Wi-Fi password": "WLAN-Passwort",
   "Firmware {version} is ready{host}.": "Firmware {version} ist bereit{host}.",

@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from packaging.version import InvalidVersion, Version
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .builds import Network, NetworkName
+from .builds import BuildStatus, Network, NetworkName
 
 
 def supports_dimming(version: str | None) -> bool:
@@ -59,6 +59,8 @@ class UpdateInfo(Plan):
     target: str
     result: str | None
     attempted: str | None
+    # The running update, or the reason why the last one failed.
+    progress: BuildStatus | None = None
 
 
 class GlobalPreferences(Plan):

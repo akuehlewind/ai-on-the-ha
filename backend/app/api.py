@@ -1089,9 +1089,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             blocking=False
         )
 
+    def camera_updating(device_id):
+        return builds.status(device_id).state in ("checking", "uploading", "reconnecting")
+
     def camera_image(
         device_id, host, pairing=False, verifying=False, replace_device_id=None, settings=None
     ):
+        if not verifying and camera_updating(device_id):
+            # A photo would compete with the firmware transfer for the camera.
+            raise HTTPException(409, "Wait for the camera's current operation to finish.")
         settings = settings or photo_settings(device_id)
         options = {"flash": settings.flash} if settings.flash and not verifying else {}
         with camera_for_photo(device_id):
@@ -1341,10 +1347,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         enabled = bool(row and row["time"])
         plan = global_plan()
+        result = row["result"] if row else None
+        status = builds.status(device_id)
         return UpdateInfo(
             time=plan.time if enabled else None,
             zone=plan.zone,
-            result=row["result"] if row else None,
+            result=result,
+            progress=status
+            if result == "running" or (result == "failed" and status.state == "failed")
+            else None,
             attempted=row["attempted"] if row else None,
             enabled=enabled,
             saved=shared_network() is not None or credentials.path(device_id).exists(),
@@ -2279,6 +2290,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             (meter_id, idempotency_key),
         ):
             raise HTTPException(409, "The assigned camera changed. Request a new photo.")
+        if camera_updating(device["id"]):
+            raise HTTPException(409, "Wait for the camera's current operation to finish.")
         job = store.create_job(meter_id, idempotency_key)
         if config.worker_enabled and job.pop("_created", False):
             try:

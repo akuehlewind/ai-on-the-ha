@@ -765,6 +765,66 @@ def test_shared_update_settings_control_scheduler(tmp_path, monkeypatch):
         assert not list((tmp_path / "device-keys").glob("*.wifi"))
 
 
+def test_running_update_can_be_followed_and_keeps_photos_away(tmp_path, monkeypatch):
+    from threading import Event
+
+    from backend.app.imaging import encode_jpeg
+
+    image = encode_jpeg(Image.new("RGB", (80, 64), "gray"))
+    uploading, release = Event(), Event()
+
+    async def execute(self, root, *args, timeout):
+        if args[0] == "compile":
+            (root / "firmware.factory.bin").write_bytes(b"factory")
+            (root / "firmware.ota.bin").write_bytes(b"\xe9" + bytes(65536))
+            return
+        uploading.set()
+        while not release.is_set():
+            await asyncio.sleep(0.01)
+        raise RuntimeError("Transfer failed")
+
+    monkeypatch.setattr(native_camera, "probe", AsyncMock(return_value="abc"))
+    monkeypatch.setattr(
+        native_camera,
+        "snapshot",
+        lambda *args, flash=0: native_camera.CameraFrame(image, "0.1.0-alpha.1", "abc"),
+    )
+    monkeypatch.setattr(Builds, "execute", execute)
+    settings = Settings(
+        data_dir=tmp_path, api_token="secret", local_camera=True, worker_enabled=False
+    )
+    app = create_app(settings)
+    app.state.builds.cli = "mock"
+    headers = {"Authorization": "Bearer secret"}
+    address = {"host": "192.168.10.4"}
+    with TestClient(app, headers=headers) as client:
+        device, meter = setup(client)
+        prefs = device + "/updates"
+        app.state.builds.identity(device.split("/")[-1], create=True)
+        client.put(device + "/connection", json=address).raise_for_status()
+        assert client.get(prefs).json()["progress"] is None
+        client.post(
+            device + "/firmware/update", json={"ssid": "test", "password": "secret-test"}
+        ).raise_for_status()
+        assert uploading.wait(5)
+        info = client.get(prefs).json()
+        assert info["result"] == "running" and info["progress"]["state"] == "uploading"
+        assert client.put(device + "/connection", json=address).status_code == 409
+        assert client.post(meter + "/capture").status_code == 409
+        release.set()
+        for _ in range(200):
+            info = client.get(prefs).json()
+            if info["result"] == "failed":
+                break
+            time.sleep(0.01)
+        assert info["progress"]["message"].startswith("Update stopped during uploading.")
+        client.put(device + "/connection", json=address).raise_for_status()
+    # The reason is only kept in memory, the result is not.
+    with TestClient(create_app(settings), headers=headers) as client:
+        info = client.get(prefs).json()
+        assert info["result"] == "failed" and info["progress"] is None
+
+
 @pytest.mark.parametrize("conflicting", [False, True])
 def test_update_settings_migrate_existing_preferences(tmp_path, conflicting):
     import sqlite3

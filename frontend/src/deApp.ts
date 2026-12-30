@@ -287,8 +287,6 @@ export const deApp: Record<string, string> = {
   "Wi-Fi details are stored on this server in a private file and may be included in backups.":
     "Die WLAN-Daten werden auf diesem Server in einer privaten Datei gespeichert und können in Backups enthalten sein.",
   "Save schedule": "Zeitplan speichern",
-  "Using saved Wi-Fi details. Keep the camera powered until verification finishes.":
-    "Die gespeicherten WLAN-Daten werden verwendet. Lass die Kamera bis zum Ende der Prüfung am Strom.",
   "Reading saved.": "Zählerstand gespeichert.",
   "After installation, the camera will take a test photo.":
     "Nach der Installation nimmt die Kamera automatisch ein Testfoto auf.",

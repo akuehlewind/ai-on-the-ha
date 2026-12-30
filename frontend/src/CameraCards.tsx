@@ -25,7 +25,15 @@ export function CameraCards({ children }: { children: ReactNode }) {
         ),
       );
       grid.style.setProperty("--camera-header-height", `${headerHeight}px`);
-      grid.style.setProperty("--camera-footer-height", `${footerHeight}px`);
+      // Cards below each other keep their own height, so that one running
+      // update does not stretch all of them.
+      const single =
+        getComputedStyle(grid).gridTemplateColumns.split(" ").length === 1;
+      grid.style.setProperty(
+        "--camera-footer-height",
+        single ? "0px" : `${footerHeight}px`,
+      );
+      grid.style.gridAutoRows = single ? "auto" : "";
     }
 
     // Measure the naturally sized content independently of the card's tracks.
@@ -33,6 +41,7 @@ export function CameraCards({ children }: { children: ReactNode }) {
     const observer = new ResizeObserver(measure);
     for (const element of [...headers, ...footers])
       observer.observe(element, { box: "border-box" });
+    observer.observe(grid);
     measure();
     return () => observer.disconnect();
   }, [children]);

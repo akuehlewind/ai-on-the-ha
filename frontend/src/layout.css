@@ -295,6 +295,10 @@ button.card-action:focus-visible,
 .overflow-popover [role="menuitem"]:not([data-focus-visible]) {
   outline: none !important;
 }
+.overflow-popover [role="menuitem"][data-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
 .overflow-popover [data-destructive] {
   color: #a73831;
 }

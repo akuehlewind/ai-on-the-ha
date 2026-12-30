@@ -65,7 +65,7 @@ test("camera cards use at most two columns and contain their controls", async ({
   const cards = page.locator(".camera-list .device-row");
   await expect(cards).toHaveCount(4);
   await expect(cards.locator(".firmware-update-button")).toHaveCount(1);
-  await expect(cards.getByRole("switch")).toHaveCount(2);
+  await expect(cards.getByRole("switch")).toHaveCount(3);
   for (const [width, columns] of [
     [1700, 2],
     [1280, 2],
@@ -108,7 +108,11 @@ test("camera cards use at most two columns and contain their controls", async ({
           ),
           Math.abs(
             measured[0].footerHeight -
-              Math.max(...measured.map((box) => box.footerContentHeight)) -
+              Math.max(
+                ...measured
+                  .slice(0, columns > 1 ? undefined : 1)
+                  .map((box) => box.footerContentHeight),
+              ) -
               1,
           ),
         );
@@ -119,16 +123,20 @@ test("camera cards use at most two columns and contain their controls", async ({
     expect(new Set(boxes.map((box) => box.y)).size).toBe(
       Math.ceil(boxes.length / columns),
     );
-    expect(new Set(boxes.map((box) => box.height)).size).toBe(1);
+    if (columns > 1)
+      expect(new Set(boxes.map((box) => box.height)).size).toBe(1);
     expect(new Set(boxes.map((box) => box.footerOffset)).size).toBe(1);
     expect(boxes[0].footerOffset).toBeCloseTo(
       Math.max(...boxes.map((box) => box.headerHeight)) + 1,
       0,
     );
-    expect(boxes[0].footerHeight).toBeCloseTo(
-      Math.max(...boxes.map((box) => box.footerContentHeight)) + 1,
-      0,
-    );
+    // Cards below each other keep their own footer height.
+    const tallest = Math.max(...boxes.map((box) => box.footerContentHeight));
+    for (const box of boxes)
+      expect(box.footerHeight).toBeCloseTo(
+        (columns > 1 ? tallest : box.footerContentHeight) + 1,
+        0,
+      );
     const gridBounds = (await page.locator(".camera-cards").boundingBox())!;
     const diagnosticsBounds = (await page
       .locator(".camera-resources")
@@ -156,7 +164,11 @@ test("camera cards use at most two columns and contain their controls", async ({
       );
       const footer = card.locator(".camera-firmware-footer");
       const footerBounds = (await footer.boundingBox())!;
-      expect(footerBounds.height).toBeLessThanOrEqual(50);
+      // On a phone, the switch moves below an offered update.
+      const offered = await footer.locator(".firmware-update-button").count();
+      expect(footerBounds.height).toBeLessThanOrEqual(
+        offered && columns === 1 ? 90 : 50,
+      );
       expect(footerBounds.width).toBeCloseTo(bounds.width - 2, 0);
       expect(footerBounds.y + footerBounds.height).toBeCloseTo(
         bounds.y + bounds.height - 1,

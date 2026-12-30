@@ -157,6 +157,7 @@ for (const viewport of [
       await expect(
         cards.nth(1).locator(".firmware-update-button"),
       ).toBeVisible();
+      await expect(cards.nth(1).getByRole("switch")).toBeVisible();
       await expect(cards.nth(2).getByRole("switch")).toHaveCount(0);
       await expect(cards.nth(0).locator(".camera-ip-badge")).toHaveText(
         "Online",
@@ -185,7 +186,7 @@ for (const viewport of [
                 ).size,
             ),
         )
-        .toBe(1);
+        .toBe(viewport.width > 600 ? 1 : 2);
       expect(
         await page.evaluate(
           () =>

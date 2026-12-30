@@ -489,6 +489,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     title: string;
   } | null>(null);
   const [deviceDetails, setDeviceDetails] = useState<Device | null>(null);
+  const [updatingCameras, setUpdatingCameras] = useState<Set<string>>(
+    new Set(),
+  );
   const [usbRequests, setUsbRequests] = useState<Record<string, number>>({});
   const [meterToDelete, setMeterToDelete] = useState<Meter | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Device | null>(null);
@@ -3183,6 +3186,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                 label: d.native_host
                                   ? t("Check connection")
                                   : t("Connect camera"),
+                                disabled: updatingCameras.has(d.id),
                                 run: () =>
                                   setLink({
                                     device: d,
@@ -3195,6 +3199,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                 : [
                                     {
                                       label: t("Prepare USB firmware"),
+                                      disabled: updatingCameras.has(d.id),
                                       run: () =>
                                         setUsbRequests((current) => ({
                                           ...current,
@@ -3208,6 +3213,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                               },
                               {
                                 label: t("Delete camera"),
+                                disabled: updatingCameras.has(d.id),
                                 destructive: true,
                                 run: () => {
                                   setError("");
@@ -3321,7 +3327,18 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                             setUsbSetup(undefined);
                             void refresh();
                           }}
-                          onUpdated={(message) => setNotice(message)}
+                          onUpdating={(updating) =>
+                            setUpdatingCameras((current) => {
+                              const next = new Set(current);
+                              if (updating) next.add(d.id);
+                              else next.delete(d.id);
+                              return next;
+                            })
+                          }
+                          onUpdated={(message) => {
+                            setNotice(message);
+                            void refresh();
+                          }}
                         />
                       )}
                     </article>
