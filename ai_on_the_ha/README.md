@@ -8,7 +8,7 @@ The camera in this [printable water meter housing](https://makerworld.com/en/mod
 
 ## Your first reading
 
-1. Enter your home network in `camera_networks` on the **Configuration** tab, for example `192.168.1.0/24`. Save, then start the app and open its web interface.
+1. Start the app and open its web interface.
 2. Choose **Add meter** and install the camera firmware over USB. You can also connect a network camera that delivers single JPEG pictures.
 3. The app finds the digits and dials and shows the value it read. Compare it and the decimal point with your meter, then save. This starts automatic reading.
 4. With the Mosquitto broker and the MQTT integration, each meter appears as a sensor in Home Assistant after its first valid reading.

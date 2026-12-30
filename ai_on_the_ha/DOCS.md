@@ -1,16 +1,9 @@
 # Set up AI on the HA
 
-## Before you start
-
-1. On the **Configuration** tab, enter your home network in `camera_networks`. If the address of your Home Assistant starts with `192.168.1.`, for example, enter `192.168.1.0/24`. To allow a single camera with a reserved address, enter that address followed by `/32`. Separate several networks with commas.
-2. Save and restart the app. While the field is empty, the app cannot take photos.
-
-If you already flashed a camera, choose **Keep setup for later** before you restart. Then open **Cameras → ⋯ → Connect camera**.
-
 ## First reading
 
 1. Open the app through Home Assistant and choose **Add meter**. Select the type, name and unit.
-2. Choose **Install over USB** for a new ESP32 camera. Check first that your board matches the picture. Installing erases the board. Connect it with a USB data cable to the computer that runs the browser. USB access needs Chrome or Edge and an HTTPS connection. Without it, download the firmware and follow the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#install-without-usb-access-in-the-browser).
+2. Choose **Set up a new camera over USB** for a new ESP32 camera. Check first that your board matches the picture. Installing erases the board. Connect it with a USB data cable to the computer that runs the browser. USB access needs Chrome or Edge and an HTTPS connection. Without it, download the firmware and follow the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#install-without-usb-access-in-the-browser).
 3. Enter your 2.4 GHz Wi-Fi details and build the firmware. The first build downloads its tools and can take a long time on a small system. Keep downloaded firmware private because it contains your Wi-Fi password.
 4. Wait for the test photo. Adjust the camera until the whole register is sharp and completely visible, then choose **Use photo and mark reading areas**.
 5. The app turns the photo upright, finds the digits and dials and shows the detected values. Compare them and the decimal point with your meter, then choose **Save settings**. This starts automatic reading every five minutes. You can change the capture interval at any time.
@@ -18,6 +11,14 @@ If you already flashed a camera, choose **Keep setup for later** before you rest
 Compare the readings with your meter during the first days. If a photo cannot be read, no reading is recorded from it.
 
 If the camera is turned or moved later, the app aligns new photos with the saved one as long as the whole register is visible. If this fails, choose **Take new photo** and **Detect reading areas again** in **Meter settings**. Your saved areas stay in use until you save new ones.
+
+## Camera in another network
+
+The app contacts cameras only in the home networks your Home Assistant is connected to. It detects these by itself, so you usually don't need to set anything. For this, the app has read access to system information of Home Assistant and only requests the network settings and the MQTT broker.
+
+If your camera is in another network, or the app asks you to allow the camera network, open the **Configuration** tab and show the unused optional settings. Enter the network in `camera_networks`. If the address of the camera starts with `192.168.20.`, for example, enter `192.168.20.0/24`. To allow a single camera with a reserved address, enter that address followed by `/32`. Separate several networks with commas. Save and restart the app.
+
+Your entry replaces the detected networks. If you also use cameras in your home network, include it. Clear the entry to return to automatic detection.
 
 ## Sensors in Home Assistant
 
@@ -34,6 +35,8 @@ The app stores photos, readings and camera keys in its data directory. Home Assi
 ## Light and picture
 
 You usually don't need to change anything here. To adjust the light or the picture, open **Meter settings → Light and picture**. When you release a slider, the app takes a trial photo and reads the meter again. Choose **Save settings** to keep the change. Adjustable light intensity requires camera firmware 0.1.0-alpha.2 or later.
+
+Photos that are too dark are brightened before they are read. If a scheduled photo still cannot be read, the app takes up to two more with different light. Light that helps several times in a row is kept, unless you chose the current light yourself. See the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#light-and-picture).
 
 ## Updates
 

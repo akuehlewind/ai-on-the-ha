@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.0-alpha.11
+
+- The app now detects your home network by itself. You no longer need to enter `camera_networks` before using a camera. If you already entered a value, it stays in effect. For a camera in another network, enter that network as before.
+- For this, the app now has read access to system information of Home Assistant. It uses this to look up the networks Home Assistant is connected to.
+- Photos that are too dark are brightened before they are read.
+- If a scheduled photo still cannot be read, the app takes up to two more with different light or exposure. An extra photo is stored only if the meter is readable in it. Light that helps three times in a row is kept. Light you chose yourself is never replaced, and a light you switched off stays off. This was tested with a simulated camera only.
+- Consumption between the last reading of one day and the first of the next is no longer missing. This also applies to weeks, months and years. The change counts at the later reading. Past periods are corrected as well.
+- **Add meter** shows all photo sources as equal cards, including a camera that has no meter yet. The former option for an existing camera is now called **Network camera** and states what it needs: the address of a single JPEG picture. Video streams are not supported.
+- The documentation for installation, setup and reporting problems has been revised.
+- The camera firmware is unchanged at 0.1.0-alpha.7. If a camera still runs an older version, install it as described in the notes for 0.1.0-alpha.5.
+- The database is updated on the first start, after a safety copy is made. To return to 0.1.0-alpha.10 or older, restore a Home Assistant backup from before this update.
+- Known limitation: All dials must be completely visible in the photo. If one is cut off at the edge, the decimal places of the reading can be wrong.
+
 ## 0.1.0-alpha.10
 
 - Dark pointers are read reliably, by their color and by their shape. Previously a dial could stay unreadable when its pointer or the shadow touched the printed numbers, and the whole photo gave no reading.
