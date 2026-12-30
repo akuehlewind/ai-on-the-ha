@@ -244,6 +244,20 @@ def uncovered(strip: Pixels, static: Pixels, index: int) -> bool:
     return bool((strip[near] * printed).sum() > 0.5 * (printed**2).sum())
 
 
+def covered(strip: Pixels, static: Pixels, places: Mask, angle: float) -> bool:
+    """Whether print is missing on one side, as an edge in front of the dial looks like a needle."""
+    turns = (np.arange(BINS) * 360 / BINS - angle + 180) % 360 - 180
+    printed = np.where((np.abs(static) > 0.12) & places[..., None], static, 0)
+    known, seen = (printed**2).sum(axis=(1, 2)), (printed * strip).sum(axis=(1, 2))
+    shares = [
+        float(seen[side].sum() / known[side].sum())
+        for side in ((turns > 8) & (turns < 70), (turns < -8) & (turns > -70))
+        if known[side].sum() > 0.04 * known.sum()
+    ]
+    # Blurred and dark photos have weaker print on both sides.
+    return len(shares) == 2 and min(shares) < 0.4 * max(shares)
+
+
 def another_needle(
     strip: Pixels, static: Pixels, usable: Pixels, before: float, found: float
 ) -> bool:

@@ -114,9 +114,10 @@ def test_the_short_end_is_not_the_tip_while_a_reflection_hides_the_other_side():
     assert result.value is None or error(gauge, result.value, -0.1783) < 0.05
 
 
-def test_a_partly_hidden_needle_is_extended_to_the_scale():
+@pytest.mark.parametrize("start", [3, 6.4, 7.36])
+def test_a_partly_hidden_needle_is_extended_to_the_scale(start):
     """The lamp hides the tip and most of the needle, but its direction is still clear."""
-    reference, scale, needle = set_up(PRESSURE, 6.4, NORMAL)
+    reference, scale, needle = set_up(PRESSURE, start, NORMAL)
     for value in (6.0, 6.5, 6.9, 7.3, 8.0):
         photo = photograph(PRESSURE, value, moved(CONDITIONS["lamp reflection"], round(value * 10)))
         result = reader.read(photo, reference, scale, needle)
@@ -131,6 +132,17 @@ def test_the_short_end_is_not_extended_while_something_covers_the_tip():
         photo = photograph(gauge, value, replace(moved(HARSH["covered"], 300102), light=1.1))
         result = reader.read(photo, reference, scale, needle)
         assert result.value is None or error(gauge, result.value, value) < 0.05
+
+
+@pytest.mark.parametrize("name", ["pressure 0-10 bar", "thermometer", "ring needle"])
+def test_the_edge_of_something_in_front_of_the_dial_is_no_needle(name):
+    gauge = GAUGES[name]
+    reference, scale, needle = set_up(gauge, at(gauge, 0.4), NORMAL)
+    for seed, part in enumerate((0.75, 0.95)):
+        shot = replace(HARSH["covered"], glare=1.5, glare_at=(0.64, 0.38))
+        photo = photograph(gauge, at(gauge, part), moved(shot, seed))
+        result = reader.read(photo, reference, scale, needle)
+        assert result.value is None or error(gauge, result.value, at(gauge, part)) < 0.05
 
 
 def test_photos_without_this_gauge_or_its_needle_are_refused():

@@ -14,7 +14,7 @@ from .needle import (
     Pixels,
     another_needle,
     contrast,
-    far,
+    covered,
     learn,
     locate,
     search,
@@ -47,18 +47,28 @@ def pixels(image: Image.Image) -> Pixels:
     return np.asarray(image.convert("RGB"), dtype=np.float32)
 
 
-def usable_places(static: Pixels, visible: Mask, blown: Mask, angle: float) -> Pixels:
-    """Leave out print, reflections and parts outside the photo, but not the old needle."""
-    printed = np.abs(static).max(axis=2) > 0.12
-    grown = np.maximum.reduce([np.roll(printed, i, axis=0) for i in (-2, -1, 0, 1, 2)])
-    zone = ~far(angle, 5) | (~far(angle + 180, 9) & True)
-    grown = np.where(zone[:, None], False, grown)
+def open_places(visible: Mask, blown: Mask) -> Mask:
+    """Leave out reflections and parts outside the photo."""
     angles = np.radians(np.arange(BINS) * 360 / BINS)
     x = np.rint(CENTER[0] + RADIUS * np.outer(np.sin(angles), DISTANCES)).astype(int)
     y = np.rint(CENTER[1] - RADIUS * np.outer(np.cos(angles), DISTANCES)).astype(int)
     limit = visible.shape[0] - 1
     x, y = x.clip(0, limit), y.clip(0, limit)
-    return np.asarray(visible[y, x] & ~blown[y, x] & ~grown, dtype=np.float32)
+    return np.asarray(visible[y, x] & ~blown[y, x])
+
+
+def old_needle(angle: float) -> Mask:
+    """Return the places that the needle covers in the reference photo."""
+    # Close to the center, it covers a wider angle.
+    width = np.degrees(0.05 / DISTANCES)
+    turns = np.arange(BINS)[:, None] * 360 / BINS - angle
+    tip, end = np.abs((turns + 180) % 360 - 180), np.abs(turns % 360 - 180)
+    return np.asarray((tip <= np.maximum(5, width)) | (end <= np.maximum(9, width)))
+
+
+def print_places(static: Pixels) -> Mask:
+    printed = np.abs(static).max(axis=2) > 0.12
+    return np.asarray(np.maximum.reduce([np.roll(printed, i, axis=0) for i in (-2, -1, 0, 1, 2)]))
 
 
 def overexposed(image: Pixels) -> Mask:
@@ -90,7 +100,8 @@ def read(photo: Image.Image, reference: Image.Image, scale: Scale, needle_angle:
         return Result(None, None, FACE_UNCLEAR)
     static = contrast(known, CENTER, RADIUS)
     needle = learn(static, needle_angle)
-    usable = usable_places(static, visible, overexposed(dial), needle_angle)
+    free, old = open_places(visible, overexposed(dial)), old_needle(needle_angle)
+    usable = (free & (old | ~print_places(static))).astype(np.float32)
     strip = contrast(dial, CENTER, RADIUS)
     found = locate(strip, needle, usable, static)
     opposite = found.opposite_margin
@@ -101,6 +112,7 @@ def read(photo: Image.Image, reference: Image.Image, scale: Scale, needle_angle:
         found.score < CLEAR_NEEDLE
         or found.margin < CLEAR_MARGIN
         or opposite < CLEAR_END
+        or covered(strip, static, free & ~old, found.angle)
         or (
             abs(difference(found.angle, needle_angle)) < 15
             and another_needle(strip, static, usable, needle_angle, found.angle)
