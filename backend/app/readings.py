@@ -321,12 +321,14 @@ def _forget_old(store: Store, meter_id: str, gauge: bool, now: int) -> None:
     kept = _readings(
         store,
         meter_id,
-        "last_at>=:cutoff ORDER BY at,sequence LIMIT 1",
+        # An old photo that was only confirmed now can be the newest reading.
+        "(last_at>=:cutoff OR id=:newest) ORDER BY at,sequence LIMIT 1",
+        newest=newest["id"],
         cutoff=stamp(min(now, seconds(newest["last_at"])) - KEEP_DAYS * 86400),
     )
     # Whole quarters stay, so that they can still be counted again after a correction.
-    since = quarter(min(kept, key=_position)["at"])
-    old = sorted(_readings(store, meter_id, "at<:first", first=stamp(since)), key=_position)
+    first = quarter(min(kept, key=_position)["at"])
+    old = sorted(_readings(store, meter_id, "at<:first", first=stamp(first)), key=_position)
     if not old:
         return
     if gauge:
@@ -339,7 +341,8 @@ def _forget_old(store: Store, meter_id: str, gauge: bool, now: int) -> None:
         "WHERE excluded.at>=at",
         {
             "meter": meter_id,
-            "since": since,
+            # A photo from the pause that follows can still be confirmed and counted.
+            "since": quarter(last["at"]) + QUARTER,
             **{key: last[key] for key in ("at", "last_at", "count", "value")},
         },
     )

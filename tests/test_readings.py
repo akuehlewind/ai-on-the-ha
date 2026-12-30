@@ -507,6 +507,42 @@ def test_the_newest_readings_stay_when_a_meter_pauses_or_never_changes(store):
     assert store.one("SELECT count(*) AS n FROM baseline_events")["n"] == count > 0
 
 
+def confirm_late(store, taken, confirmed, value):
+    """Confirm the estimate of an older photo by hand."""
+    with store.db as db:
+        db.execute(
+            "INSERT INTO captures VALUES('late','m',1,1,'',?,'snapshot','','')", (text(taken),)
+        )
+        event = readings.add(store, "m", value, "Typed", text(confirmed))
+        db.execute("INSERT INTO reading_reviews VALUES('late',?,1,?)", (event, value))
+        readings.count_usage(store, "m", event)
+
+
+@pytest.mark.parametrize("days", [[], [0, 10, 40, 60]])
+def test_an_old_photo_confirmed_only_now_stays_the_newest_reading(store, days):
+    add_meter(store)
+    camera = Camera(store)
+    for day in days:
+        camera.photo(START + timedelta(days=day), str(1 + day))
+    end = START + timedelta(days=61)
+    confirm_late(store, START + timedelta(days=20), end, "15")
+    newest = camera.newest()
+    readings.forget_old(store, int(end.timestamp()))
+    assert camera.newest() == newest
+
+
+def test_a_photo_from_a_long_pause_still_counts_after_forgetting(store):
+    add_meter(store)
+    camera = Camera(store)
+    camera.photo(START, "1.0")
+    camera.photo(START + timedelta(days=40), "4.0")
+    end = START + timedelta(days=41)
+    readings.forget_old(store, int(end.timestamp()))
+    assert store.one("SELECT count(*) AS n FROM baseline_events")["n"] == 1
+    confirm_late(store, START + timedelta(days=30), end, "3.0")
+    assert [Decimal(row["amount"]) for row in usage_quarters(store)] == [2, 1]
+
+
 @pytest.mark.parametrize("pause", [0, 45])
 def test_forgetting_changes_nothing_about_the_current_reading(store, pause):
     """The limit check, the flow and MQTT only use what stays."""
