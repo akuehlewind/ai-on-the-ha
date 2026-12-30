@@ -1,6 +1,5 @@
 import { ToggleButton } from "react-aria-components";
 import { normalizeReading, readingPattern } from "./localizedNumbers";
-import { IconHeading } from "./IconHeading";
 import {
   readWorkspaceRoute,
   workspaceHash,
@@ -50,7 +49,6 @@ import {
   useState,
 } from "react";
 import {
-  FileText,
   FlipHorizontal2,
   FlipVertical2,
   Camera,
@@ -560,7 +558,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const connectedCamera = !!(camera?.native_host || camera?.snapshot_url);
   const [statusRefresh, setStatusRefresh] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const [preparingReport, setPreparingReport] = useState(false);
   const [usbDevices, setUsbDevices] = useState(new Map<string, CameraPort>());
   const [usbPorts, setUsbPorts] = useState<CameraPort[]>([]);
   useEffect(() => {
@@ -3381,49 +3378,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                   run={() => setCameraRegistration("create")}
                 />
               )}
-              <aside className="panel camera-resources">
-                <div className="resource-row">
-                  <IconHeading
-                    icon={<FileText size="1.25rem" />}
-                    title={<h2>{t("Diagnostics")}</h2>}
-                    subtitle={t(
-                      "Versions, storage and activity counts only. No photos, addresses or meter readings.",
-                    )}
-                  />
-                  {preparingReport && (
-                    <BusyStatus label={t("Preparing download…")} />
-                  )}
-                  <button
-                    className="text-button"
-                    disabled={preparingReport}
-                    onClick={async () => {
-                      setPreparingReport(true);
-                      try {
-                        const report = await api<object>("/diagnostics");
-                        const href = URL.createObjectURL(
-                          new Blob([JSON.stringify(report, null, 2)], {
-                            type: "application/json",
-                          }),
-                        );
-                        const a = document.createElement("a");
-                        a.href = href;
-                        a.download = "meter-diagnostics.json";
-                        a.click();
-                        window.setTimeout(
-                          () => URL.revokeObjectURL(href),
-                          1000,
-                        );
-                      } catch (e) {
-                        setError((e as Error).message);
-                      } finally {
-                        setPreparingReport(false);
-                      }
-                    }}
-                  >
-                    {t("Download diagnostics")}{" "}
-                  </button>
-                </div>{" "}
-              </aside>
             </section>
           ) : !editing && meter ? (
             <Consumption

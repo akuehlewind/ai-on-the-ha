@@ -134,7 +134,7 @@ The meter settings with the same generated picture. Both screenshots show the En
 
 ## Development and support
 
-**Found a problem or tested another meter?** [Open an issue](https://github.com/akuehlewind/ai-on-the-ha/issues/new/choose). Include the app version, the camera board and what you expected. **Cameras → Download diagnostics** creates a report with versions and counts only. Issues are public, so remove serial numbers, addresses, Wi-Fi details and private readings from photos and logs.
+**Found a problem or tested another meter?** [Open an issue](https://github.com/akuehlewind/ai-on-the-ha/issues/new/choose). Include the app version, the camera board and what you expected. **Settings → Download diagnostics** in the app creates a report with versions and counts only. Issues are public, so remove serial numbers, addresses, Wi-Fi details and private readings from photos and logs.
 
 [Contributor setup and tests](CONTRIBUTING.md) · [Release process](docs/guides/releasing.md) · [Report a bug](https://github.com/akuehlewind/ai-on-the-ha/issues) · [Report a security issue privately](SECURITY.md)
 

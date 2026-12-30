@@ -101,7 +101,7 @@ test("refreshing data blocks the button until the answers arrive", async ({
 });
 
 test("diagnostics cannot be requested twice", async ({ page }) => {
-  await open(page, "/#/cameras");
+  await open(page, "/#/settings");
   const release = await hold(page, "**/api/v1/diagnostics", "GET");
   const button = page.getByRole("button", { name: "Download diagnostics" });
   await button.click();
@@ -127,7 +127,7 @@ test("reduced motion keeps the text and stops the spinner", async ({
 });
 
 test("a request without an answer ends with an error", async ({ page }) => {
-  await open(page, "/#/cameras");
+  await open(page, "/#/settings");
   const button = page.getByRole("button", { name: "Download diagnostics" });
   await expect(button).toBeEnabled();
   await page.clock.install();

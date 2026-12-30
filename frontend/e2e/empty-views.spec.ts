@@ -61,19 +61,5 @@ for (const viewport of [
         await expect(page.getByRole("dialog")).toBeVisible();
       });
     }
-
-    test("diagnostics stay available without a camera", async ({ page }) => {
-      await page.route("**/api/v1/devices", (route) =>
-        route.fulfill({ json: { items: [] } }),
-      );
-      await page.addInitScript(() => {
-        sessionStorage.setItem("meter-token", "test-only-workspace");
-        localStorage.setItem("meter-language", "de");
-      });
-      await page.goto("/#/cameras");
-      await expect(
-        page.getByRole("button", { name: "Diagnosedaten herunterladen" }),
-      ).toBeVisible();
-    });
   });
 }

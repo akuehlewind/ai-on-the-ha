@@ -56,5 +56,5 @@ body:
     id: logs
     attributes:
       label: Diagnostics or log
-      description: Use "Download diagnostics" under Cameras, or copy the relevant lines from the app's Log tab. Remove addresses and names from log lines.
+      description: Use "Download diagnostics" under Settings in the app, or copy the relevant lines from the app's Log tab. Remove addresses and names from log lines.
       render: text

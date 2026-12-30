@@ -137,15 +137,6 @@ test("camera cards use at most two columns and contain their controls", async ({
         (columns > 1 ? tallest : box.footerContentHeight) + 1,
         0,
       );
-    const gridBounds = (await page.locator(".camera-cards").boundingBox())!;
-    const diagnosticsBounds = (await page
-      .locator(".camera-resources")
-      .boundingBox())!;
-    expect(diagnosticsBounds.x).toBeCloseTo(gridBounds.x, 0);
-    expect(diagnosticsBounds.width).toBeCloseTo(gridBounds.width, 0);
-    expect(diagnosticsBounds.y).toBeGreaterThan(
-      gridBounds.y + gridBounds.height,
-    );
     for (const card of await cards.all()) {
       const bounds = (await card.boundingBox())!;
       const identity = (await card.locator(".camera-identity").boundingBox())!;

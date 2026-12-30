@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Lock, LockOpen, Radio, X } from "lucide-react";
 import { BusyStatus } from "./BusyStatus";
 import { AlertBanner } from "./AlertBanner";
+import { Diagnostics } from "./Diagnostics";
 import { InputField } from "./FormField";
 import { FirmwareSettings } from "./FirmwareSettings";
 import { IconHeading } from "./IconHeading";
@@ -24,6 +25,7 @@ export function WorkspaceSettings({ api }: { api: Api }) {
       <div className="panel">
         <PhotoStorageControl api={api} />
       </div>
+      <Diagnostics load={() => api<object>("/diagnostics")} />
     </div>
   );
 }

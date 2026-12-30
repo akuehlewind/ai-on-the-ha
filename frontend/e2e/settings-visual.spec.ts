@@ -90,6 +90,10 @@ for (const viewport of [
           "****",
         );
         await expect(settings.locator(".photo-storage")).toContainText("24");
+        // Diagnostics stay available before the first camera exists.
+        await expect(
+          settings.getByRole("button", { name: "Diagnosedaten herunterladen" }),
+        ).toBeEnabled();
         expect(
           await page.evaluate(
             () =>
