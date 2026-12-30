@@ -1436,6 +1436,67 @@ def test_status_check_does_not_displace_a_scheduled_photo(tmp_path, monkeypatch)
         wait_until(lambda: len(photos()) == 1)  # Not only after the next regular poll.
 
 
+def test_scheduled_photo_is_collected_after_a_long_status_check(tmp_path, monkeypatch):
+    import asyncio
+    from datetime import UTC, datetime, timedelta
+
+    from backend.app import api
+    from firmware.generator import AUTONOMOUS_CAPTURE_VERSION
+
+    image = io.BytesIO()
+    Image.new("RGB", (80, 64), "gray").save(image, "JPEG")
+    jpeg = image.getvalue()
+    checking = []
+    finish = [True]
+    polls = []
+    pending = []
+
+    async def probe(*args):
+        checking.append(True)
+        while not finish:
+            await asyncio.sleep(0.01)
+        return "abc"
+
+    async def latest(host, key, name, mac, parameters, known_id):
+        polls.append(parameters)
+        return pending.pop() if pending and parameters["period"] else None
+
+    def snapshot(*args, **kwargs):
+        return native_camera.CameraFrame(jpeg, AUTONOMOUS_CAPTURE_VERSION, "abc")
+
+    def wait_until(condition):
+        for _ in range(150):
+            if condition():
+                return
+            time.sleep(0.02)
+        raise AssertionError("Timed out")
+
+    monkeypatch.setattr(api, "CAMERA_REACHABILITY_INTERVAL", 0.05)
+    monkeypatch.setattr(api, "CAMERA_COLLECTION_INTERVAL", 0.1)
+    monkeypatch.setattr(native_camera, "probe", probe)
+    monkeypatch.setattr(native_camera, "latest_capture", latest)
+    monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    settings = Settings(data_dir=tmp_path, api_token="secret", camera_networks=["192.168.10.0/24"])
+    app = create_app(settings)
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        device, meter = setup(client)
+        app.state.builds.identity(device.split("/")[-1], create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        client.patch(meter, json={"enabled": True, "interval_seconds": 300}).raise_for_status()
+        wait_until(lambda: any(poll["period"] == 300 for poll in polls))
+
+        finish.clear()
+        checking.clear()
+        wait_until(lambda: checking)  # The status check now occupies the camera.
+        before = len(polls)
+        captured_at = datetime.now(UTC) + timedelta(seconds=2)
+        pending.append(native_camera.CachedFrame("deadbeef-00000001", captured_at, jpeg))
+        time.sleep(1)  # Several rounds give up waiting in this time.
+        assert len(polls) == before
+        finish.append(True)
+        wait_until(lambda: len(client.get(meter + "/captures").json()["items"]) == 1)
+
+
 def test_manual_photo_does_not_displace_a_scheduled_reading(tmp_path, monkeypatch):
     import sqlite3
     from datetime import UTC, datetime, timedelta
