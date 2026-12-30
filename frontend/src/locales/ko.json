@@ -674,5 +674,6 @@
   "Stopping…": "중지하는 중…",
   "Refreshing data…": "데이터 새로 고치는 중…",
   "Preparing download…": "다운로드 준비 중…",
-  "The server did not answer in time. Check the connection and try again.": "서버가 제시간에 응답하지 않았습니다. 연결을 확인하고 다시 시도하세요."
+  "The server did not answer in time. Check the connection and try again.": "서버가 제시간에 응답하지 않았습니다. 연결을 확인하고 다시 시도하세요.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "예약된 사진이 누락되었습니다. 앱이 계속 시도합니다. 이 상태가 계속되면 카메라의 전원 공급과 Wi-Fi 연결을 확인하세요."
 }

@@ -674,5 +674,6 @@
   "Stopping…": "Зупинення…",
   "Refreshing data…": "Оновлення даних…",
   "Preparing download…": "Підготовка завантаження…",
-  "The server did not answer in time. Check the connection and try again.": "Сервер не відповів вчасно. Перевірте з’єднання та спробуйте ще раз."
+  "The server did not answer in time. Check the connection and try again.": "Сервер не відповів вчасно. Перевірте з’єднання та спробуйте ще раз.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Відсутні заплановані фотографії. Застосунок продовжує спроби. Якщо це триватиме, перевірте живлення камери та підключення до Wi-Fi."
 }

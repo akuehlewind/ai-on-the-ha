@@ -674,5 +674,6 @@
   "Stopping…": "நிறுத்தப்படுகிறது…",
   "Refreshing data…": "தரவு புதுப்பிக்கப்படுகிறது…",
   "Preparing download…": "பதிவிறக்கம் தயாராகிறது…",
-  "The server did not answer in time. Check the connection and try again.": "சேவையகம் உரிய நேரத்தில் பதிலளிக்கவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்."
+  "The server did not answer in time. Check the connection and try again.": "சேவையகம் உரிய நேரத்தில் பதிலளிக்கவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "திட்டமிடப்பட்ட புகைப்படங்கள் கிடைக்கவில்லை. செயலி தொடர்ந்து முயற்சிக்கிறது. இது தொடர்ந்தால், கேமராவின் மின்சாரம் மற்றும் Wi-Fi இணைப்பைச் சரிபார்க்கவும்."
 }

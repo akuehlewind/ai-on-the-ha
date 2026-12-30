@@ -674,5 +674,6 @@
   "Stopping…": "Inihihinto…",
   "Refreshing data…": "Nire-refresh ang data…",
   "Preparing download…": "Inihahanda ang download…",
-  "The server did not answer in time. Check the connection and try again.": "Hindi sumagot ang server sa tamang oras. Suriin ang koneksiyon at subukan muli."
+  "The server did not answer in time. Check the connection and try again.": "Hindi sumagot ang server sa tamang oras. Suriin ang koneksiyon at subukan muli.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "May mga nakaiskedyul na larawang nawawala. Patuloy na sumusubok ang app. Kung magpatuloy ito, suriin ang power supply at koneksyon sa Wi-Fi ng camera."
 }

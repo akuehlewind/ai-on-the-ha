@@ -674,5 +674,6 @@
   "Stopping…": "Parando…",
   "Refreshing data…": "Atualizando dados…",
   "Preparing download…": "Preparando o download…",
-  "The server did not answer in time. Check the connection and try again.": "O servidor não respondeu a tempo. Verifique a conexão e tente novamente."
+  "The server did not answer in time. Check the connection and try again.": "O servidor não respondeu a tempo. Verifique a conexão e tente novamente.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Faltam fotos programadas. O aplicativo continua tentando. Se isso persistir, verifique a alimentação e a conexão Wi-Fi da câmera."
 }

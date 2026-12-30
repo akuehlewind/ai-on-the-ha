@@ -674,5 +674,6 @@
   "Stopping…": "در حال توقف…",
   "Refreshing data…": "در حال به‌روزرسانی داده‌ها…",
   "Preparing download…": "در حال آماده‌سازی دانلود…",
-  "The server did not answer in time. Check the connection and try again.": "سرور به‌موقع پاسخ نداد. اتصال را بررسی کنید و دوباره امتحان کنید."
+  "The server did not answer in time. Check the connection and try again.": "سرور به‌موقع پاسخ نداد. اتصال را بررسی کنید و دوباره امتحان کنید.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "عکس‌های زمان‌بندی‌شده دریافت نشده‌اند. برنامه همچنان تلاش می‌کند. اگر ادامه یافت، منبع تغذیه و اتصال Wi-Fi دوربین را بررسی کنید."
 }

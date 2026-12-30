@@ -5418,6 +5418,11 @@
             "title": "Capture Count",
             "default": 0
           },
+          "photo_overdue": {
+            "type": "boolean",
+            "title": "Photo Overdue",
+            "default": false
+          },
           "camera_calibration_required": {
             "type": "boolean",
             "title": "Camera Calibration Required",

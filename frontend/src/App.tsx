@@ -3004,6 +3004,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
               message={captureFailure(meter.last_job_error ?? null)}
               dismiss={() => dismissLastFailure(true)}
             />
+          ) : detail && !editing && meter?.photo_overdue && !notice ? (
+            <AlertBanner
+              kind="warning"
+              message="Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection."
+            />
           ) : detail &&
             !editing &&
             readingWarning &&

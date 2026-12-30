@@ -674,5 +674,6 @@
   "Stopping…": "กำลังหยุด…",
   "Refreshing data…": "กำลังรีเฟรชข้อมูล…",
   "Preparing download…": "กำลังเตรียมดาวน์โหลด…",
-  "The server did not answer in time. Check the connection and try again.": "เซิร์ฟเวอร์ไม่ตอบกลับภายในเวลาที่กำหนด ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง"
+  "The server did not answer in time. Check the connection and try again.": "เซิร์ฟเวอร์ไม่ตอบกลับภายในเวลาที่กำหนด ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "ภาพถ่ายตามกำหนดเวลาขาดหายไป แอปยังคงพยายามต่อไป หากยังเป็นเช่นนี้ ให้ตรวจสอบแหล่งจ่ายไฟและการเชื่อมต่อ Wi-Fi ของกล้อง"
 }

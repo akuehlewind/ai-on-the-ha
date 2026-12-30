@@ -38,6 +38,8 @@ The app stores photos, readings and camera keys in its data directory. Home Assi
 
 You usually don't need to change anything here. To adjust the light or the picture, open **Meter settings → Light and picture**. When you release a slider, the app takes a trial photo and reads the meter again. Choose **Save settings** to keep the change. Adjustable light intensity requires camera firmware 0.1.0-alpha.2 or later.
 
+When no new photo arrives for longer than the capture interval, the meter page shows a message and the app writes a log entry.
+
 Photos that are too dark are brightened before they are read. If a scheduled photo still cannot be read, the app takes up to two more with different light. Light that helps several times in a row is kept, unless you chose the current light yourself. See the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#light-and-picture).
 
 ## Updates

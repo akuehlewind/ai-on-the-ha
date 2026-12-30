@@ -674,5 +674,6 @@
   "Stopping…": "Se oprește…",
   "Refreshing data…": "Se actualizează datele…",
   "Preparing download…": "Se pregătește descărcarea…",
-  "The server did not answer in time. Check the connection and try again.": "Serverul nu a răspuns la timp. Verifică conexiunea și încearcă din nou."
+  "The server did not answer in time. Check the connection and try again.": "Serverul nu a răspuns la timp. Verifică conexiunea și încearcă din nou.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Lipsesc fotografii programate. Aplicația încearcă în continuare. Dacă problema persistă, verificați alimentarea camerei și conexiunea Wi-Fi."
 }

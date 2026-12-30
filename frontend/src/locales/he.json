@@ -674,5 +674,6 @@
   "Stopping…": "עוצר…",
   "Refreshing data…": "מרענן נתונים…",
   "Preparing download…": "מכין הורדה…",
-  "The server did not answer in time. Check the connection and try again.": "השרת לא הגיב בזמן. יש לבדוק את החיבור ולנסות שוב."
+  "The server did not answer in time. Check the connection and try again.": "השרת לא הגיב בזמן. יש לבדוק את החיבור ולנסות שוב.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "חסרות תמונות מתוזמנות. האפליקציה ממשיכה לנסות. אם זה נמשך, יש לבדוק את אספקת החשמל ואת חיבור ה-Wi-Fi של המצלמה."
 }

@@ -11,7 +11,7 @@ import os
 from collections import Counter, defaultdict
 from contextlib import asynccontextmanager, contextmanager, suppress
 from dataclasses import asdict, dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from threading import Lock
@@ -74,6 +74,8 @@ logger = logging.getLogger(__name__)
 CAMERA_REACHABILITY_INTERVAL = 15.0
 CAMERA_REACHABILITY_TIMEOUT = 15.0
 CAMERA_COLLECTION_INTERVAL = 15.0
+# Covers a slow photo, the next poll and the transfer.
+PHOTO_OVERDUE_GRACE = timedelta(seconds=90)
 
 
 class InputModel(BaseModel):
@@ -393,6 +395,7 @@ class MeterOut(BaseModel):
     last_job_state: str | None = None
     last_job_error: str | None = None
     capture_count: int = 0
+    photo_overdue: bool = False
     camera_calibration_required: bool = False
     latest_analysis: str | None = None
     latest_analysis_reason: str | None = None
@@ -581,6 +584,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     reachability_tasks: dict[str, asyncio.Task] = {}
     collection_transfers: dict[str, asyncio.Task] = {}
     idle_synced: dict[str, tuple] = {}
+    # When the app started to expect photos from a camera at the current interval.
+    expected_photos: dict[str, tuple[tuple[str, int], datetime]] = {}
+    overdue_photos: set[str] = set()
     light_searches: dict[str, LightSearch] = defaultdict(LightSearch)
     light_tasks: dict[str, asyncio.Task] = {}
     if not config.ingress:
@@ -1954,6 +1960,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if latest_photo and latest_photo["analysis_revision"] == row["profile_revision"]:
                 row["latest_analysis"] = latest_photo["analysis"]
                 row["latest_analysis_reason"] = latest_photo["analysis_reason"]
+        row["photo_overdue"] = row["enabled"] and ident in overdue_photos
         if last:
             row["last_job_state"] = last["state"]
             row["last_job_error"] = last["error_code"]
@@ -3322,6 +3329,53 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return bool(store.one("SELECT 1 FROM reading_reviews WHERE capture_id=?", (cap["id"],)))
 
+    def check_overdue_photos() -> None:
+        """Notice scheduled photos that never arrived, whatever the cause."""
+        meters = [
+            meter
+            for meter in store.rows(
+                "SELECT m.id,m.device_id,m.interval_seconds,m.last_capture_at,n.version "
+                "FROM meters m JOIN native_cameras n ON n.device_id=m.device_id "
+                "WHERE m.enabled=1"
+            )
+            if native_camera.supports_autonomous_capture(meter["version"])
+        ]
+        shortest: dict[str, int] = {}
+        for meter in meters:
+            device_id, interval = meter["device_id"], meter["interval_seconds"]
+            shortest[device_id] = min(interval, shortest.get(device_id, interval))
+        active = {meter["id"] for meter in meters}
+        overdue_photos.intersection_update(active)
+        for ident in expected_photos.keys() - active:
+            del expected_photos[ident]
+        for meter in meters:
+            ident, device_id = meter["id"], meter["device_id"]
+            current = datetime_now()
+            schedule = device_id, meter["interval_seconds"]
+            updating = builds.status(device_id).state in ("checking", "uploading", "reconnecting")
+            if updating or expected_photos.get(ident, (None,))[0] != schedule:
+                expected_photos[ident] = schedule, current
+                overdue_photos.discard(ident)
+            since = expected_photos[ident][1]
+            if meter["last_capture_at"]:
+                since = max(since, parse_time(meter["last_capture_at"]))
+            allowed_gap = timedelta(seconds=meter["interval_seconds"]) + PHOTO_OVERDUE_GRACE
+            if meter["interval_seconds"] > shortest[device_id]:
+                # This meter uses every n-th photo, so its next one can come a little later.
+                allowed_gap += timedelta(seconds=shortest[device_id])
+            if current - since <= allowed_gap:
+                if ident in overdue_photos:
+                    overdue_photos.remove(ident)
+                    logger.warning("Scheduled photos arrive again", extra={"meter_id": ident})
+            elif ident not in overdue_photos:
+                overdue_photos.add(ident)
+                logger.warning(
+                    "No scheduled photo for %d seconds, expected every %d seconds",
+                    (current - since).total_seconds(),
+                    meter["interval_seconds"],
+                    extra={"meter_id": ident, "device_id": device_id},
+                )
+
     async def collect_autonomous_captures() -> None:
         while not stop.is_set():
             capture_config_changed.clear()
@@ -3342,6 +3396,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         "Autonomous camera sync failed",
                         extra={"device_id": device_id, "error_code": type(result).__name__},
                     )
+            check_overdue_photos()
             with suppress(TimeoutError):
                 await asyncio.wait_for(capture_config_changed.wait(), CAMERA_COLLECTION_INTERVAL)
 

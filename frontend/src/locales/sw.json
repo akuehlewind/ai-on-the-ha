@@ -674,5 +674,6 @@
   "Stopping…": "Inasimamisha…",
   "Refreshing data…": "Inasasisha data…",
   "Preparing download…": "Inaandaa upakuaji…",
-  "The server did not answer in time. Check the connection and try again.": "Seva haikujibu kwa wakati. Kagua muunganisho kisha ujaribu tena."
+  "The server did not answer in time. Check the connection and try again.": "Seva haikujibu kwa wakati. Kagua muunganisho kisha ujaribu tena.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Picha zilizoratibiwa hazijapatikana. Programu inaendelea kujaribu. Hali hii ikiendelea, angalia umeme wa kamera na muunganisho wa Wi-Fi."
 }

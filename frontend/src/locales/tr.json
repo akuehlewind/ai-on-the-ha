@@ -674,5 +674,6 @@
   "Stopping…": "Durduruluyor…",
   "Refreshing data…": "Veriler yenileniyor…",
   "Preparing download…": "İndirme hazırlanıyor…",
-  "The server did not answer in time. Check the connection and try again.": "Sunucu zamanında yanıt vermedi. Bağlantıyı kontrol edip tekrar deneyin."
+  "The server did not answer in time. Check the connection and try again.": "Sunucu zamanında yanıt vermedi. Bağlantıyı kontrol edip tekrar deneyin.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Zamanlanmış fotoğraflar eksik. Uygulama denemeye devam ediyor. Bu durum sürerse kameranın güç kaynağını ve Wi-Fi bağlantısını kontrol edin."
 }

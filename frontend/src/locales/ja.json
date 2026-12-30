@@ -674,5 +674,6 @@
   "Stopping…": "停止しています…",
   "Refreshing data…": "データを更新しています…",
   "Preparing download…": "ダウンロードを準備しています…",
-  "The server did not answer in time. Check the connection and try again.": "サーバーから時間内に応答がありませんでした。接続を確認して、もう一度お試しください。"
+  "The server did not answer in time. Check the connection and try again.": "サーバーから時間内に応答がありませんでした。接続を確認して、もう一度お試しください。",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "予定された写真が届いていません。アプリは引き続き試行します。この状態が続く場合は、カメラの電源とWi-Fi接続を確認してください。"
 }

@@ -832,3 +832,52 @@ test("overview cards reserve equal chart space in every data state", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   expect(await verifyGeometry()).toEqual(desktop);
 });
+
+test("shows that scheduled photos are missing", async ({ page, request }) => {
+  const headers = { Authorization: "Bearer test-only-workspace" };
+  const created = await request.post("/api/v1/setup", {
+    headers,
+    data: {
+      name: "Meter without photos",
+      quantity: "water",
+      device: {
+        name: "Camera without photos",
+        board: "esp32cam-ai-thinker",
+        snapshot_url: null,
+      },
+    },
+  });
+  expect(created.ok()).toBe(true);
+  const meter = await created.json();
+  let overdue = true;
+  await page.route("**/api/v1/meters", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    return route.fulfill({
+      response,
+      json: {
+        ...data,
+        items: data.items
+          .filter((item: { id: string }) => item.id === meter.id)
+          .map((item: object) => ({
+            ...item,
+            enabled: true,
+            photo_overdue: overdue,
+          })),
+      },
+    });
+  });
+  await page.addInitScript(() => {
+    sessionStorage.setItem("meter-token", "test-only-workspace");
+    localStorage.setItem("meter-language", "de");
+  });
+  await page.goto(`/#/meters/${meter.id}`);
+  const warning = page.locator(".alert.warning");
+  await expect(warning).toContainText("Es fehlen automatische Fotos.");
+  overdue = false;
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Meter without photos", level: 1 }),
+  ).toBeVisible();
+  await expect(warning).toHaveCount(0);
+});

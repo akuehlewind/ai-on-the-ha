@@ -674,5 +674,6 @@
   "Stopping…": "Zastavování…",
   "Refreshing data…": "Aktualizace dat…",
   "Preparing download…": "Příprava stahování…",
-  "The server did not answer in time. Check the connection and try again.": "Server včas neodpověděl. Zkontrolujte připojení a zkuste to znovu."
+  "The server did not answer in time. Check the connection and try again.": "Server včas neodpověděl. Zkontrolujte připojení a zkuste to znovu.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Chybí plánované fotografie. Aplikace to zkouší dál. Pokud to potrvá, zkontrolujte napájení kamery a připojení k Wi-Fi."
 }

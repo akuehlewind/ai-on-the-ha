@@ -674,5 +674,6 @@
   "Stopping…": "正在停止…",
   "Refreshing data…": "正在刷新数据…",
   "Preparing download…": "正在准备下载…",
-  "The server did not answer in time. Check the connection and try again.": "服务器未及时响应。请检查连接后重试。"
+  "The server did not answer in time. Check the connection and try again.": "服务器未及时响应。请检查连接后重试。",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "缺少定时照片。应用会继续尝试。如果这种情况持续，请检查摄像头的电源和 Wi-Fi 连接。"
 }

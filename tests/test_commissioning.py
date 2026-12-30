@@ -1550,6 +1550,81 @@ def test_manual_photo_does_not_displace_a_scheduled_reading(tmp_path, monkeypatc
         assert current["last_capture_id"] == manual["id"]  # The newest photo stays visible.
 
 
+def test_missing_scheduled_photos_are_logged_and_shown(tmp_path, monkeypatch, caplog):
+    from datetime import UTC, datetime, timedelta
+
+    from backend.app import api
+    from firmware.generator import AUTONOMOUS_CAPTURE_VERSION
+
+    image = io.BytesIO()
+    Image.new("RGB", (80, 64), "gray").save(image, "JPEG")
+    jpeg = image.getvalue()
+    offset = timedelta()
+    answer = None
+    polls = []
+    monkeypatch.setattr(api, "datetime_now", lambda: datetime.now(UTC) + offset)
+
+    def snapshot(*args, **kwargs):
+        return native_camera.CameraFrame(jpeg, AUTONOMOUS_CAPTURE_VERSION, "abc")
+
+    async def latest(host, key, name, mac, parameters, known_id):
+        polls.append(parameters)
+        return answer if parameters["period"] else None
+
+    monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    monkeypatch.setattr(native_camera, "latest_capture", latest)
+    settings = Settings(data_dir=tmp_path, api_token="secret", camera_networks=["192.168.10.0/24"])
+    app = create_app(settings)
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        device, meter = setup(client)
+        app.state.builds.identity(device.split("/")[-1], create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        client.patch(meter, json={"enabled": True, "interval_seconds": 300}).raise_for_status()
+
+        def overdue():
+            return client.get("/api/v1/meters").json()["items"][0]["photo_overdue"]
+
+        def poll():
+            # A camera change starts the next poll right away.
+            before = len(polls)
+            client.put(device + "/photo-settings", json={}).raise_for_status()
+            for _ in range(100):
+                if len(polls) > before:
+                    break
+                time.sleep(0.02)
+            time.sleep(0.1)
+
+        def logged(text):
+            return [r.getMessage() for r in caplog.records if text in r.getMessage()]
+
+        poll()
+        offset = timedelta(seconds=380)  # The next photo may still be on its way.
+        poll()
+        assert not overdue()
+
+        offset = timedelta(seconds=400)
+        poll()
+        assert overdue()
+        poll()
+        assert len(logged("No scheduled photo for")) == 1  # Not repeated on every poll.
+
+        answer = native_camera.CachedFrame("deadbeef-00000001", datetime.now(UTC) + offset, jpeg)
+        poll()
+        assert not overdue()
+        assert len(logged("arrive again")) == 1
+
+        answer = None
+        offset = timedelta(seconds=900)
+        poll()
+        assert overdue()
+        client.patch(meter, json={"enabled": False}).raise_for_status()
+        assert not overdue()
+        poll()
+        client.patch(meter, json={"enabled": True}).raise_for_status()
+        poll()
+        assert not overdue()  # The wait starts again when automatic reading is turned on.
+
+
 def test_manual_photo_interrupts_slow_autonomous_download(tmp_path, monkeypatch):
     from threading import Event
 

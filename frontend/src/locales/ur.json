@@ -674,5 +674,6 @@
   "Stopping…": "روکا جا رہا ہے…",
   "Refreshing data…": "ڈیٹا تازہ ہو رہا ہے…",
   "Preparing download…": "ڈاؤن لوڈ تیار ہو رہا ہے…",
-  "The server did not answer in time. Check the connection and try again.": "سرور نے وقت پر جواب نہیں دیا۔ کنکشن چیک کریں اور دوبارہ کوشش کریں۔"
+  "The server did not answer in time. Check the connection and try again.": "سرور نے وقت پر جواب نہیں دیا۔ کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "طے شدہ تصاویر موجود نہیں ہیں۔ ایپ کوشش جاری رکھے ہوئے ہے۔ اگر یہ جاری رہے تو کیمرے کی بجلی کی فراہمی اور Wi-Fi کنکشن چیک کریں۔"
 }

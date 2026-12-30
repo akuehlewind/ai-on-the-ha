@@ -674,5 +674,6 @@
   "Stopping…": "Διακοπή…",
   "Refreshing data…": "Ανανέωση δεδομένων…",
   "Preparing download…": "Προετοιμασία λήψης…",
-  "The server did not answer in time. Check the connection and try again.": "Ο διακομιστής δεν απάντησε εγκαίρως. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά."
+  "The server did not answer in time. Check the connection and try again.": "Ο διακομιστής δεν απάντησε εγκαίρως. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Λείπουν προγραμματισμένες φωτογραφίες. Η εφαρμογή συνεχίζει να προσπαθεί. Αν αυτό συνεχιστεί, ελέγξτε την τροφοδοσία και τη σύνδεση Wi-Fi της κάμερας."
 }

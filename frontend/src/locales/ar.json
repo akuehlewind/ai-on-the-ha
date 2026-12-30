@@ -674,5 +674,6 @@
   "Stopping…": "جارٍ الإيقاف…",
   "Refreshing data…": "جارٍ تحديث البيانات…",
   "Preparing download…": "جارٍ تحضير التنزيل…",
-  "The server did not answer in time. Check the connection and try again.": "لم يستجب الخادم في الوقت المناسب. تحقق من الاتصال وحاول مرة أخرى."
+  "The server did not answer in time. Check the connection and try again.": "لم يستجب الخادم في الوقت المناسب. تحقق من الاتصال وحاول مرة أخرى.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "الصور المجدولة مفقودة. يواصل التطبيق المحاولة. إذا استمر ذلك، فتحقق من مصدر طاقة الكاميرا واتصال Wi-Fi."
 }

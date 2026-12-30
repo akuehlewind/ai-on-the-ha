@@ -674,5 +674,6 @@
   "Stopping…": "বন্ধ করা হচ্ছে…",
   "Refreshing data…": "ডেটা রিফ্রেশ করা হচ্ছে…",
   "Preparing download…": "ডাউনলোড প্রস্তুত করা হচ্ছে…",
-  "The server did not answer in time. Check the connection and try again.": "সার্ভার সময়মতো সাড়া দেয়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
+  "The server did not answer in time. Check the connection and try again.": "সার্ভার সময়মতো সাড়া দেয়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "নির্ধারিত ছবি পাওয়া যাচ্ছে না। অ্যাপটি চেষ্টা চালিয়ে যাচ্ছে। এটি চলতে থাকলে ক্যামেরার বিদ্যুৎ সরবরাহ এবং Wi-Fi সংযোগ পরীক্ষা করুন।"
 }

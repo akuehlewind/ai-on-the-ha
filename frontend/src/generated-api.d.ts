@@ -1448,6 +1448,11 @@ export interface components {
              */
             capture_count: number;
             /**
+             * Photo Overdue
+             * @default false
+             */
+            photo_overdue: boolean;
+            /**
              * Camera Calibration Required
              * @default false
              */

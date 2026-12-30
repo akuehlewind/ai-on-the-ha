@@ -674,5 +674,6 @@
   "Stopping…": "Stoppen…",
   "Refreshing data…": "Gegevens vernieuwen…",
   "Preparing download…": "Download voorbereiden…",
-  "The server did not answer in time. Check the connection and try again.": "De server reageerde niet op tijd. Controleer de verbinding en probeer het opnieuw."
+  "The server did not answer in time. Check the connection and try again.": "De server reageerde niet op tijd. Controleer de verbinding en probeer het opnieuw.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Er ontbreken geplande foto's. De app blijft het proberen. Controleer de voeding en de wifi-verbinding van de camera als dit aanhoudt."
 }

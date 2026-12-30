@@ -674,5 +674,6 @@
   "Stopping…": "Menghentikan…",
   "Refreshing data…": "Memperbarui data…",
   "Preparing download…": "Menyiapkan unduhan…",
-  "The server did not answer in time. Check the connection and try again.": "Server tidak merespons tepat waktu. Periksa koneksi dan coba lagi."
+  "The server did not answer in time. Check the connection and try again.": "Server tidak merespons tepat waktu. Periksa koneksi dan coba lagi.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Foto terjadwal tidak tersedia. Aplikasi terus mencoba. Jika terus terjadi, periksa catu daya dan koneksi Wi-Fi kamera."
 }

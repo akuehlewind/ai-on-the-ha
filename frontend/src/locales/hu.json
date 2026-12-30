@@ -674,5 +674,6 @@
   "Stopping…": "Leállítás…",
   "Refreshing data…": "Adatok frissítése…",
   "Preparing download…": "Letöltés előkészítése…",
-  "The server did not answer in time. Check the connection and try again.": "A kiszolgáló nem válaszolt időben. Ellenőrizze a kapcsolatot, és próbálja újra."
+  "The server did not answer in time. Check the connection and try again.": "A kiszolgáló nem válaszolt időben. Ellenőrizze a kapcsolatot, és próbálja újra.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Hiányoznak ütemezett fotók. Az alkalmazás tovább próbálkozik. Ha ez továbbra is fennáll, ellenőrizze a kamera tápellátását és Wi-Fi-kapcsolatát."
 }

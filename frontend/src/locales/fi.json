@@ -674,5 +674,6 @@
   "Stopping…": "Pysäytetään…",
   "Refreshing data…": "Päivitetään tietoja…",
   "Preparing download…": "Valmistellaan latausta…",
-  "The server did not answer in time. Check the connection and try again.": "Palvelin ei vastannut ajoissa. Tarkista yhteys ja yritä uudelleen."
+  "The server did not answer in time. Check the connection and try again.": "Palvelin ei vastannut ajoissa. Tarkista yhteys ja yritä uudelleen.",
+  "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Ajastettuja kuvia puuttuu. Sovellus yrittää edelleen. Jos tämä jatkuu, tarkista kameran virtalähde ja Wi-Fi-yhteys."
 }
