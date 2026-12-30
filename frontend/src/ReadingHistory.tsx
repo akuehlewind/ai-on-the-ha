@@ -1,11 +1,4 @@
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { BusyStatus } from "./BusyStatus";
 import { AlertBanner } from "./AlertBanner";
@@ -104,109 +97,10 @@ export function ReadingHistory({
       ) : (
         <>
           {data.items.map((group, index) => {
-            const entry = group.latest;
-            const renderEntry = (entry: Entry) => {
-              const date = new Date(entry.created_at).toLocaleString(locale, {
-                day: "2-digit",
-                month: "short",
-                year: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              });
-              const triggerId = `${triggerPrefix}-${entry.id}`;
-              return (
-                <div className="reading-history-row" key={entry.id}>
-                  <time
-                    id={`${triggerId}-timestamp`}
-                    className="inline-edit-focus-target"
-                    tabIndex={-1}
-                    dateTime={entry.created_at}
-                    title={date}
-                  >
-                    {date}
-                  </time>
-                  {editing === entry.id ? (
-                    <InlineEditForm
-                      className="reading-history-editor"
-                      pending={busy}
-                      dirty={normalizeReading(value, locale) !== entry.value}
-                      valid={validValue.test(normalizeReading(value, locale))}
-                      save={() =>
-                        mutate(entry.id, {
-                          method: "PATCH",
-                          body: JSON.stringify({
-                            value: normalizeReading(value, locale),
-                          }),
-                        })
-                      }
-                      cancel={() => {
-                        setError("");
-                        setEditing(undefined);
-                        requestAnimationFrame(() =>
-                          document.getElementById(triggerId)?.focus(),
-                        );
-                      }}
-                      suspendAutosave={!!deleting}
-                      close={(restoreFocus) => {
-                        setError("");
-                        setEditing(undefined);
-                        if (restoreFocus)
-                          requestAnimationFrame(() =>
-                            document
-                              .getElementById(`${triggerId}-timestamp`)
-                              ?.focus({ preventScroll: true }),
-                          );
-                      }}
-                      trailingAction={
-                        <InlineEditAction
-                          label={t("Delete reading")}
-                          action="delete"
-                          disabled={busy}
-                          press={() => {
-                            setError("");
-                            setDeleting(entry);
-                          }}
-                        >
-                          <Trash2 size="1.0625rem" aria-hidden="true" />
-                        </InlineEditAction>
-                      }
-                    >
-                      <input
-                        className="inline-edit-input"
-                        autoFocus
-                        onFocus={(event) => event.currentTarget.select()}
-                        aria-label={t("Reading value")}
-                        inputMode="decimal"
-                        pattern={readingPattern(locale, valuePattern)}
-                        dir="ltr"
-                        required
-                        value={value}
-                        disabled={busy}
-                        onChange={(event) => setValue(event.target.value)}
-                      />
-                      <span>{unit}</span>
-                    </InlineEditForm>
-                  ) : (
-                    <InlineEditTrigger
-                      id={triggerId}
-                      label={t("Edit reading {value}", {
-                        value: reading(entry.value) + " " + unit,
-                      })}
-                      disabled={busy}
-                      edit={() => {
-                        setError("");
-                        setValue(reading(entry.value));
-                        setEditing(entry.id);
-                      }}
-                    >
-                      {reading(entry.value)} {unit}
-                    </InlineEditTrigger>
-                  )}
-                </div>
-              );
-            };
-            if (group.count === 1 || page !== 0 || index !== 0)
-              return renderEntry(group.earliest);
+            // The newest reading shows when it was last confirmed, all others when
+            // the meter reached them.
+            const entry =
+              page === 0 && index === 0 ? group.latest : group.earliest;
             const date = new Date(entry.created_at).toLocaleString(locale, {
               day: "2-digit",
               month: "short",
@@ -214,18 +108,96 @@ export function ReadingHistory({
               hour: "2-digit",
               minute: "2-digit",
             });
+            const triggerId = `${triggerPrefix}-${entry.id}`;
             return (
-              <Fragment key={entry.id}>
-                <div className="reading-history-row">
-                  <time dateTime={entry.created_at} title={date}>
-                    {date}
-                  </time>
-                  <strong>
+              <div className="reading-history-row" key={entry.id}>
+                <time
+                  id={`${triggerId}-timestamp`}
+                  className="inline-edit-focus-target"
+                  tabIndex={-1}
+                  dateTime={entry.created_at}
+                  title={date}
+                >
+                  {date}
+                </time>
+                {editing === entry.id ? (
+                  <InlineEditForm
+                    className="reading-history-editor"
+                    pending={busy}
+                    dirty={normalizeReading(value, locale) !== entry.value}
+                    valid={validValue.test(normalizeReading(value, locale))}
+                    save={() =>
+                      mutate(entry.id, {
+                        method: "PATCH",
+                        body: JSON.stringify({
+                          value: normalizeReading(value, locale),
+                        }),
+                      })
+                    }
+                    cancel={() => {
+                      setError("");
+                      setEditing(undefined);
+                      requestAnimationFrame(() =>
+                        document.getElementById(triggerId)?.focus(),
+                      );
+                    }}
+                    suspendAutosave={!!deleting}
+                    close={(restoreFocus) => {
+                      setError("");
+                      setEditing(undefined);
+                      if (restoreFocus)
+                        requestAnimationFrame(() =>
+                          document
+                            .getElementById(`${triggerId}-timestamp`)
+                            ?.focus({ preventScroll: true }),
+                        );
+                    }}
+                    trailingAction={
+                      <InlineEditAction
+                        label={t("Delete reading")}
+                        action="delete"
+                        disabled={busy}
+                        press={() => {
+                          setError("");
+                          setDeleting(entry);
+                        }}
+                      >
+                        <Trash2 size="1.0625rem" aria-hidden="true" />
+                      </InlineEditAction>
+                    }
+                  >
+                    <input
+                      className="inline-edit-input"
+                      autoFocus
+                      onFocus={(event) => event.currentTarget.select()}
+                      aria-label={t("Reading value")}
+                      inputMode="decimal"
+                      pattern={readingPattern(locale, valuePattern)}
+                      dir="ltr"
+                      required
+                      value={value}
+                      disabled={busy}
+                      onChange={(event) => setValue(event.target.value)}
+                    />
+                    <span>{unit}</span>
+                  </InlineEditForm>
+                ) : (
+                  <InlineEditTrigger
+                    id={triggerId}
+                    label={t("Edit reading {value}", {
+                      value: reading(entry.value) + " " + unit,
+                    })}
+                    disabled={busy}
+                    edit={() => {
+                      setError("");
+                      setValue(reading(entry.value));
+                      setEditing(entry.id);
+                    }}
+                  >
                     {reading(entry.value)} {unit}
-                  </strong>
-                </div>
-                {renderEntry(group.earliest)}
-              </Fragment>
+                  </InlineEditTrigger>
+                )}
+              </div>
             );
           })}
           {error && !deleting && <AlertBanner kind="danger" message={error} />}

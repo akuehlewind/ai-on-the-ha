@@ -455,8 +455,3 @@
   font-size: 13px;
   color: var(--muted);
 }
-
-.logbook .reading-history-row > strong {
-  text-align: end;
-  white-space: nowrap;
-}

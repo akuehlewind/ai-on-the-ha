@@ -596,7 +596,7 @@ test("valid readings page on the server and can be edited or deleted", async ({
   ).not.toBeFocused();
 });
 
-test("repeated readings show the latest and editable earliest only for the current group", async ({
+test("repeated readings appear once, the current one with its latest time", async ({
   page,
 }) => {
   const meter = await (
@@ -658,19 +658,12 @@ test("repeated readings show the latest and editable earliest only for the curre
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   const history = page.getByRole("region", { name: "Valid readings" });
   await expect(history.getByText(/no change/)).toHaveCount(0);
-  await expect(history.locator("time")).toHaveCount(4);
+  await expect(history.locator("time")).toHaveCount(3);
   await expect(history.locator("time").first()).toHaveAttribute(
     "datetime",
     items[0].created_at,
   );
-  await expect(history.locator(".reading-history-row strong")).toHaveText(
-    "5301.6152 m³",
-  );
   await expect(history.locator("time").nth(1)).toHaveAttribute(
-    "datetime",
-    items[2].created_at,
-  );
-  await expect(history.locator("time").nth(2)).toHaveAttribute(
     "datetime",
     "2026-12-19T09:00:00Z",
   );
@@ -683,13 +676,17 @@ test("repeated readings show the latest and editable earliest only for the curre
   await expect(
     history.getByRole("textbox", { name: "Reading value" }),
   ).toHaveValue("5301.6152");
+  await history.getByRole("textbox", { name: "Reading value" }).fill("5301.7");
+  const edited = page.waitForRequest((request) => request.method() === "PATCH");
+  await history.getByRole("textbox", { name: "Reading value" }).press("Enter");
+  expect((await edited).url()).toContain(`/baseline-events/${items[0].id}`);
   await history.getByRole("button", { name: "Cancel" }).click();
   await page.evaluate(() => localStorage.setItem("meter-language", "de"));
   await page.reload();
   const germanHistory = page.getByRole("region", {
     name: "Gültige Zählerstände",
   });
-  await expect(germanHistory.locator("time")).toHaveCount(4);
+  await expect(germanHistory.locator("time")).toHaveCount(3);
   await expect(germanHistory.getByText(/keine Änderung/)).toHaveCount(0);
 });
 
