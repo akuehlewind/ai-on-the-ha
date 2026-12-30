@@ -1,0 +1,110 @@
+"""Read a gauge whose scale is known."""
+
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+from PIL import Image
+
+from .face import CENTER, RADIUS, FaceError, Mask, align, to_dial, warp
+from .needle import (
+    BINS,
+    DISTANCES,
+    Direction,
+    Pixels,
+    another_needle,
+    contrast,
+    far,
+    learn,
+    locate,
+    search,
+)
+from .scale import Scale, difference
+
+CLEAR_NEEDLE = 0.6
+# A second hand, for example for the highest value, gives a lower margin than a shadow does.
+CLEAR_MARGIN = 0.45
+# The short end of the same needle often looks similar to its tip.
+CLEAR_END = 0.3
+# A typed value may differ from the needle by reading and rounding errors.
+TYPED_TOLERANCE = 0.05
+
+FACE_UNCLEAR = "The gauge could not be found clearly in the photo."
+NEEDLE_UNCLEAR = "The needle is not clearly visible."
+OFF_SCALE = "The needle does not point to the scale."
+
+
+@dataclass(frozen=True)
+class Result:
+    value: float | None
+    angle: float | None
+    reason: str
+    score: float = 0.0
+    margin: float = 0.0
+
+
+def pixels(image: Image.Image) -> Pixels:
+    return np.asarray(image.convert("RGB"), dtype=np.float32)
+
+
+def usable_places(static: Pixels, visible: Mask, blown: Mask, angle: float) -> Pixels:
+    """Leave out print, reflections and parts outside the photo, but not the old needle."""
+    printed = np.abs(static).max(axis=2) > 0.12
+    grown = np.maximum.reduce([np.roll(printed, i, axis=0) for i in (-2, -1, 0, 1, 2)])
+    zone = ~far(angle, 5) | (~far(angle + 180, 9) & True)
+    grown = np.where(zone[:, None], False, grown)
+    angles = np.radians(np.arange(BINS) * 360 / BINS)
+    x = np.rint(CENTER[0] + RADIUS * np.outer(np.sin(angles), DISTANCES)).astype(int)
+    y = np.rint(CENTER[1] - RADIUS * np.outer(np.cos(angles), DISTANCES)).astype(int)
+    limit = visible.shape[0] - 1
+    x, y = x.clip(0, limit), y.clip(0, limit)
+    return np.asarray(visible[y, x] & ~blown[y, x] & ~grown, dtype=np.float32)
+
+
+def overexposed(image: Pixels) -> Mask:
+    """Find reflections. White paper in a bright photo is no reflection."""
+    white = (image.min(axis=2) > 250).astype(np.uint8)
+    white = cv2.morphologyEx(white, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))
+    if white.mean() > 0.35:
+        return np.zeros(white.shape, dtype=bool)
+    return np.asarray(cv2.dilate(white, np.ones((9, 9), np.uint8)) > 0)
+
+
+def reference_needle(image: Image.Image, scale: Scale, value: float | None) -> Direction | None:
+    """Find the needle in the reference photo, near a typed value if there is one."""
+    dial = warp(pixels(image), to_dial(scale))
+    strip = contrast(dial, CENTER, RADIUS)
+    if value is None:
+        return search(strip)
+    within = max(4.0, TYPED_TOLERANCE * scale.sweep)
+    return search(strip, scale.angle(value), within)
+
+
+def read(photo: Image.Image, reference: Image.Image, scale: Scale, needle_angle: float) -> Result:
+    """Return no value unless the dial and the needle are both beyond doubt."""
+    try:
+        known, dial, visible = align(pixels(reference), pixels(photo), scale, needle_angle)
+    except FaceError:
+        return Result(None, None, FACE_UNCLEAR)
+    static = contrast(known, CENTER, RADIUS)
+    needle = learn(static, needle_angle)
+    usable = usable_places(static, visible, overexposed(dial), needle_angle)
+    strip = contrast(dial, CENTER, RADIUS)
+    found = locate(strip, needle, usable)
+    if (
+        found.score < CLEAR_NEEDLE
+        or found.margin < CLEAR_MARGIN
+        or found.opposite_margin < CLEAR_END
+        or (
+            abs(difference(found.angle, needle_angle)) < 15
+            and another_needle(strip, static, usable, needle_angle, found.angle)
+        )
+    ):
+        return Result(None, None, NEEDLE_UNCLEAR, found.score, found.margin)
+    value = scale.value(found.angle)
+    if value is None:
+        return Result(None, found.angle, OFF_SCALE, found.score, found.margin)
+    return Result(value, found.angle, "", found.score, found.margin)
+
+
+__all__ = ["Result", "difference", "read", "reference_needle"]

@@ -110,6 +110,11 @@ def add(
     return event
 
 
+def counts_usage(store: Store, meter_id: str) -> bool:
+    """A gauge rises and falls, so its changes are no consumption."""
+    return not store.one("SELECT 1 FROM meters WHERE id=? AND quantity='gauge'", (meter_id,))
+
+
 def record_photo(
     store: Store, meter_id: str, capture_id: str, revision: int, value: str, at: str, reason: str
 ) -> None:
@@ -141,10 +146,11 @@ def record_photo(
             "WHERE event_id=?",
             (stamp(int(time.time())), event),
         )
-        store.db.execute(
-            "INSERT OR IGNORE INTO usage_quarters VALUES(?,?,?)",
-            (meter_id, quarter(at), unchanged(value)),
-        )
+        if counts_usage(store, meter_id):
+            store.db.execute(
+                "INSERT OR IGNORE INTO usage_quarters VALUES(?,?,?)",
+                (meter_id, quarter(at), unchanged(value)),
+            )
         return
     event = add(store, meter_id, value, reason, at)
     store.db.execute(
@@ -209,6 +215,12 @@ def _readings(store: Store, meter_id: str, where: str, **args: Any) -> list[dict
     )
 
 
+def between(store: Store, meter_id: str, first: str, end: str) -> list[dict[str, Any]]:
+    """Return the readings that were valid in a period, the oldest first."""
+    rows = _readings(store, meter_id, "at<:end AND last_at>=:first", first=first, end=end)
+    return sorted(rows, key=_position)
+
+
 def _position(row: dict[str, Any]) -> tuple[str, int]:
     return row["at"], row["sequence"]
 
@@ -225,6 +237,8 @@ def _next_reading(store: Store, meter_id: str, row: dict[str, Any]) -> dict[str,
 
 
 def _count_quarter(store: Store, meter_id: str, start: int) -> None:
+    if not counts_usage(store, meter_id):
+        return
     first, end = stamp(start), stamp(start + QUARTER)
     before = _readings(
         store,

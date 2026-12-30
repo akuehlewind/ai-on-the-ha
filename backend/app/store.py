@@ -13,7 +13,7 @@ from typing import Any
 from . import readings
 from .recovery import snapshot_db
 
-SCHEMA_VERSION = 19
+SCHEMA_VERSION = 20
 
 
 def now() -> str:
@@ -168,6 +168,14 @@ class Store:
                 );
                 INSERT OR IGNORE INTO schema_migrations
                     VALUES(7, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
+                CREATE TABLE IF NOT EXISTS gauge_scales(
+                    meter_id TEXT NOT NULL, revision INTEGER NOT NULL, scale TEXT NOT NULL,
+                    PRIMARY KEY(meter_id, revision),
+                    FOREIGN KEY(meter_id, revision) REFERENCES profiles(meter_id, revision)
+                        ON DELETE CASCADE
+                );
+                INSERT OR IGNORE INTO schema_migrations
+                    VALUES(20, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
                 CREATE TABLE IF NOT EXISTS digit_examples(
                     meter_id TEXT NOT NULL, revision INTEGER NOT NULL,
                     capture_id TEXT NOT NULL REFERENCES captures(id),

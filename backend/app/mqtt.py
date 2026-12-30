@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event
 from typing import Any, Literal
@@ -152,6 +153,8 @@ def publish(meter: dict[str, Any], settings: dict[str, Any] | None = None) -> Li
 
     Return false when no delivery was attempted.
     """
+    if meter.get("quantity") == "gauge":
+        return publish_gauge(meter, settings)
     settings = _settings() if settings is None else settings
     if not _configured(settings) or not meter.get("baseline_value"):
         return False
@@ -184,6 +187,63 @@ def publish(meter: dict[str, Any], settings: dict[str, Any] | None = None) -> Li
     }
     _send(settings, unique_id, config, payload, "baseline")
     return None
+
+
+GAUGE_CLASSES = {
+    **dict.fromkeys(("bar", "mbar", "psi", "hPa", "kPa"), "pressure"),
+    **dict.fromkeys(("°C", "°F"), "temperature"),
+    **dict.fromkeys(("A", "mA"), "current"),
+    **dict.fromkeys(("V", "mV"), "voltage"),
+}
+
+
+def publish_gauge(
+    meter: dict[str, Any], settings: dict[str, Any] | None = None
+) -> Literal[False] | None:
+    """Publish a value that can rise and fall. Once it is outdated the sensor becomes unknown.
+
+    Return false when no delivery was attempted.
+    """
+    settings = _settings() if settings is None else settings
+    slug = _slug(meter)
+    if not _configured(settings) or not slug or not meter.get("baseline_value"):
+        return False
+    unique_id = f"ai_on_the_ha_{slug}"
+    state_topic = f"ai_on_the_ha/{slug}/baseline"
+    name = str(meter.get("name") or "Gauge").strip()
+    lifetime = expires_after(meter["interval_seconds"])
+    config: dict[str, Any] = {
+        "name": name,
+        "unique_id": unique_id,
+        "state_topic": state_topic,
+        # The broker keeps the last message, so it can be old when Home Assistant starts.
+        "value_template": (
+            "{% set at = as_datetime(value_json.baseline_at) %}"
+            "{{ value_json.value if at and (now() - at).total_seconds() < "
+            + str(lifetime)
+            + " else None }}"
+        ),
+        "json_attributes_topic": state_topic,
+        "state_class": "measurement",
+        "expire_after": lifetime,
+        "device": _device(slug, name),
+    }
+    unit = str(meter.get("unit") or "")
+    if unit:
+        config["unit_of_measurement"] = unit
+    if unit in GAUGE_CLASSES:
+        config["device_class"] = GAUGE_CLASSES[unit]
+    payload = {
+        "value": None if outdated(meter) else str(meter["baseline_value"]),
+        "baseline_at": meter["baseline_at"],
+    }
+    _send(settings, unique_id, config, payload, "baseline")
+    return None
+
+
+def outdated(meter: dict[str, Any]) -> bool:
+    age = datetime.now(UTC) - datetime.fromisoformat(meter["baseline_at"])
+    return age.total_seconds() >= expires_after(meter["interval_seconds"])
 
 
 def publish_flow(

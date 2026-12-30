@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 from . import mqtt
 from .flow import current_flow, supported
+from .mqtt import outdated
 from .store import Store, now
 
 
@@ -15,7 +16,9 @@ class Publications:
         self.broker = broker
         self.lock = threading.Lock()
         self.sent_flows = {}
+        self.withdrawn = {}
         self.flow_retry_at = 0.0
+        self.withdraw_retry_at = 0.0
 
     def latest(self, ident):
         return self.store.one(
@@ -52,7 +55,9 @@ class Publications:
         """Queue the latest accepted readings for the new broker configuration."""
         with self.lock:
             self.sent_flows.clear()
+            self.withdrawn.clear()
             self.flow_retry_at = 0.0
+            self.withdraw_retry_at = 0.0
             self.store.execute(
                 "UPDATE publications SET state='pending',attempts=0,retry_at=0,updated_at=? "
                 "WHERE event_id IN (SELECT b.id FROM meters m JOIN baseline_events b "
@@ -106,10 +111,42 @@ class Publications:
                     raise
                 self.sent_flows[meter["id"]] = state
 
+    def withdraw_outdated(self):
+        """Replace the kept message of a gauge once its value is too old.
+
+        A longer interval can make the value valid again, which then returns.
+        """
+        if time.time() < self.withdraw_retry_at:
+            return
+        due = [
+            meter
+            for meter in self.store.rows(
+                "SELECT id,name,quantity,unit,interval_seconds,baseline_value,baseline_at "
+                "FROM meters WHERE quantity='gauge' AND baseline_value IS NOT NULL"
+            )
+            if outdated(meter) != (self.withdrawn.get(meter["id"]) == meter["baseline_at"])
+        ]
+        if not due or not self.broker.configured():
+            return
+        for meter in due:
+            with self.lock:
+                try:
+                    if self.broker.publish(meter) is False:
+                        return
+                except Exception:
+                    # Leave the broker alone for a while, as after a failed reading.
+                    self.withdraw_retry_at = time.time() + 60
+                    raise
+                if outdated(meter):
+                    self.withdrawn[meter["id"]] = meter["baseline_at"]
+                else:
+                    self.withdrawn.pop(meter["id"], None)
+
     def deliver(self, event):
         with self.lock:
             row = self.store.one(
-                "SELECT m.id,m.name,m.quantity,m.unit,b.value AS baseline_value,"
+                "SELECT m.id,m.name,m.quantity,m.unit,m.interval_seconds,"
+                "b.value AS baseline_value,"
                 "COALESCE(x.last_at,b.created_at) AS baseline_at,p.attempts FROM publications p "
                 "JOIN baseline_events b ON b.id=p.event_id JOIN meters m ON m.id=b.meter_id "
                 "LEFT JOIN reading_confirmations x ON x.event_id=b.id "

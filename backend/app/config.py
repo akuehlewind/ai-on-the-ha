@@ -16,6 +16,12 @@ class Settings:
             x.strip() for x in os.environ.get("METER_CAMERA_NETWORKS", "").split(",") if x.strip()
         ]
     )
+    # The networks that read the numbers on a gauge. Without them, a gauge is set up by hand.
+    model_dir: Path = field(
+        default_factory=lambda: Path(
+            os.environ.get("METER_MODEL_DIR", "/usr/share/ai-on-the-ha/models")
+        )
+    )
     keep_per_meter: int = field(default_factory=lambda: int(os.getenv("METER_KEEP_PER_METER", "3")))
     worker_enabled: bool = True
     local_camera: bool = False

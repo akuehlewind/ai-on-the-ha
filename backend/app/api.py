@@ -17,7 +17,6 @@ from pathlib import Path
 from threading import Lock
 from time import monotonic
 from typing import Annotated, Literal
-from unicodedata import category
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -26,7 +25,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Res
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from PIL import ImageStat
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from starlette.staticfiles import StaticFiles
 
 from backend.recognition.alignment import (
@@ -49,6 +48,9 @@ from .builds import FIRMWARE_VERSION, Builds, BuildStatus, Network, hostname, ne
 from .config import Settings
 from .firmware_entities import CameraFirmware, FirmwareEntities
 from .flow import Flow, current_flow
+from .gauge_api import UNITS as GAUGE_UNITS
+from .gauge_api import check_value, gauge_routes
+from .gauges import GaugeStore
 from .imaging import ImageError, crop, decode_jpeg, encode_jpeg, orient
 from .light_search import LightSearch
 from .mqtt import configured as mqtt_configured
@@ -56,6 +58,7 @@ from .mqtt_settings import BrokerInput, BrokerSettings, BrokerStatus, BrokerTest
 from .photo_settings import PhotoSettings
 from .publication import Publications
 from .store import Store, now
+from .units import MeterUnit
 from .updates import (
     SHARED_NETWORK,
     Credentials,
@@ -134,25 +137,19 @@ class SetupCamera(CameraSource):
     name: str | None = Field(default=None, min_length=1, max_length=120)
 
 
-Quantity = Literal["water", "gas", "energy", "generic"]
-
-
-def reject_control_characters(value: object) -> object:
-    if isinstance(value, str):
-        if any(category(char) == "Cc" for char in value):
-            raise ValueError("Unit must not contain control characters.")
-        if value and not value.strip():
-            raise ValueError("Choose a unit or explicitly select no unit.")
-    return value
-
-
-MeterUnit = Annotated[str, Field(max_length=32), BeforeValidator(reject_control_characters)]
+Quantity = Literal["water", "gas", "energy", "gauge", "generic"]
+# These can have any other unit as well.
+FREE_UNITS = ("gauge", "generic")
 
 
 def units_for(quantity: Quantity) -> tuple[str, ...]:
-    return {"energy": ("kWh", "Wh"), "water": ("m³", "L"), "gas": ("m³",), "generic": ("L",)}[
-        quantity
-    ]
+    return {
+        "energy": ("kWh", "Wh"),
+        "water": ("m³", "L"),
+        "gas": ("m³",),
+        "gauge": GAUGE_UNITS,
+        "generic": ("L",),
+    }[quantity]
 
 
 class SavedNetwork(InputModel):
@@ -317,12 +314,12 @@ class BaselineRequest(InputModel):
     review: ReviewSource | None = None
     reset_series: bool = False
     expected_baseline_id: str | None = None
-    value: str = Field(pattern=r"^(?:0|[1-9]\d{0,9})(?:\.\d{1,6})?$")
+    value: str = Field(pattern=r"^-?(?:0|[1-9]\d{0,9})(?:\.\d{1,6})?$")
     reason: str = Field(default="", max_length=500)
 
 
 class BaselineEdit(InputModel):
-    value: str = Field(pattern=r"^(?:0|[1-9]\d{0,9})(?:\.\d{1,6})?$")
+    value: str = Field(pattern=r"^-?(?:0|[1-9]\d{0,9})(?:\.\d{1,6})?$")
 
 
 class HostInstall(InputModel):
@@ -389,6 +386,11 @@ class DeliveryOut(BaseModel):
     updated_at: str
 
 
+class MeterScale(BaseModel):
+    low: float
+    high: float
+
+
 class MeterOut(BaseModel):
     last_delivery: DeliveryOut | None = None
     baseline_id: str | None = None
@@ -403,6 +405,8 @@ class MeterOut(BaseModel):
     latest_analysis_reason: str | None = None
     max_increase_per_hour: str
     photo_view: PhotoView | None = None
+    # Both ends of the scale of a gauge.
+    scale: MeterScale | None = None
     id: str
     name: str
     device_id: str
@@ -452,7 +456,7 @@ class JobOut(BaseModel):
 
 
 class RegionOut(Region):
-    pass
+    kind: Literal["digit", "dial", "segments", "anchor", "gauge"]
 
 
 class ProfileOut(BaseModel):
@@ -623,6 +627,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     artifacts = config.data_dir / "artifacts"
     artifacts.mkdir(parents=True, exist_ok=True)
     analysis = AnalysisStore(store, artifacts)
+    gauges = GaugeStore(store, artifacts)
     queue: asyncio.Queue[str] = asyncio.Queue(maxsize=32)
     stop = asyncio.Event()
     capture_config_changed = asyncio.Event()
@@ -1205,6 +1210,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         upright = detect_orientation(image)
         return bool(suggest_regions(orient(image, *upright, False) if upright else image)[0])
 
+    def shares_camera(meter_id, device_id):
+        return bool(
+            store.one("SELECT 1 FROM meters WHERE device_id=? AND id<>?", (device_id, meter_id))
+        )
+
     def improve_first_photos(meter, host, photo):
         """Find usable light during setup, unless the controls were already adjusted."""
         device_id = meter["device_id"]
@@ -1212,6 +1222,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         identity = store.one("SELECT version FROM native_cameras WHERE device_id=?", (device_id,))
         if (
             settings != PhotoSettings(flash=100)
+            # Another meter may already be set up in this light.
+            or (meter["quantity"] == "gauge" and shares_camera(meter["id"], device_id))
             or profile_has_regions(meter["id"], meter["profile_revision"])
             or not identity
             or not native_camera.supports_autonomous_capture(identity["version"])
@@ -1222,7 +1234,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             better = settings.corrected_for(photo[1])
             guess = better is None
             if guess:
-                if has_reading_areas(photo[1]):
+                if meter["quantity"] == "gauge" or has_reading_areas(photo[1]):
                     break
                 better = settings.other_light()
             if better is None:
@@ -1748,6 +1760,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             except Exception:
                 logger.warning("Publication retry failed")
             try:
+                await asyncio.to_thread(publications.withdraw_outdated)
+            except Exception:
+                logger.warning("Outdated values could not be withdrawn")
+            try:
                 await asyncio.to_thread(publications.send_flows)
             except Exception:
                 logger.warning("Current flow could not be sent")
@@ -1907,7 +1923,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "/api/v1/meters", status_code=201, response_model=MeterOut, dependencies=[Depends(auth)]
     )
     def create_meter(body: MeterCreate):
-        if body.quantity != "generic" and body.unit not in units_for(body.quantity):
+        if body.quantity not in FREE_UNITS and body.unit not in units_for(body.quantity):
             raise HTTPException(
                 422, detail={"code": "invalid_unit", "message": "Unit does not match quantity."}
             )
@@ -1944,7 +1960,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         device_id, meter_id = store.uid(), store.uid()
         units = units_for(body.quantity)
         unit = units[0] if body.unit is None else body.unit
-        if body.quantity != "generic" and unit not in units:
+        if body.quantity not in FREE_UNITS and unit not in units:
             raise HTTPException(422, "Unit does not match quantity.")
         with store.lock, store.db:
             taken = {row["name"].casefold() for row in store.rows("SELECT name FROM meters")}
@@ -1953,12 +1969,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "water": "Water meter",
                     "gas": "Gas meter",
                     "energy": "Electricity meter",
+                    "gauge": "Gauge",
                     "generic": "Meter",
                 },
                 "de": {
                     "water": "Wasserzähler",
                     "gas": "Gaszähler",
                     "energy": "Stromzähler",
+                    "gauge": "Zeigerinstrument",
                     "generic": "Zähler",
                 },
             }
@@ -2051,6 +2069,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         row["last_delivery"] = publications.last_delivery(ident)
         flow = current_flow(store, ident, datetime_now())
         row["flow"] = flow and flow.model_dump()
+        if known := gauges.scale(ident, row["profile_revision"]):
+            row["scale"] = {"low": known[0].low, "high": known[0].high}
         row["photo_view"] = store.one("SELECT zoom,x,y FROM photo_views WHERE meter_id=?", (ident,))
         row["capture_count"] = store.one(
             "SELECT count(*) n FROM captures WHERE meter_id=? AND artifact<>''", (ident,)
@@ -2261,7 +2281,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         revision = meter_row(meter_id)["profile_revision"]
         if revision and profile_has_regions(meter_id, revision):
             try:
-                if accept_snapshot:
+                if meter_row(meter_id)["quantity"] == "gauge":
+                    gauges.evaluate(meter_id, cap["id"], accept=accept_snapshot)
+                elif accept_snapshot:
                     analysis.evaluate_snapshot(meter_id, cap["id"])
                 else:
                     evaluate(analysis, meter_id, cap["id"])
@@ -2409,6 +2431,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def get_job(job_id: str):
         return store.job(item("jobs", job_id, "Job"))
 
+    def require_counter(meter_id: str) -> None:
+        """Reading areas for single digits do not fit a gauge."""
+        if item("meters", meter_id, "Meter")["quantity"] == "gauge":
+            raise AnalysisError(409, "gauge", "This action is not available for a gauge.")
+
     @app.post(
         "/api/v1/meters/{meter_id}/profiles",
         status_code=201,
@@ -2416,7 +2443,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         dependencies=[Depends(auth)],
     )
     def create_profile(meter_id: str, body: ProfileCreate):
-        item("meters", meter_id, "Meter")
+        require_counter(meter_id)
         cap = item("captures", body.reference_capture_id, "Capture")
         if cap["meter_id"] != meter_id:
             raise HTTPException(
@@ -2668,6 +2695,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "/api/v1/meters/{meter_id}/preview", response_model=PreviewOut, dependencies=[Depends(auth)]
     )
     def preview(meter_id: str, body: PreviewRequest):
+        if item("meters", meter_id, "Meter")["quantity"] == "gauge":
+            return gauges.evaluate(meter_id, body.capture_id)
         return evaluate(analysis, meter_id, body.capture_id)
 
     def draft_photo(meter_id: str, body: SuggestionRequest):
@@ -2690,6 +2719,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         dependencies=[Depends(auth)],
     )
     def suggest_areas(meter_id: str, body: SuggestionRequest, auto_orient: bool = False):
+        require_counter(meter_id)
         _, image = draft_photo(meter_id, body)
         current = body.rotation, body.flip_horizontal, body.flip_vertical
         chosen = current
@@ -2726,9 +2756,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         dependencies=[Depends(auth)],
     )
     def preview_draft(meter_id: str, body: DraftPreview):
+        require_counter(meter_id)
         cap, image = draft_photo(meter_id, body)
         image = orient(image, body.rotation, body.flip_horizontal, body.flip_vertical)
         return read_draft(meter_id, cap, image, body.regions)
+
+    def keep_gauge_trial(meter_id: str, trial_id: str) -> str:
+        """Save a trial photo with its light, unless another meter depends on this light."""
+        trial = current_trial(meter_id, trial_id)
+        device_id = item("meters", meter_id, "Meter")["device_id"]
+        if shares_camera(meter_id, device_id):
+            raise AnalysisError(
+                409, "camera_shared", "Another meter uses this camera. Its light was not changed."
+            )
+        save_photo_settings(device_id, trial.settings)
+        photo = decode_jpeg(trial.jpeg)
+        return save_photo(meter_id, trial.jpeg, photo, "snapshot", expected_device_id=device_id)[
+            "id"
+        ]
+
+    app.include_router(
+        gauge_routes(gauges, config.model_dir, draft_photo, keep_gauge_trial),
+        dependencies=[Depends(auth)],
+    )
 
     @app.put("/api/v1/meters/{meter_id}/photo-view", dependencies=[Depends(auth)])
     def save_photo_view(meter_id: str, body: PhotoViewChoice) -> PhotoViewChoice:
@@ -2745,6 +2795,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/v1/meters/{meter_id}/outline", dependencies=[Depends(auth)])
     def meter_outline(meter_id: str, body: DraftPreview) -> MeterOutline:
         """Find the whole meter around the areas, so that the photo can be shown larger."""
+        require_counter(meter_id)
         _, image = draft_photo(meter_id, body)
         image = orient(image, body.rotation, body.flip_horizontal, body.flip_vertical)
         found = find_outline(image, [Area(**region.model_dump()) for region in body.regions])
@@ -2787,6 +2838,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.put("/api/v1/meters/{meter_id}/photo-settings", dependencies=[Depends(auth)])
     def accept_trial(meter_id: str, body: TrialAcceptance) -> PhotoSettings:
         """Save the light of a trial photo that still shows a readable meter."""
+        require_counter(meter_id)
         trial = current_trial(meter_id, body.trial_id)
         cap, image = draft_photo(meter_id, body)
         image = orient(image, body.rotation, body.flip_horizontal, body.flip_vertical)
@@ -2822,12 +2874,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise HTTPException(
                     409, detail={"code": "snapshot_required", "message": "Connect a camera first."}
                 )
+            value = check_value(gauges, meter, body.value)
             if body.reset_series:
                 latest = publications.latest(meter_id)
                 if (latest["id"] if latest else None) != body.expected_baseline_id:
                     raise HTTPException(409, "The current reading changed. Refresh and try again.")
             ident = readings.add(
-                store, meter_id, body.value, body.reason, created, reset=body.reset_series
+                store, meter_id, value, body.reason, created, reset=body.reset_series
             )
             if body.review:
                 review = body.review
@@ -2853,7 +2906,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "meter_id": meter_id,
             "capture_id": body.review.capture_id if body.review else None,
             "candidate": body.review.candidate if body.review else None,
-            "value": body.value,
+            "value": value,
             "reason": body.reason,
             "created_at": created,
         }
@@ -3010,17 +3063,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def edit_baseline(meter_id: str, event_id: str, body: BaselineEdit):
         with publications.lock, store.lock, store.db:
             event = reading_event(meter_id, event_id)
-            if event["value"] != body.value:
+            value = check_value(gauges, item("meters", meter_id, "Meter"), body.value)
+            if event["value"] != value:
                 store.db.execute(
                     "INSERT INTO baseline_history_metadata(event_id,interval_seconds,edited) "
                     "SELECT ?,interval_seconds,1 FROM meters WHERE id=? "
                     "ON CONFLICT(event_id) DO UPDATE SET edited=1",
                     (event_id, meter_id),
                 )
-                readings.edit(store, meter_id, event_id, body.value)
+                readings.edit(store, meter_id, event_id, value)
                 store.db.execute("DELETE FROM publications WHERE event_id=?", (event_id,))
                 sync_current_reading(meter_id)
-                event["value"] = body.value
+                event["value"] = value
             return event
 
     @app.delete(
@@ -3051,7 +3105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         on: date | None = None,
         zone: str = "UTC",
     ) -> Usage:
-        item("meters", meter_id, "Meter")
+        require_counter(meter_id)
         try:
             local_zone = ZoneInfo(zone)
             anchor = on or datetime.now(local_zone).date()
@@ -3220,7 +3274,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if not identity or not (local_pairing or allowed(identity["host"])):
                 return
             meters = store.rows(
-                "SELECT m.id,m.last_capture_at,m.interval_seconds,s.frame_id FROM meters m "
+                "SELECT m.id,m.quantity,m.last_capture_at,m.interval_seconds,s.frame_id "
+                "FROM meters m "
                 "LEFT JOIN autonomous_capture_state s ON s.meter_id=m.id "
                 "WHERE m.device_id=? AND m.enabled=1 ORDER BY m.interval_seconds,m.id",
                 (device_id,),
@@ -3271,7 +3326,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # Other cameras must not wait for these additional photos.
             light_tasks[device_id] = asyncio.create_task(
                 asyncio.to_thread(
-                    try_other_light, device_id, identity["host"], settings, unreadable, len(meters)
+                    try_other_light,
+                    device_id,
+                    identity["host"],
+                    settings,
+                    unreadable,
+                    sum(meter["quantity"] != "gauge" for meter in meters),
                 )
             )
 
@@ -3281,7 +3341,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         data = frame.jpeg if image is original else encode_jpeg(image)
         stamp = frame.captured_at.isoformat(timespec="seconds").replace("+00:00", "Z")
         unreadable = []
-        for meter in meters:
+        # A gauge takes longer to read and must not delay the others.
+        for meter in sorted(meters, key=lambda meter: meter["quantity"] == "gauge"):
             if meter["frame_id"] == frame.id:
                 continue
             with store.lock:
@@ -3324,6 +3385,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 captured_at=stamp,
                 expected_device_id=device_id,
             )
+            if meter["quantity"] == "gauge":
+                # The light belongs to the meters. A gauge must neither change nor delay it.
+                continue
             # Without an earlier reading, an unexpected value could not be recognized as wrong.
             if store.one(
                 "SELECT 1 FROM estimates e JOIN captures c ON c.id=e.capture_id "

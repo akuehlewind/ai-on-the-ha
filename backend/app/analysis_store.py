@@ -51,6 +51,8 @@ class AnalysisStore:
             meter = self.store.one("SELECT * FROM meters WHERE id=?", (meter_id,))
             if not meter:
                 raise AnalysisError(404, "not_found", "Meter was not found.")
+            if meter["quantity"] == "gauge":
+                raise AnalysisError(409, "gauge", "This action is not available for a gauge.")
             revision = meter["profile_revision"]
             profile = self.store.one(
                 "SELECT p.regions,c.width,c.height,c.artifact,coalesce(o.degrees,0) AS rotation,"
