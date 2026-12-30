@@ -61,6 +61,8 @@ Set **Maximum increase per hour** in meter settings to suit the device. A decrea
 
 ## Light and picture
 
+Keep every dial completely inside the photo. If a dial is cut off at the edge of the photo, the decimal places of the reading can be wrong.
+
 After pairing, open the settings of the meter. On first setup the app takes a photo, turns it upright and shows the detected value above each digit and dial. Digits have turquoise frames and dials have yellow ones. Compare the values and the decimal point with your meter, then choose **Save settings**. This also starts automatic reading. To correct a frame, choose **Adjust manually** or select the frame in the photo.
 
 To change the light or the picture, open **Light and picture**. When you release a slider, the app takes a trial photo and reads the meter again. A trial photo creates no reading and is kept only if you save the settings. **Save settings** saves light, rotation and reading areas together, and is available only while the meter is readable in the current photo. The same settings apply to scheduled photos. Start with moderate intensity where available and reduce it if the glass reflects the LED.

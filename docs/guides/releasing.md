@@ -57,7 +57,7 @@ Write the current version’s notes in English in `addon/CHANGELOG.md.template` 
 
 - Lead with an action users can now take or a symptom the update fixes. Name affected hardware or setups when that helps someone decide whether to update.
 - Put required actions or breaking changes first. Explain when to act, how to migrate and what happens to existing readings, settings or camera firmware when these are affected.
-- Include known limitations that affect use of this version. Distinguish tests on physical hardware from automated checks.
+- Describe only what this version changes. Leave out parts that stay the same, such as unchanged camera firmware, and general advice or limitations that already existed. These belong in the documentation. Mention a limitation only when this version introduces, changes or removes it.
 - Keep each bullet to one user-visible change. Include dependency updates when they explain a benefit, fix or compatibility change.
 
 Before publishing, compare the entry with the changes since the previous tag. Check that the generated heading matches the version offered by the catalog and that the previous entry is still present. During the HA upgrade test, open the update dialog and verify the notes before selecting **Update**.
