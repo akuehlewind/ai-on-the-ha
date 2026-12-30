@@ -440,6 +440,15 @@ for (const [interval, lines] of [
       );
     expect(tops).toEqual([...tops].sort((a, b) => a - b));
     expect(new Set(tops).size).toBe(4);
+    // The times stay in the order of the course in languages written from the right.
+    await page.evaluate(() => (document.documentElement.dir = "rtl"));
+    const [earliest, newest] = await Promise.all(
+      [0, 3].map((index) =>
+        page.locator(".course .axis span").nth(index).boundingBox(),
+      ),
+    );
+    expect(earliest!.x).toBeLessThan(newest!.x);
+    await page.evaluate(() => (document.documentElement.dir = "ltr"));
     // The overview shows the value at the pointer instead of below the course.
     await page.goto("/#/overview");
     const card = page.locator(".usage-gauge").first();

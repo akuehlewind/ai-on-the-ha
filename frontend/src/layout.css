@@ -691,6 +691,10 @@ button.card-action:focus-visible,
     transparent 1px 25%
   );
 }
+/* The course starts at the left in every language, and so do its times. */
+.course .axis {
+  direction: ltr;
+}
 .course-lines svg {
   display: block;
   width: 100%;
@@ -831,6 +835,11 @@ button.card-action:focus-visible,
   overflow-wrap: anywhere;
   pointer-events: none;
   opacity: 0;
+}
+.usage-overview .compact-plot:not(.course):dir(rtl) .plot-top {
+  right: var(--chart-at, 50%);
+  left: auto;
+  translate: var(--chart-at, 50%);
 }
 .usage-overview
   .compact-plot:has(.bars [aria-pressed="true"], .course-lines i)

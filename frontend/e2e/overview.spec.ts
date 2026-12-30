@@ -923,6 +923,11 @@ test("overview cards reserve equal chart space in every data state", async ({
     }
   };
   await verifyLabelPosition();
+  const direction = (dir: string) =>
+    page.evaluate((dir) => (document.documentElement.dir = dir), dir);
+  await direction("rtl");
+  await verifyLabelPosition();
+  await direction("ltr");
   await cards.first().locator(".usage-amount").hover();
   await expect(cards.first().locator(".plot-top")).toHaveCSS("opacity", "0");
   await page.setViewportSize({ width: 390, height: 900 });
