@@ -796,6 +796,8 @@ test("detecting areas again also corrects the orientation of a saved meter", asy
   await page.reload();
   await button(page, "Reading areas").click();
   await expect(page.locator(".roi-box")).toHaveCount(1);
+  // The page before the reload may still have looked for areas in its first photo.
+  requests.length = 0;
   await button(page, "Detect reading areas again").click();
   await expect(page.locator(".roi-box")).toHaveCount(2);
   expect(requests).toHaveLength(1);
