@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.12
+
+- Scheduled photos no longer go missing when the app checks the camera status at the same time. A photo taken by hand no longer replaces the reading of a scheduled photo taken just before it.
+- The camera firmware is unchanged at 0.1.0-alpha.7. If a camera still runs an older version, install it as described in the notes for 0.1.0-alpha.5.
+- To return to 0.1.0-alpha.10 or older, restore a Home Assistant backup from before the update to 0.1.0-alpha.11.
+- Known limitation: All dials must be completely visible in the photo. If one is cut off at the edge, the decimal places of the reading can be wrong.
+
 ## 0.1.0-alpha.11
 
 - The app now detects your home network by itself. You no longer need to enter `camera_networks` before using a camera. If you already entered a value, it stays in effect. For a camera in another network, enter that network as before.
