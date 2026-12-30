@@ -1,0 +1,1788 @@
+{
+ "recognition": {
+  "clear": {
+   "orientation": [
+    0,
+    false
+   ],
+   "areas": [
+    {
+     "id": "",
+     "label": "Digit 1",
+     "x": 416,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 4,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 2",
+     "x": 476,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 3,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 3",
+     "x": 534,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 2,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 4",
+     "x": 596,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 1,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 5",
+     "x": 654,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 0,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 1",
+     "x": 763,
+     "y": 402,
+     "width": 139,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -1,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 2",
+     "x": 683,
+     "y": 556,
+     "width": 139,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -2,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 3",
+     "x": 518,
+     "y": 612,
+     "width": 139,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -3,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 4",
+     "x": 348,
+     "y": 522,
+     "width": 139,
+     "height": 139,
+     "kind": "dial",
+     "decimal_place": -4,
+     "zero_degrees": 0,
+     "clockwise": true
+    }
+   ],
+   "uncertain": [
+    4,
+    3,
+    2,
+    1,
+    0,
+    -1,
+    -2,
+    -3,
+    -4
+   ],
+   "value": "482.1384",
+   "status": "needs_review",
+   "digits": [
+    0,
+    0,
+    4,
+    8,
+    2,
+    1,
+    3,
+    8,
+    4
+   ]
+  },
+  "turned 0, light 1.0": {
+   "orientation": [
+    0,
+    false
+   ],
+   "areas": [
+    {
+     "id": "",
+     "label": "Digit 1",
+     "x": 416,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 4,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 2",
+     "x": 476,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 3,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 3",
+     "x": 534,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 2,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 4",
+     "x": 594,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 1,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 5",
+     "x": 656,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 0,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 1",
+     "x": 765,
+     "y": 403,
+     "width": 135,
+     "height": 136,
+     "kind": "dial",
+     "decimal_place": -1,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 2",
+     "x": 684,
+     "y": 558,
+     "width": 137,
+     "height": 137,
+     "kind": "dial",
+     "decimal_place": -2,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 3",
+     "x": 518,
+     "y": 612,
+     "width": 139,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -3,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 4",
+     "x": 348,
+     "y": 523,
+     "width": 139,
+     "height": 139,
+     "kind": "dial",
+     "decimal_place": -4,
+     "zero_degrees": 0,
+     "clockwise": true
+    }
+   ],
+   "uncertain": [
+    4,
+    3,
+    2,
+    1,
+    0,
+    -1,
+    -2,
+    -3,
+    -4
+   ],
+   "value": "482.1384",
+   "status": "needs_review",
+   "digits": [
+    0,
+    0,
+    4,
+    8,
+    2,
+    1,
+    3,
+    8,
+    4
+   ]
+  },
+  "turned 90, light 0.35": {
+   "orientation": [
+    -90,
+    false
+   ],
+   "areas": [
+    {
+     "id": "",
+     "label": "Digit 1",
+     "x": 416,
+     "y": 262,
+     "width": 49,
+     "height": 76,
+     "kind": "digit",
+     "decimal_place": 4,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 2",
+     "x": 476,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 3,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 3",
+     "x": 534,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 2,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 4",
+     "x": 594,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 1,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 5",
+     "x": 656,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 0,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 1",
+     "x": 763,
+     "y": 402,
+     "width": 139,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -1,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 2",
+     "x": 683,
+     "y": 557,
+     "width": 139,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -2,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 3",
+     "x": 518,
+     "y": 612,
+     "width": 139,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -3,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 4",
+     "x": 348,
+     "y": 522,
+     "width": 139,
+     "height": 139,
+     "kind": "dial",
+     "decimal_place": -4,
+     "zero_degrees": 0,
+     "clockwise": true
+    }
+   ],
+   "uncertain": [
+    4,
+    3,
+    2,
+    1,
+    0,
+    -1,
+    -2,
+    -3,
+    -4
+   ],
+   "value": "482.1384",
+   "status": "needs_review",
+   "digits": [
+    0,
+    0,
+    4,
+    8,
+    2,
+    1,
+    3,
+    8,
+    4
+   ]
+  },
+  "turned 180, light 0.6": {
+   "orientation": [
+    -180,
+    false
+   ],
+   "areas": [
+    {
+     "id": "",
+     "label": "Digit 1",
+     "x": 416,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 4,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 2",
+     "x": 476,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 3,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 3",
+     "x": 534,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 2,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 4",
+     "x": 594,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 1,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 5",
+     "x": 656,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 0,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 1",
+     "x": 763,
+     "y": 402,
+     "width": 139,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -1,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 2",
+     "x": 683,
+     "y": 557,
+     "width": 139,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -2,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 3",
+     "x": 518,
+     "y": 612,
+     "width": 139,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -3,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 4",
+     "x": 348,
+     "y": 523,
+     "width": 139,
+     "height": 139,
+     "kind": "dial",
+     "decimal_place": -4,
+     "zero_degrees": 0,
+     "clockwise": true
+    }
+   ],
+   "uncertain": [
+    4,
+    3,
+    2,
+    1,
+    0,
+    -1,
+    -2,
+    -3,
+    -4
+   ],
+   "value": "482.1384",
+   "status": "needs_review",
+   "digits": [
+    0,
+    0,
+    4,
+    8,
+    2,
+    1,
+    3,
+    8,
+    4
+   ]
+  },
+  "turned -90, light 1.3": {
+   "orientation": [
+    90,
+    false
+   ],
+   "areas": [
+    {
+     "id": "",
+     "label": "Digit 1",
+     "x": 416,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 4,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 2",
+     "x": 476,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 3,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 3",
+     "x": 534,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 2,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 4",
+     "x": 594,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 1,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 5",
+     "x": 656,
+     "y": 262,
+     "width": 49,
+     "height": 77,
+     "kind": "digit",
+     "decimal_place": 0,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 1",
+     "x": 765,
+     "y": 403,
+     "width": 135,
+     "height": 136,
+     "kind": "dial",
+     "decimal_place": -1,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 2",
+     "x": 684,
+     "y": 558,
+     "width": 137,
+     "height": 137,
+     "kind": "dial",
+     "decimal_place": -2,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 3",
+     "x": 520,
+     "y": 613,
+     "width": 135,
+     "height": 136,
+     "kind": "dial",
+     "decimal_place": -3,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 4",
+     "x": 348,
+     "y": 523,
+     "width": 139,
+     "height": 139,
+     "kind": "dial",
+     "decimal_place": -4,
+     "zero_degrees": 0,
+     "clockwise": true
+    }
+   ],
+   "uncertain": [
+    4,
+    3,
+    2,
+    1,
+    0,
+    -1,
+    -2,
+    -3,
+    -4
+   ],
+   "value": "482.1384",
+   "status": "needs_review",
+   "digits": [
+    0,
+    0,
+    4,
+    8,
+    2,
+    1,
+    3,
+    8,
+    4
+   ]
+  },
+  "turned -7, light 1.0": {
+   "orientation": [
+    7,
+    false
+   ],
+   "areas": [
+    {
+     "id": "",
+     "label": "Digit 1",
+     "x": 524,
+     "y": 406,
+     "width": 51,
+     "height": 78,
+     "kind": "digit",
+     "decimal_place": 4,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 2",
+     "x": 586,
+     "y": 406,
+     "width": 51,
+     "height": 78,
+     "kind": "digit",
+     "decimal_place": 3,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 3",
+     "x": 643,
+     "y": 406,
+     "width": 51,
+     "height": 78,
+     "kind": "digit",
+     "decimal_place": 2,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 4",
+     "x": 706,
+     "y": 406,
+     "width": 51,
+     "height": 78,
+     "kind": "digit",
+     "decimal_place": 1,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 5",
+     "x": 765,
+     "y": 406,
+     "width": 51,
+     "height": 78,
+     "kind": "digit",
+     "decimal_place": 0,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 1",
+     "x": 873,
+     "y": 549,
+     "width": 138,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -1,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 2",
+     "x": 793,
+     "y": 703,
+     "width": 138,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -2,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 3",
+     "x": 629,
+     "y": 758,
+     "width": 138,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -3,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 4",
+     "x": 457,
+     "y": 669,
+     "width": 139,
+     "height": 138,
+     "kind": "dial",
+     "decimal_place": -4,
+     "zero_degrees": 0,
+     "clockwise": true
+    }
+   ],
+   "uncertain": [
+    4,
+    3,
+    2,
+    1,
+    0,
+    -1,
+    -2,
+    -3,
+    -4
+   ],
+   "value": "482.1384",
+   "status": "needs_review",
+   "digits": [
+    0,
+    0,
+    4,
+    8,
+    2,
+    1,
+    3,
+    8,
+    4
+   ]
+  },
+  "printed": {
+   "orientation": [
+    0,
+    false
+   ],
+   "areas": [
+    {
+     "id": "",
+     "label": "Digit 1",
+     "x": 156,
+     "y": 151,
+     "width": 35,
+     "height": 36,
+     "kind": "digit",
+     "decimal_place": 4,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 2",
+     "x": 194,
+     "y": 151,
+     "width": 34,
+     "height": 35,
+     "kind": "digit",
+     "decimal_place": 3,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 3",
+     "x": 229,
+     "y": 151,
+     "width": 32,
+     "height": 35,
+     "kind": "digit",
+     "decimal_place": 2,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 4",
+     "x": 263,
+     "y": 150,
+     "width": 34,
+     "height": 36,
+     "kind": "digit",
+     "decimal_place": 1,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Digit 5",
+     "x": 302,
+     "y": 144,
+     "width": 32,
+     "height": 42,
+     "kind": "digit",
+     "decimal_place": 0,
+     "zero_degrees": 0,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 1",
+     "x": 343,
+     "y": 235,
+     "width": 78,
+     "height": 79,
+     "kind": "dial",
+     "decimal_place": -1,
+     "zero_degrees": 359,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 2",
+     "x": 293,
+     "y": 315,
+     "width": 84,
+     "height": 84,
+     "kind": "dial",
+     "decimal_place": -2,
+     "zero_degrees": 359,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 3",
+     "x": 195,
+     "y": 345,
+     "width": 86,
+     "height": 85,
+     "kind": "dial",
+     "decimal_place": -3,
+     "zero_degrees": 359,
+     "clockwise": true
+    },
+    {
+     "id": "",
+     "label": "Dial 4",
+     "x": 106,
+     "y": 307,
+     "width": 82,
+     "height": 81,
+     "kind": "dial",
+     "decimal_place": -4,
+     "zero_degrees": 359,
+     "clockwise": true
+    }
+   ],
+   "uncertain": [
+    4,
+    3,
+    2,
+    1,
+    0,
+    -1,
+    -2,
+    -3,
+    -4
+   ],
+   "value": "5301.6152",
+   "status": "needs_review",
+   "digits": [
+    0,
+    5,
+    3,
+    0,
+    1,
+    6,
+    1,
+    5,
+    2
+   ]
+  }
+ },
+ "scheduled": {
+  "water": {
+   "results": [
+    [
+     "853.2189",
+     "confirmed",
+     "Camera reading accepted.",
+     "853.2189",
+     "2026-01-15T12:00:00Z"
+    ],
+    [
+     "853.2189",
+     "confirmed",
+     "Camera reading accepted.",
+     "853.2189",
+     "2026-01-15T12:05:00Z"
+    ],
+    [
+     "853.2312",
+     "confirmed",
+     "Camera reading accepted.",
+     "853.2312",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     null,
+     "unreadable",
+     "",
+     "853.2312",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     "852.2189",
+     "invalid",
+     "The reading is below the last valid value.",
+     "853.2312",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     "100853.8001",
+     "invalid",
+     "The reading exceeds the maximum consumption per hour.",
+     "853.2312",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     "853.2312",
+     "confirmed",
+     "Camera reading accepted.",
+     "853.2312",
+     "2026-01-15T12:30:00Z"
+    ],
+    [
+     "853.8001",
+     "invalid",
+     "The reading exceeds the maximum consumption per hour.",
+     "853.2312",
+     "2026-01-15T12:30:00Z"
+    ],
+    [
+     "853.8001",
+     "confirmed",
+     "Camera reading accepted.",
+     "853.8001",
+     "2026-01-15T12:40:00Z"
+    ]
+   ],
+   "stored": [
+    [
+     "853.2189",
+     "Automatic camera reading",
+     "2026-01-15T12:00:00Z",
+     "2026-01-15T12:05:00Z",
+     2,
+     "p1"
+    ],
+    [
+     "853.2312",
+     "Automatic camera reading",
+     "2026-01-15T12:10:00Z",
+     null,
+     null,
+     "p2"
+    ],
+    [
+     "853.2312",
+     "Automatic camera reading",
+     "2026-01-15T12:30:00Z",
+     null,
+     null,
+     "p6"
+    ],
+    [
+     "853.8001",
+     "Automatic camera reading",
+     "2026-01-15T12:40:00Z",
+     null,
+     null,
+     "p8"
+    ]
+   ],
+   "usage": [
+    [
+     1768478400,
+     "0.0123"
+    ],
+    [
+     1768480200,
+     "0.5689"
+    ]
+   ],
+   "messages": [
+    [
+     "homeassistant/sensor/ai_on_the_ha_m/config",
+     {
+      "name": "Meter",
+      "unique_id": "ai_on_the_ha_m",
+      "state_topic": "ai_on_the_ha/m/baseline",
+      "value_template": "{{ value_json.value }}",
+      "json_attributes_topic": "ai_on_the_ha/m/baseline",
+      "state_class": "total_increasing",
+      "device": {
+       "identifiers": [
+        "ai_on_the_ha_m"
+       ],
+       "name": "Meter",
+       "manufacturer": "AI on the HA",
+       "model": "Optischer Zählerleser"
+      },
+      "unit_of_measurement": "m³",
+      "device_class": "water"
+     },
+     1,
+     true
+    ],
+    [
+     "ai_on_the_ha/m/baseline",
+     {
+      "value": "853.8001",
+      "baseline_at": "2026-01-15T12:40:00Z"
+     },
+     1,
+     true
+    ]
+   ]
+  },
+  "water-liters": {
+   "results": [
+    [
+     "853218",
+     "confirmed",
+     "Camera reading accepted.",
+     "853218",
+     "2026-01-15T12:00:00Z"
+    ],
+    [
+     "853218",
+     "confirmed",
+     "Camera reading accepted.",
+     "853218",
+     "2026-01-15T12:05:00Z"
+    ],
+    [
+     "853231",
+     "confirmed",
+     "Camera reading accepted.",
+     "853231",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     null,
+     "unreadable",
+     "",
+     "853231",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     "853217",
+     "invalid",
+     "The reading is below the last valid value.",
+     "853231",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     "953800",
+     "invalid",
+     "The reading exceeds the maximum consumption per hour.",
+     "853231",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     "853231",
+     "confirmed",
+     "Camera reading accepted.",
+     "853231",
+     "2026-01-15T12:30:00Z"
+    ],
+    [
+     "853800",
+     "invalid",
+     "The reading exceeds the maximum consumption per hour.",
+     "853231",
+     "2026-01-15T12:30:00Z"
+    ],
+    [
+     "853800",
+     "confirmed",
+     "Camera reading accepted.",
+     "853800",
+     "2026-01-15T12:40:00Z"
+    ]
+   ],
+   "stored": [
+    [
+     "853218",
+     "Automatic camera reading",
+     "2026-01-15T12:00:00Z",
+     "2026-01-15T12:05:00Z",
+     2,
+     "p1"
+    ],
+    [
+     "853231",
+     "Automatic camera reading",
+     "2026-01-15T12:10:00Z",
+     null,
+     null,
+     "p2"
+    ],
+    [
+     "853231",
+     "Automatic camera reading",
+     "2026-01-15T12:30:00Z",
+     null,
+     null,
+     "p6"
+    ],
+    [
+     "853800",
+     "Automatic camera reading",
+     "2026-01-15T12:40:00Z",
+     null,
+     null,
+     "p8"
+    ]
+   ],
+   "usage": [
+    [
+     1768478400,
+     "13"
+    ],
+    [
+     1768480200,
+     "569"
+    ]
+   ],
+   "messages": [
+    [
+     "homeassistant/sensor/ai_on_the_ha_m/config",
+     {
+      "name": "Meter",
+      "unique_id": "ai_on_the_ha_m",
+      "state_topic": "ai_on_the_ha/m/baseline",
+      "value_template": "{{ value_json.value }}",
+      "json_attributes_topic": "ai_on_the_ha/m/baseline",
+      "state_class": "total_increasing",
+      "device": {
+       "identifiers": [
+        "ai_on_the_ha_m"
+       ],
+       "name": "Meter",
+       "manufacturer": "AI on the HA",
+       "model": "Optischer Zählerleser"
+      },
+      "unit_of_measurement": "L",
+      "device_class": "water"
+     },
+     1,
+     true
+    ],
+    [
+     "ai_on_the_ha/m/baseline",
+     {
+      "value": "853800",
+      "baseline_at": "2026-01-15T12:40:00Z"
+     },
+     1,
+     true
+    ]
+   ]
+  },
+  "gas": {
+   "results": [
+    [
+     "4210.123",
+     "confirmed",
+     "Camera reading accepted.",
+     "4210.123",
+     "2026-01-15T12:00:00Z"
+    ],
+    [
+     "4210.123",
+     "confirmed",
+     "Camera reading accepted.",
+     "4210.123",
+     "2026-01-15T12:05:00Z"
+    ],
+    [
+     "4210.456",
+     "confirmed",
+     "Camera reading accepted.",
+     "4210.456",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     null,
+     "unreadable",
+     "",
+     "4210.456",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     "4209.123",
+     "invalid",
+     "The reading is below the last valid value.",
+     "4210.456",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     "104211.001",
+     "invalid",
+     "The reading exceeds the maximum consumption per hour.",
+     "4210.456",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     "4210.456",
+     "confirmed",
+     "Camera reading accepted.",
+     "4210.456",
+     "2026-01-15T12:30:00Z"
+    ],
+    [
+     "4211.001",
+     "invalid",
+     "The reading exceeds the maximum consumption per hour.",
+     "4210.456",
+     "2026-01-15T12:30:00Z"
+    ],
+    [
+     "4211.001",
+     "confirmed",
+     "Camera reading accepted.",
+     "4211.001",
+     "2026-01-15T12:40:00Z"
+    ]
+   ],
+   "stored": [
+    [
+     "4210.123",
+     "Automatic camera reading",
+     "2026-01-15T12:00:00Z",
+     "2026-01-15T12:05:00Z",
+     2,
+     "p1"
+    ],
+    [
+     "4210.456",
+     "Automatic camera reading",
+     "2026-01-15T12:10:00Z",
+     null,
+     null,
+     "p2"
+    ],
+    [
+     "4210.456",
+     "Automatic camera reading",
+     "2026-01-15T12:30:00Z",
+     null,
+     null,
+     "p6"
+    ],
+    [
+     "4211.001",
+     "Automatic camera reading",
+     "2026-01-15T12:40:00Z",
+     null,
+     null,
+     "p8"
+    ]
+   ],
+   "usage": [
+    [
+     1768478400,
+     "0.333"
+    ],
+    [
+     1768480200,
+     "0.545"
+    ]
+   ],
+   "messages": [
+    [
+     "homeassistant/sensor/ai_on_the_ha_m/config",
+     {
+      "name": "Meter",
+      "unique_id": "ai_on_the_ha_m",
+      "state_topic": "ai_on_the_ha/m/baseline",
+      "value_template": "{{ value_json.value }}",
+      "json_attributes_topic": "ai_on_the_ha/m/baseline",
+      "state_class": "total_increasing",
+      "device": {
+       "identifiers": [
+        "ai_on_the_ha_m"
+       ],
+       "name": "Meter",
+       "manufacturer": "AI on the HA",
+       "model": "Optischer Zählerleser"
+      },
+      "unit_of_measurement": "m³",
+      "device_class": "gas"
+     },
+     1,
+     true
+    ],
+    [
+     "ai_on_the_ha/m/baseline",
+     {
+      "value": "4211.001",
+      "baseline_at": "2026-01-15T12:40:00Z"
+     },
+     1,
+     true
+    ]
+   ]
+  },
+  "energy": {
+   "results": [
+    [
+     "10234.5",
+     "confirmed",
+     "Camera reading accepted.",
+     "10234.5",
+     "2026-01-15T12:00:00Z"
+    ],
+    [
+     "10234.5",
+     "confirmed",
+     "Camera reading accepted.",
+     "10234.5",
+     "2026-01-15T12:05:00Z"
+    ],
+    [
+     "10235.1",
+     "confirmed",
+     "Camera reading accepted.",
+     "10235.1",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     null,
+     "unreadable",
+     "",
+     "10235.1",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     "10233.5",
+     "invalid",
+     "The reading is below the last valid value.",
+     "10235.1",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     "110240.0",
+     "invalid",
+     "The reading exceeds the maximum consumption per hour.",
+     "10235.1",
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     "10235.1",
+     "confirmed",
+     "Camera reading accepted.",
+     "10235.1",
+     "2026-01-15T12:30:00Z"
+    ],
+    [
+     "10240.0",
+     "invalid",
+     "The reading exceeds the maximum consumption per hour.",
+     "10235.1",
+     "2026-01-15T12:30:00Z"
+    ],
+    [
+     "10240.0",
+     "invalid",
+     "The reading exceeds the maximum consumption per hour.",
+     "10235.1",
+     "2026-01-15T12:30:00Z"
+    ]
+   ],
+   "stored": [
+    [
+     "10234.5",
+     "Automatic camera reading",
+     "2026-01-15T12:00:00Z",
+     "2026-01-15T12:05:00Z",
+     2,
+     "p1"
+    ],
+    [
+     "10235.1",
+     "Automatic camera reading",
+     "2026-01-15T12:10:00Z",
+     null,
+     null,
+     "p2"
+    ],
+    [
+     "10235.1",
+     "Automatic camera reading",
+     "2026-01-15T12:30:00Z",
+     null,
+     null,
+     "p6"
+    ]
+   ],
+   "usage": [
+    [
+     1768478400,
+     "0.6"
+    ],
+    [
+     1768480200,
+     "0.0"
+    ]
+   ],
+   "messages": [
+    [
+     "homeassistant/sensor/ai_on_the_ha_m/config",
+     {
+      "name": "Meter",
+      "unique_id": "ai_on_the_ha_m",
+      "state_topic": "ai_on_the_ha/m/baseline",
+      "value_template": "{{ value_json.value }}",
+      "json_attributes_topic": "ai_on_the_ha/m/baseline",
+      "state_class": "total_increasing",
+      "device": {
+       "identifiers": [
+        "ai_on_the_ha_m"
+       ],
+       "name": "Meter",
+       "manufacturer": "AI on the HA",
+       "model": "Optischer Zählerleser"
+      },
+      "unit_of_measurement": "kWh",
+      "device_class": "energy"
+     },
+     1,
+     true
+    ],
+    [
+     "ai_on_the_ha/m/baseline",
+     {
+      "value": "10235.1",
+      "baseline_at": "2026-01-15T12:30:00Z"
+     },
+     1,
+     true
+    ]
+   ]
+  },
+  "generic": {
+   "results": [
+    [
+     "12",
+     "confirmed",
+     "Camera reading accepted.",
+     "12",
+     "2026-01-15T12:00:00Z"
+    ],
+    [
+     "12",
+     "confirmed",
+     "Camera reading accepted.",
+     "12",
+     "2026-01-15T12:05:00Z"
+    ],
+    [
+     "13",
+     "invalid",
+     "The reading exceeds the maximum consumption per hour.",
+     "12",
+     "2026-01-15T12:05:00Z"
+    ],
+    [
+     null,
+     "unreadable",
+     "",
+     "12",
+     "2026-01-15T12:05:00Z"
+    ],
+    [
+     "11",
+     "invalid",
+     "The reading is below the last valid value.",
+     "12",
+     "2026-01-15T12:05:00Z"
+    ],
+    [
+     "100015",
+     "invalid",
+     "The reading exceeds the maximum consumption per hour.",
+     "12",
+     "2026-01-15T12:05:00Z"
+    ],
+    [
+     "13",
+     "confirmed",
+     "Camera reading accepted.",
+     "13",
+     "2026-01-15T12:30:00Z"
+    ],
+    [
+     "15",
+     "invalid",
+     "The reading exceeds the maximum consumption per hour.",
+     "13",
+     "2026-01-15T12:30:00Z"
+    ],
+    [
+     "15",
+     "invalid",
+     "The reading exceeds the maximum consumption per hour.",
+     "13",
+     "2026-01-15T12:30:00Z"
+    ]
+   ],
+   "stored": [
+    [
+     "12",
+     "Automatic camera reading",
+     "2026-01-15T12:00:00Z",
+     "2026-01-15T12:05:00Z",
+     2,
+     "p1"
+    ],
+    [
+     "13",
+     "Automatic camera reading",
+     "2026-01-15T12:30:00Z",
+     null,
+     null,
+     "p6"
+    ]
+   ],
+   "usage": [
+    [
+     1768478400,
+     "0"
+    ],
+    [
+     1768480200,
+     "1"
+    ]
+   ],
+   "messages": [
+    [
+     "homeassistant/sensor/ai_on_the_ha_m/config",
+     {
+      "name": "Meter",
+      "unique_id": "ai_on_the_ha_m",
+      "state_topic": "ai_on_the_ha/m/baseline",
+      "value_template": "{{ value_json.value }}",
+      "json_attributes_topic": "ai_on_the_ha/m/baseline",
+      "state_class": "total_increasing",
+      "device": {
+       "identifiers": [
+        "ai_on_the_ha_m"
+       ],
+       "name": "Meter",
+       "manufacturer": "AI on the HA",
+       "model": "Optischer Zählerleser"
+      },
+      "unit_of_measurement": "bar"
+     },
+     1,
+     true
+    ],
+    [
+     "ai_on_the_ha/m/baseline",
+     {
+      "value": "13",
+      "baseline_at": "2026-01-15T12:30:00Z"
+     },
+     1,
+     true
+    ]
+   ]
+  }
+ },
+ "api": {
+  "water": {
+   "meter": {
+    "quantity": "water",
+    "unit": "m³",
+    "name": "Water meter",
+    "max_increase_per_hour": "5",
+    "baseline_value": "853.2189",
+    "flow": null
+   },
+   "edited": 200,
+   "removed": 204,
+   "negative": 422,
+   "usage": "0.0000",
+   "history": [
+    [
+     "853.2189",
+     2
+    ]
+   ]
+  },
+  "water-liters": {
+   "meter": {
+    "quantity": "water",
+    "unit": "L",
+    "name": "Water meter 2",
+    "max_increase_per_hour": "5000",
+    "baseline_value": "853218",
+    "flow": null
+   },
+   "edited": 200,
+   "removed": 204,
+   "negative": 422,
+   "usage": "0",
+   "history": [
+    [
+     "853218",
+     2
+    ]
+   ]
+  },
+  "gas": {
+   "meter": {
+    "quantity": "gas",
+    "unit": "m³",
+    "name": "Gas meter",
+    "max_increase_per_hour": "5",
+    "baseline_value": "4210.123",
+    "flow": null
+   },
+   "edited": 200,
+   "removed": 204,
+   "negative": 422,
+   "usage": "0.000",
+   "history": [
+    [
+     "4210.123",
+     2
+    ]
+   ]
+  },
+  "energy": {
+   "meter": {
+    "quantity": "energy",
+    "unit": "kWh",
+    "name": "Electricity meter",
+    "max_increase_per_hour": "20",
+    "baseline_value": "10234.5",
+    "flow": null
+   },
+   "edited": 200,
+   "removed": 204,
+   "negative": 422,
+   "usage": "0.0",
+   "history": [
+    [
+     "10234.5",
+     2
+    ]
+   ]
+  },
+  "generic": {
+   "meter": {
+    "quantity": "generic",
+    "unit": "bar",
+    "name": "Meter",
+    "max_increase_per_hour": "5",
+    "baseline_value": "12",
+    "flow": null
+   },
+   "edited": 200,
+   "removed": 204,
+   "negative": 422,
+   "usage": "0",
+   "history": [
+    [
+     "12",
+     2
+    ]
+   ]
+  }
+ }
+}
