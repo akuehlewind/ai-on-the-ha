@@ -768,6 +768,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/meters/{meter_id}/gauge-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suggest Scale */
+        post: operations["suggest_scale_api_v1_meters__meter_id__gauge_suggestion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meters/{meter_id}/gauge-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Gauge */
+        post: operations["preview_gauge_api_v1_meters__meter_id__gauge_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meters/{meter_id}/gauge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Gauge */
+        get: operations["get_gauge_api_v1_meters__meter_id__gauge_get"];
+        /** Save Gauge */
+        put: operations["save_gauge_api_v1_meters__meter_id__gauge_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meters/{meter_id}/measurements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Measurements */
+        get: operations["measurements_api_v1_meters__meter_id__measurements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meters/{meter_id}/photo-view": {
         parameters: {
             query?: never;
@@ -1345,6 +1414,114 @@ export interface components {
             /** At */
             at: string;
         };
+        /** GaugeCircle */
+        GaugeCircle: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Radius */
+            radius: number;
+        };
+        /** GaugeDraft */
+        GaugeDraft: {
+            /** Capture Id */
+            capture_id: string;
+            /** Trial Id */
+            trial_id?: string | null;
+            /**
+             * Rotation
+             * @default 0
+             */
+            rotation: number;
+            scale: components["schemas"]["GaugeScale"];
+            /** Value */
+            value?: number | null;
+        };
+        /** GaugeMark */
+        GaugeMark: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Value */
+            value: number;
+        };
+        /** GaugePhoto */
+        GaugePhoto: {
+            /** Capture Id */
+            capture_id: string;
+            /** Trial Id */
+            trial_id?: string | null;
+        };
+        /** GaugeReading */
+        GaugeReading: {
+            /** Value */
+            value?: string | null;
+            /** Needle */
+            needle?: number | null;
+            /** Problem */
+            problem?: string | null;
+        };
+        /** GaugeSave */
+        GaugeSave: {
+            /** Capture Id */
+            capture_id: string;
+            /** Trial Id */
+            trial_id?: string | null;
+            /**
+             * Rotation
+             * @default 0
+             */
+            rotation: number;
+            scale: components["schemas"]["GaugeScale"];
+            /** Value */
+            value: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Unit */
+            unit?: string | null;
+        };
+        /**
+         * GaugeScale
+         * @description The center and at least both ends of the scale, clockwise, in the turned photo.
+         */
+        GaugeScale: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Marks */
+            marks: components["schemas"]["GaugeMark"][];
+        };
+        /** GaugeSetup */
+        GaugeSetup: {
+            /** Revision */
+            revision: number;
+            /** Capture Id */
+            capture_id: string;
+            /** Rotation */
+            rotation: number;
+            scale: components["schemas"]["GaugeScale"];
+            /** Needle */
+            needle: number;
+        };
+        /** GaugeSuggestion */
+        GaugeSuggestion: {
+            /** Rotation */
+            rotation: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            circle?: components["schemas"]["GaugeCircle"] | null;
+            /** Scales */
+            scales: components["schemas"]["GaugeScale"][];
+            /** Readings */
+            readings: components["schemas"]["GaugeReading"][];
+            /** Unit */
+            unit?: string | null;
+        };
         /** GlobalPreferences */
         GlobalPreferences: {
             /** Time */
@@ -1411,6 +1588,21 @@ export interface components {
             /** Created At */
             created_at: string;
         };
+        /** Measurements */
+        Measurements: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Step */
+            step: number;
+            /** Points */
+            points: components["schemas"]["Point"][];
+            /** Low */
+            low?: string | null;
+            /** High */
+            high?: string | null;
+        };
         /** MeterCameraReplacement */
         MeterCameraReplacement: {
             /** Device Id */
@@ -1429,7 +1621,7 @@ export interface components {
              * Quantity
              * @enum {string}
              */
-            quantity: "water" | "gas" | "energy" | "generic";
+            quantity: "water" | "gas" | "energy" | "gauge" | "generic";
             /** Unit */
             unit: string;
             /** Interval Seconds */
@@ -1479,6 +1671,7 @@ export interface components {
             /** Max Increase Per Hour */
             max_increase_per_hour: string;
             photo_view?: components["schemas"]["PhotoView"] | null;
+            scale?: components["schemas"]["MeterScale"] | null;
             /** Id */
             id: string;
             /** Name */
@@ -1518,6 +1711,13 @@ export interface components {
             enabled?: boolean | null;
             /** Max Increase Per Hour */
             max_increase_per_hour?: string | null;
+        };
+        /** MeterScale */
+        MeterScale: {
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
         };
         /** Network */
         Network: {
@@ -1627,6 +1827,20 @@ export interface components {
         /** PhotoViewChoice */
         PhotoViewChoice: {
             photo_view: components["schemas"]["PhotoView"] | null;
+        };
+        /**
+         * Point
+         * @description All values between two times. The last one is what the line connects.
+         */
+        Point: {
+            /** Start */
+            start: number;
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
+            /** Last */
+            last: number;
         };
         /** Preferences */
         Preferences: {
@@ -1792,7 +2006,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "digit" | "dial" | "segments" | "anchor";
+            kind: "digit" | "dial" | "segments" | "anchor" | "gauge";
             /**
              * Zero Degrees
              * @default 0
@@ -1863,7 +2077,7 @@ export interface components {
              * Quantity
              * @enum {string}
              */
-            quantity: "water" | "gas" | "energy" | "generic";
+            quantity: "water" | "gas" | "energy" | "gauge" | "generic";
         };
         /** StorageInput */
         StorageInput: {
@@ -3828,6 +4042,187 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_scale_api_v1_meters__meter_id__gauge_suggestion_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                meter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GaugePhoto"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GaugeSuggestion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_gauge_api_v1_meters__meter_id__gauge_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                meter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GaugeDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GaugeReading"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_gauge_api_v1_meters__meter_id__gauge_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                meter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GaugeSetup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_gauge_api_v1_meters__meter_id__gauge_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                meter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GaugeSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GaugeSetup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    measurements_api_v1_meters__meter_id__measurements_get: {
+        parameters: {
+            query?: {
+                period?: "day" | "week" | "month" | "year";
+                on?: string | null;
+                zone?: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                meter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Measurements"];
                 };
             };
             /** @description Validation Error */

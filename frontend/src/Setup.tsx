@@ -7,6 +7,7 @@ import esp32Photo from "./assets/esp32-cam-mb.jpg";
 import { useEffect, useRef, useState } from "react";
 import { Button, RadioGroup } from "react-aria-components";
 import {
+  Calculator,
   Camera,
   Cctv,
   CircuitBoard,
@@ -18,13 +19,13 @@ import {
 } from "lucide-react";
 import { Modal } from "./Modal";
 import { t } from "./i18n";
-import { genericMeterUnits } from "./genericMeterUnits";
+import { gaugeUnits, genericMeterUnits } from "./genericMeterUnits";
 import type { components } from "./generated-api";
 
 export type SetupData = {
   meterName: string;
   deviceId?: string;
-  quantity: "water" | "gas" | "energy" | "generic";
+  quantity: "water" | "gas" | "energy" | "gauge" | "generic";
   unit: string;
   url: string | null;
   usb: boolean;
@@ -63,12 +64,14 @@ export default function Setup({
   );
   const [unit, setUnit] = useState(resume?.unit ?? "m³");
   const [customUnit, setCustomUnit] = useState(
-    resume?.quantity === "generic" &&
-      resume.unit !== "" &&
-      !genericMeterUnits.includes(resume.unit),
+    !!resume?.unit &&
+      ((resume.quantity === "generic" &&
+        !genericMeterUnits.includes(resume.unit)) ||
+        (resume.quantity === "gauge" && !gaugeUnits.includes(resume.unit))),
   );
+  const anyUnit = quantity === "generic" || quantity === "gauge";
   const validUnit =
-    (quantity === "generic" && unit === "" && !customUnit) ||
+    (anyUnit && unit === "" && !customUnit) ||
     (unit.trim().length > 0 &&
       [...unit.trim()].length <= 32 &&
       !/\p{Cc}/u.test(unit));
@@ -92,7 +95,9 @@ export default function Setup({
         ? ["m³", "L"]
         : quantity === "generic"
           ? genericMeterUnits
-          : ["m³"];
+          : quantity === "gauge"
+            ? gaugeUnits
+            : ["m³"];
   const baseName =
     quantity === "gas"
       ? t("Gas meter")
@@ -100,7 +105,9 @@ export default function Setup({
         ? t("Electricity meter")
         : quantity === "generic"
           ? t("Meter")
-          : t("Water meter");
+          : quantity === "gauge"
+            ? t("Gauge with a needle")
+            : t("Water meter");
   const taken = new Set(meterNames.map((name) => name.toLowerCase()));
   let suggestedName = baseName;
   for (let suffix = 2; taken.has(suggestedName.toLowerCase()); suffix++) {
@@ -194,7 +201,7 @@ export default function Setup({
                 choose(value as SetupData["quantity"]);
                 setCustomUnit(false);
                 setUnit(
-                  value === "energy" ? "kWh" : value === "generic" ? "L" : "m³",
+                  { energy: "kWh", generic: "L", gauge: "bar" }[value] ?? "m³",
                 );
                 fail("");
               }}
@@ -211,8 +218,12 @@ export default function Setup({
                 <Zap aria-hidden="true" />
                 <ChoiceCardText label={t("Energy")} />
               </ChoiceCard>
-              <ChoiceCard value="generic">
+              <ChoiceCard value="gauge">
                 <Gauge aria-hidden="true" />
+                <ChoiceCardText label={t("Gauge with a needle")} />
+              </ChoiceCard>
+              <ChoiceCard value="generic">
+                <Calculator aria-hidden="true" />
                 <ChoiceCardText label={t("Generic meter")} />
               </ChoiceCard>
             </RadioGroup>
@@ -234,7 +245,7 @@ export default function Setup({
                 }
                 value={customUnit ? "custom" : unit || "unitless"}
                 options={
-                  quantity === "generic"
+                  anyUnit
                     ? [
                         { id: "unitless", label: t("No unit") },
                         { id: "custom", label: t("Custom") },
@@ -262,6 +273,13 @@ export default function Setup({
                   fail("");
                 }}
               />
+            )}
+            {quantity === "gauge" && (
+              <p className="setup-field-help">
+                {t(
+                  "For round instruments with a scale, such as pressure gauges. Not for medical or safety purposes.",
+                )}
+              </p>
             )}
             {quantity === "generic" && (
               <p className="setup-field-help">

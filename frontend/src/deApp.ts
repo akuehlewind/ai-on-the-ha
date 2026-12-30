@@ -514,4 +514,49 @@ export const deApp: Record<string, string> = {
     "Der Server hat nicht rechtzeitig geantwortet. Prüfe die Verbindung und versuche es noch einmal.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.":
     "Es fehlen automatische Fotos. Die App versucht es weiter. Wenn das so bleibt, prüfe Stromversorgung und WLAN der Kamera.",
+  "Gauge with a needle": "Messgerät mit Zeiger",
+  "For round instruments with a scale, such as pressure gauges. Not for medical or safety purposes.":
+    "Für runde Instrumente mit Skala, zum Beispiel Manometer. Nicht für medizinische Zwecke oder zur Sicherheitsüberwachung.",
+  Scale: "Skala",
+  "Start of the scale": "Anfang der Skala",
+  "End of the scale": "Ende der Skala",
+  "Center of the needle": "Drehpunkt des Zeigers",
+  "Number {value} on the scale": "Zahl {value} auf der Skala",
+  "Add number": "Zahl hinzufügen",
+  "More numbers on the scale": "Weitere Zahlen auf der Skala",
+  "Needed only if the numbers are not evenly spaced.":
+    "Nur nötig, wenn die Abstände der Zahlen ungleichmäßig sind.",
+  "Enter numbers only, for example 2.5 or -1.":
+    "Gib nur Zahlen ein, zum Beispiel 2,5 oder -1.",
+  "Detecting the scale…": "Skala wird erkannt …",
+  "Detect the scale again": "Skala neu erkennen",
+  "The numbers could not be read. In the photo, move the points to the center of the needle and to the start and end of the scale.":
+    "Die Zahlen konnten nicht gelesen werden. Schiebe die Punkte im Foto auf den Drehpunkt des Zeigers und auf Anfang und Ende der Skala.",
+  "Which scale should be read?": "Welche Skala soll abgelesen werden?",
+  "Compare the value with the photo. If it is wrong, enter the correct one.":
+    "Vergleiche den Wert mit dem Foto. Wenn er nicht stimmt, gib den richtigen ein.",
+  "Value shown in the photo": "Wert auf dem Foto",
+  "Set up the scale on a new photo before enabling automatic reading again.":
+    "Richte die Skala auf einem neuen Foto ein, bevor du die automatische Ablesung wieder einschaltest.",
+  "Course of the values": "Verlauf der Werte",
+  "Lowest {low} · highest {high}":
+    "Niedrigster Wert {low} · höchster Wert {high}",
+  "No values in this period": "Keine Werte in diesem Zeitraum",
+  "Valid values": "Gültige Werte",
+  "Last valid value": "Letzter gültiger Wert",
+  "Delete the reading of {value}?": "Den Wert {value} löschen?",
+  "The needle is not clearly visible.":
+    "Der Zeiger ist nicht deutlich zu erkennen.",
+  "The needle does not point to the scale.":
+    "Der Zeiger zeigt nicht auf die Skala.",
+  "The value is not on the scale.": "Der Wert liegt nicht auf der Skala.",
+  "The value changed a lot. The next photo has to confirm it.":
+    "Der Wert hat sich stark geändert. Das nächste Foto muss ihn bestätigen.",
+  "The numbers must rise or fall along the scale.":
+    "Die Zahlen müssen entlang der Skala steigen oder fallen.",
+  "The points must follow each other clockwise.":
+    "Die Punkte müssen im Uhrzeigersinn aufeinander folgen.",
+  "Another meter uses this camera. Its light was not changed.":
+    "Ein anderer Zähler nutzt diese Kamera. Ihr Licht wurde nicht geändert.",
+  "Choose the unit of this scale.": "Wähle die Einheit dieser Skala.",
 };

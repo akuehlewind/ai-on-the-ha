@@ -1,3 +1,17 @@
+/** What round instruments with a needle usually show. */
+export const gaugeUnits = [
+  "bar",
+  "mbar",
+  "psi",
+  "kPa",
+  "MPa",
+  "°C",
+  "°F",
+  "%",
+  "A",
+  "V",
+];
+
 // Unit symbols from Home Assistant Core’s sensor DEVICE_CLASS_UNITS.
 // https://github.com/home-assistant/core/blob/master/homeassistant/components/sensor/const.py
 export const genericMeterUnits: string[] = [

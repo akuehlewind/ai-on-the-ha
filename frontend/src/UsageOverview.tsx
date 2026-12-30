@@ -1,15 +1,12 @@
 import { CardAction } from "./CardAction";
 import { MeterHeading } from "./MeterHeading";
-import {
-  UsageChart,
-  UsagePeriodControls,
-  useUsagePeriod,
-  type LoadUsage,
-} from "./UsageChart";
+import { UsageChart, UsagePeriodControls, useUsagePeriod } from "./UsageChart";
+import { MeasurementChart } from "./MeasurementChart";
 import { t } from "./i18n";
 import type { components } from "./generated-api";
 
 type Meter = components["schemas"]["MeterOut"];
+type Load = <T>(path: string) => Promise<T>;
 
 export function UsageOverview({
   meters,
@@ -20,7 +17,7 @@ export function UsageOverview({
 }: {
   meters: Meter[];
   devices: components["schemas"]["DeviceOut"][];
-  load: LoadUsage;
+  load: Load;
   select: (meter: Meter) => void;
   rename: (meter: Meter, name: string) => Promise<void>;
 }) {
@@ -62,16 +59,17 @@ function UsageCard({
   cameraName?: string;
   query: string;
   period: ReturnType<typeof useUsagePeriod>["period"];
-  load: LoadUsage;
+  load: Load;
   select: (meter: Meter) => void;
   rename: (meter: Meter, name: string) => Promise<void>;
 }) {
+  const Chart = meter.quantity === "gauge" ? MeasurementChart : UsageChart;
   return (
     <article
       className={`panel card-with-action usage-card usage-${meter.quantity}`}
     >
       <div className="card-content">
-        <UsageChart
+        <Chart
           meter={meter}
           query={query}
           period={period}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MeasurementChart } from "./MeasurementChart";
 import { ReadingHistory } from "./ReadingHistory";
 import { PhotoTimestamp } from "./PhotoTimestamp";
 import { Photo } from "./Frame";
@@ -82,6 +83,10 @@ function ReadingPhoto({
       );
       if (profile.revision !== revision || !profile.regions.length) {
         setFit(null);
+        return;
+      }
+      if (profile.regions[0].kind === "gauge") {
+        setFit({ areas: profile.regions, outline: null });
         return;
       }
       if (!meter.photo_view)
@@ -266,13 +271,15 @@ export function Consumption({
 }) {
   const selection = useUsagePeriod();
   const [readingVersion, setReadingVersion] = useState(0);
+  const isGauge = meter.quantity === "gauge";
+  const Chart = isGauge ? MeasurementChart : UsageChart;
   return (
     <div className="dashboard-grid usage">
       <div className="right-stack usage-main">
         <section
           className={`panel consumption usage-card usage-${meter.quantity}`}
         >
-          <UsageChart
+          <Chart
             meter={meter}
             query={selection.query}
             period={selection.period}
@@ -280,18 +287,21 @@ export function Consumption({
             readingVersion={readingVersion}
             heading={
               <h2>
-                {meter.quantity === "generic"
-                  ? t("Increase")
-                  : t("Consumption")}
+                {isGauge
+                  ? t("Course of the values")
+                  : meter.quantity === "generic"
+                    ? t("Increase")
+                    : t("Consumption")}
               </h2>
             }
           >
             <UsagePeriodControls {...selection} />
-          </UsageChart>
+          </Chart>
         </section>
         <ReadingHistory
           meterId={meter.id}
           unit={meter.unit}
+          signed={isGauge}
           version={`${meter.baseline_id ?? ""}/${meter.baseline_value ?? ""}/${meter.baseline_at ?? ""}`}
           api={api}
           changed={() => {
@@ -302,7 +312,7 @@ export function Consumption({
       </div>
       <aside className="right-stack">
         <section className="panel current-reading">
-          <h2>{t("Last valid reading")}</h2>
+          <h2>{isGauge ? t("Last valid value") : t("Last valid reading")}</h2>
           <strong>
             {reading(meter.baseline_value ?? "—")} <small>{meter.unit}</small>
           </strong>

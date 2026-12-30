@@ -20,24 +20,28 @@ import type { components } from "./generated-api";
 type Schema = components["schemas"];
 type Entry = Schema["BaselineOut"];
 const pageSize = 20;
-const valuePattern = "(?:[0]|[1-9][0-9]{0,9})(?:[.][0-9]{1,6})?";
-const validValue = new RegExp(`^${valuePattern}$`);
+const unsignedPattern = "(?:[0]|[1-9][0-9]{0,9})(?:[.][0-9]{1,6})?";
 
 export function ReadingHistory({
   meterId,
   unit,
+  signed = false,
   version,
   api,
   changed,
 }: {
   meterId: string;
+  /** Gauges can show less than zero. */
+  signed?: boolean;
   unit: string;
   version: string;
   api: <T>(path: string, init?: RequestInit) => Promise<T>;
   changed: () => void;
 }) {
+  const valuePattern = (signed ? "-?" : "") + unsignedPattern;
+  const validValue = new RegExp(`^${valuePattern}$`);
   const triggerPrefix = useId();
-  const title = t("Valid readings");
+  const title = signed ? t("Valid values") : t("Valid readings");
   const path = `/meters/${meterId}/baseline-events`;
   const historyPath = `/meters/${meterId}/baseline-history`;
   const [page, setPage] = useState(0);
@@ -271,7 +275,9 @@ export function ReadingHistory({
         >
           <p>
             {t(
-              "Delete the reading of {value}? This changes the consumption history.",
+              signed
+                ? "Delete the reading of {value}?"
+                : "Delete the reading of {value}? This changes the consumption history.",
               { value: reading(deleting.value) + " " + unit },
             )}
           </p>

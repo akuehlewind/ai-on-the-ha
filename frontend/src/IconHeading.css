@@ -16,6 +16,10 @@
   background: #eeebff;
   color: #6053bb;
 }
+.meter-symbol.gauge {
+  background: #e4f4ea;
+  color: #287049;
+}
 
 .meter-symbol.generic {
   background: #e9edf3;

@@ -3210,6 +3210,352 @@
         }
       }
     },
+    "/api/v1/meters/{meter_id}/gauge-suggestion": {
+      "post": {
+        "summary": "Suggest Scale",
+        "operationId": "suggest_scale_api_v1_meters__meter_id__gauge_suggestion_post",
+        "parameters": [
+          {
+            "name": "meter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meter Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GaugePhoto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GaugeSuggestion"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meters/{meter_id}/gauge-preview": {
+      "post": {
+        "summary": "Preview Gauge",
+        "operationId": "preview_gauge_api_v1_meters__meter_id__gauge_preview_post",
+        "parameters": [
+          {
+            "name": "meter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meter Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GaugeDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GaugeReading"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meters/{meter_id}/gauge": {
+      "put": {
+        "summary": "Save Gauge",
+        "operationId": "save_gauge_api_v1_meters__meter_id__gauge_put",
+        "parameters": [
+          {
+            "name": "meter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meter Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GaugeSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GaugeSetup"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Get Gauge",
+        "operationId": "get_gauge_api_v1_meters__meter_id__gauge_get",
+        "parameters": [
+          {
+            "name": "meter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meter Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GaugeSetup"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meters/{meter_id}/measurements": {
+      "get": {
+        "summary": "Measurements",
+        "operationId": "measurements_api_v1_meters__meter_id__measurements_get",
+        "parameters": [
+          {
+            "name": "meter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meter Id"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "day",
+                "week",
+                "month",
+                "year"
+              ],
+              "type": "string",
+              "default": "day",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "on",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
+            }
+          },
+          {
+            "name": "zone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "UTC",
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Measurements"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/meters/{meter_id}/photo-view": {
       "put": {
         "summary": "Save Photo View",
@@ -4049,7 +4395,7 @@
         "properties": {
           "value": {
             "type": "string",
-            "pattern": "^(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,6})?$",
+            "pattern": "^-?(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,6})?$",
             "title": "Value"
           }
         },
@@ -4213,7 +4559,7 @@
           },
           "value": {
             "type": "string",
-            "pattern": "^(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,6})?$",
+            "pattern": "^-?(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,6})?$",
             "title": "Value"
           },
           "reason": {
@@ -5087,6 +5433,345 @@
         ],
         "title": "Flow"
       },
+      "GaugeCircle": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "radius": {
+            "type": "number",
+            "title": "Radius"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "radius"
+        ],
+        "title": "GaugeCircle"
+      },
+      "GaugeDraft": {
+        "properties": {
+          "capture_id": {
+            "type": "string",
+            "title": "Capture Id"
+          },
+          "trial_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Id"
+          },
+          "rotation": {
+            "type": "integer",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Rotation",
+            "default": 0
+          },
+          "scale": {
+            "$ref": "#/components/schemas/GaugeScale"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "capture_id",
+          "scale"
+        ],
+        "title": "GaugeDraft"
+      },
+      "GaugeMark": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "value"
+        ],
+        "title": "GaugeMark"
+      },
+      "GaugePhoto": {
+        "properties": {
+          "capture_id": {
+            "type": "string",
+            "title": "Capture Id"
+          },
+          "trial_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "capture_id"
+        ],
+        "title": "GaugePhoto"
+      },
+      "GaugeReading": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "needle": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needle"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "type": "object",
+        "title": "GaugeReading"
+      },
+      "GaugeSave": {
+        "properties": {
+          "capture_id": {
+            "type": "string",
+            "title": "Capture Id"
+          },
+          "trial_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Id"
+          },
+          "rotation": {
+            "type": "integer",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Rotation",
+            "default": 0
+          },
+          "scale": {
+            "$ref": "#/components/schemas/GaugeScale"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expected Revision"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "capture_id",
+          "scale",
+          "value",
+          "expected_revision"
+        ],
+        "title": "GaugeSave"
+      },
+      "GaugeScale": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/GaugeMark"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "minItems": 2,
+            "title": "Marks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "marks"
+        ],
+        "title": "GaugeScale",
+        "description": "The center and at least both ends of the scale, clockwise, in the turned photo."
+      },
+      "GaugeSetup": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "capture_id": {
+            "type": "string",
+            "title": "Capture Id"
+          },
+          "rotation": {
+            "type": "integer",
+            "title": "Rotation"
+          },
+          "scale": {
+            "$ref": "#/components/schemas/GaugeScale"
+          },
+          "needle": {
+            "type": "number",
+            "title": "Needle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "capture_id",
+          "rotation",
+          "scale",
+          "needle"
+        ],
+        "title": "GaugeSetup"
+      },
+      "GaugeSuggestion": {
+        "properties": {
+          "rotation": {
+            "type": "integer",
+            "title": "Rotation"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "circle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GaugeCircle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scales": {
+            "items": {
+              "$ref": "#/components/schemas/GaugeScale"
+            },
+            "type": "array",
+            "title": "Scales"
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/GaugeReading"
+            },
+            "type": "array",
+            "title": "Readings"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rotation",
+          "width",
+          "height",
+          "scales",
+          "readings"
+        ],
+        "title": "GaugeSuggestion"
+      },
       "GlobalPreferences": {
         "properties": {
           "time": {
@@ -5263,6 +5948,59 @@
         ],
         "title": "JobOut"
       },
+      "Measurements": {
+        "properties": {
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "title": "End"
+          },
+          "step": {
+            "type": "integer",
+            "title": "Step"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "step",
+          "points"
+        ],
+        "title": "Measurements"
+      },
       "MeterCameraReplacement": {
         "properties": {
           "device_id": {
@@ -5316,6 +6054,7 @@
               "water",
               "gas",
               "energy",
+              "gauge",
               "generic"
             ],
             "title": "Quantity"
@@ -5480,6 +6219,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PhotoView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeterScale"
               },
               {
                 "type": "null"
@@ -5655,6 +6404,24 @@
         "additionalProperties": false,
         "type": "object",
         "title": "MeterPatch"
+      },
+      "MeterScale": {
+        "properties": {
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "low",
+          "high"
+        ],
+        "title": "MeterScale"
       },
       "Network": {
         "properties": {
@@ -5871,6 +6638,35 @@
           "photo_view"
         ],
         "title": "PhotoViewChoice"
+      },
+      "Point": {
+        "properties": {
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          },
+          "last": {
+            "type": "number",
+            "title": "Last"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "low",
+          "high",
+          "last"
+        ],
+        "title": "Point",
+        "description": "All values between two times. The last one is what the line connects."
       },
       "Preferences": {
         "properties": {
@@ -6270,7 +7066,8 @@
               "digit",
               "dial",
               "segments",
-              "anchor"
+              "anchor",
+              "gauge"
             ],
             "title": "Kind"
           },
@@ -6470,6 +7267,7 @@
               "water",
               "gas",
               "energy",
+              "gauge",
               "generic"
             ],
             "title": "Quantity"

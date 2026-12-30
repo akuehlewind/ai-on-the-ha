@@ -301,7 +301,7 @@ for (const viewport of [
       const surface = page.locator(".setup-modal");
       const next = dialog.getByRole("button", { name: "Weiter", exact: true });
       const group = dialog.getByRole("radiogroup");
-      await expect(group.getByRole("radio")).toHaveCount(4);
+      await expect(group.getByRole("radio")).toHaveCount(5);
       await expect(group.getByRole("radio").first()).toBeChecked();
       await expect(
         dialog.getByRole("textbox", { name: "Zählername" }),

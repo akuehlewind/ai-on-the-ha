@@ -1224,3 +1224,101 @@
   cursor: pointer;
   font-size: 14px;
 }
+.gauge-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: #66dbd3;
+  stroke-width: 3px;
+}
+.gauge-lines > * {
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 1px #000a);
+}
+.gauge-lines .gauge-needle {
+  stroke: #ff9f5a;
+}
+.gauge-handle {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  z-index: 1;
+}
+.gauge-handle:active {
+  cursor: grabbing;
+}
+.gauge-handle i {
+  width: 18px;
+  height: 18px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #0071e3;
+  box-shadow: 0 0 0 1px #0008;
+}
+.gauge-handle.center i {
+  background: #ff9f5a;
+}
+.gauge-handle.between {
+  width: 28px;
+  height: 28px;
+}
+.gauge-handle.between i {
+  width: 11px;
+  height: 11px;
+}
+.gauge-handle span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #0069d9;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.gauge-handle.between span {
+  display: none;
+}
+.gauge-fields:not([hidden]) {
+  display: grid;
+  gap: 16px;
+}
+.gauge-fields > .button {
+  justify-self: start;
+}
+.gauge-ends {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.meter-editor .gauge-fields .area-suggestion-review {
+  margin: 0;
+}
+.gauge-marks summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+.gauge-mark-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}

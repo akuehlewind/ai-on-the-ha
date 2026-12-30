@@ -1,4 +1,11 @@
-import { Droplets, Flame, Gauge, Zap, type LucideIcon } from "lucide-react";
+import {
+  Calculator,
+  Droplets,
+  Flame,
+  Gauge,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { IconHeading } from "./IconHeading";
 import { MeterTitle } from "./MeterTitle";
 import { t } from "./i18n";
@@ -18,7 +25,8 @@ export function MeterHeading({
     water: { Icon: Droplets, label: t("Water") },
     gas: { Icon: Flame, label: t("Gas") },
     energy: { Icon: Zap, label: t("Energy") },
-    generic: { Icon: Gauge, label: t("Generic meter") },
+    gauge: { Icon: Gauge, label: t("Gauge with a needle") },
+    generic: { Icon: Calculator, label: t("Generic meter") },
   };
   const { Icon, label: type } = types[quantity] ?? types.generic;
   return (
