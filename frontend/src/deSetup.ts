@@ -39,6 +39,7 @@ export const deSetup: Record<string, string> = {
     "Für fortlaufende numerische Zählerstände, z. B. Betriebsstunden.",
   "Camera name": "Kameraname",
   "Edit camera name": "Kameranamen bearbeiten",
+  Rename: "Umbenennen",
   "Camera name saved.": "Kameraname gespeichert.",
   "Meter name": "Zählername",
   Unit: "Einheit",

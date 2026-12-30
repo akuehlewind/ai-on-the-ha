@@ -14,6 +14,7 @@ import logo from "./assets/logo.png";
 import { AlertBanner } from "./AlertBanner";
 import { AllowCamera } from "./AllowCamera";
 import { MeterTitle } from "./MeterTitle";
+import { usePhoneLayout } from "./usePhoneLayout";
 import {
   DigitLayout,
   PhotoOrientation,
@@ -509,6 +510,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     new Set(),
   );
   const [usbRequests, setUsbRequests] = useState<Record<string, number>>({});
+  const [renameRequests, setRenameRequests] = useState<Record<string, number>>(
+    {},
+  );
+  const phoneLayout = usePhoneLayout();
   const [meterToDelete, setMeterToDelete] = useState<Meter | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Device | null>(null);
   const [link, setLink] = useState<{
@@ -3295,6 +3300,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                             name={d.name}
                             heading="h2"
                             entity="camera"
+                            editRequest={renameRequests[d.id]}
                             save={(name) => renameCamera(d, name)}
                           />
                         </div>
@@ -3310,6 +3316,18 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                           <OverflowMenu
                             label={t("More camera actions")}
                             actions={[
+                              ...(phoneLayout
+                                ? [
+                                    {
+                                      label: t("Rename"),
+                                      run: () =>
+                                        setRenameRequests((current) => ({
+                                          ...current,
+                                          [d.id]: (current[d.id] ?? 0) + 1,
+                                        })),
+                                    },
+                                  ]
+                                : []),
                               {
                                 label: d.native_host
                                   ? t("Check connection")

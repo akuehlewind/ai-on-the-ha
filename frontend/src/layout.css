@@ -1460,12 +1460,20 @@ button.card-action:focus-visible,
     --inline-edit-action-size: 40px;
   }
 }
-/* The meter page offers renaming where the overview has no room for it. */
+/* Phones rename a meter on its page and a camera from the card's menu. */
 @media (max-width: 560px) {
   .usage-cards .meter-title.inline-edit-value {
     padding-inline-end: 0;
   }
-  .usage-cards .meter-title > .inline-edit-action {
+  .usage-cards .meter-title > .inline-edit-action,
+  .camera-cards .meter-title > .inline-edit-action[data-action="edit"] {
+    display: none;
+  }
+  /* The name field takes the place of the status and menu while editing. */
+  .camera-identity:has(.inline-title-form) {
+    grid-template-areas: "photo title title" "photo metadata metadata";
+  }
+  .camera-identity:has(.inline-title-form) .camera-card-actions {
     display: none;
   }
 }

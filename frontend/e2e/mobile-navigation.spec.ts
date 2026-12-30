@@ -83,4 +83,66 @@ test.describe("on a phone", () => {
     await card.getByRole("button", { name: "View meter details" }).click();
     await expect(rename).toBeVisible();
   });
+
+  test("a camera is renamed from its menu instead of a pencil", async ({
+    page,
+  }) => {
+    const response = await page.request.post("/api/v1/devices", {
+      headers: { Authorization: `Bearer ${token}` },
+      data: {
+        name: "Hallway camera",
+        board: "external-camera",
+        snapshot_url: "http://192.168.10.14/image.jpg",
+      },
+    });
+    expect(response.ok()).toBe(true);
+    const { id } = await response.json();
+    await page.goto("/#/cameras");
+    await page.locator('input[type="password"]').first().fill(token);
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    const card = page.locator(`#camera-${id}`);
+    const pencil = card.getByRole("button", { name: "Edit camera name" });
+    const more = card.getByRole("button", { name: "More camera actions" });
+    const rename = page.getByRole("menuitem", { name: "Rename", exact: true });
+    const field = card.getByRole("textbox", { name: "Camera name" });
+    const title = card.getByRole("heading", { level: 2 });
+    await expect(more).toBeVisible();
+    await expect(pencil).toHaveCount(0);
+    await more.tap();
+    if (process.env.METER_PREVIEW_DIR)
+      await page.screenshot({
+        path: `${process.env.METER_PREVIEW_DIR}/camera-menu-phone.png`,
+      });
+    await rename.tap();
+    await expect(rename).toHaveCount(0);
+    // The closing menu must not take the focus back and end the edit.
+    await expect(field).toBeFocused();
+    await field.press("Escape");
+    await expect(title).toBeFocused();
+    await more.tap();
+    await rename.tap();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("Hallway camera");
+    expect(
+      await field.evaluate((input) => input.scrollWidth - input.clientWidth),
+    ).toBeLessThanOrEqual(0);
+    if (process.env.METER_PREVIEW_DIR)
+      await page.screenshot({
+        path: `${process.env.METER_PREVIEW_DIR}/camera-rename-phone.png`,
+      });
+    await field.fill("Cellar camera");
+    await field.press("Enter");
+    await expect(title).toHaveText("Cellar camera");
+    // Leaving the page and returning does not start another edit.
+    await page.getByRole("button", { name: "Overview", exact: true }).tap();
+    await page.getByRole("button", { name: "Cameras", exact: true }).tap();
+    await expect(title).toHaveText("Cellar camera");
+    await expect(field).toHaveCount(0);
+
+    await page.setViewportSize({ width: 1024, height: 852 });
+    await expect(pencil).toBeVisible();
+    await more.click();
+    await expect(page.getByRole("menuitem").first()).toBeVisible();
+    await expect(rename).toHaveCount(0);
+  });
 });

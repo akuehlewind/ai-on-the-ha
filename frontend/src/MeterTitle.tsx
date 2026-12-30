@@ -8,10 +8,13 @@ export function MeterTitle({
   save,
   heading: Heading = "h1",
   entity = "meter",
+  editRequest = 0,
 }: {
   name: string;
   heading?: "h1" | "h2";
   entity?: "meter" | "camera";
+  /** Increase this number to start editing from another control. */
+  editRequest?: number;
   save: (name: string) => Promise<void>;
 }) {
   const nameLabel = entity === "camera" ? t("Camera name") : t("Meter name");
@@ -25,11 +28,27 @@ export function MeterTitle({
   const focusAfterEdit = useRef<"button" | "heading" | null>(null);
   useLayoutEffect(() => {
     if (editing || !focusAfterEdit.current) return;
-    const target =
-      focusAfterEdit.current === "button" ? editButton : savedHeading;
+    if (focusAfterEdit.current === "button")
+      editButton.current?.focus({ preventScroll: true });
+    // Layouts without the pencil cannot focus it.
+    if (
+      focusAfterEdit.current === "heading" ||
+      document.activeElement !== editButton.current
+    )
+      savedHeading.current?.focus({ preventScroll: true });
     focusAfterEdit.current = null;
-    target.current?.focus({ preventScroll: true });
   }, [editing]);
+  const handledRequest = useRef(editRequest);
+  useLayoutEffect(() => {
+    if (handledRequest.current === editRequest) return;
+    handledRequest.current = editRequest;
+    startEditing();
+  });
+  function startEditing() {
+    if (editing) return;
+    setValue(name);
+    setEditing(true);
+  }
   function finishEditing() {
     focusAfterEdit.current = "button";
     setEditing(false);
@@ -79,10 +98,7 @@ export function MeterTitle({
       className="meter-title"
       label={editLabel}
       buttonRef={editButton}
-      edit={() => {
-        setValue(name);
-        setEditing(true);
-      }}
+      edit={startEditing}
     >
       <Heading
         ref={savedHeading}
