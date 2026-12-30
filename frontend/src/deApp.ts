@@ -242,8 +242,8 @@ export const deApp: Record<string, string> = {
   "Consumption and readings": "Verbrauch und Zählerstände",
   "Meter settings": "Zählereinstellungen",
   "Add meter": "Zähler hinzufügen",
-  "Choose your meter, connect its camera and mark the digits on the first photo.":
-    "Wähle deinen Zähler, verbinde die Kamera und markiere die Ziffern auf dem ersten Foto.",
+  "Connect the camera and point it at your water, gas or electricity meter. The app finds the digits by itself.":
+    "Schließe die Kamera an und richte sie auf deinen Wasser-, Gas- oder Stromzähler. Die Ziffern erkennt die App von selbst.",
   "You are saving the new meter reading for":
     "Du speicherst einen neuen Zählerstand für",
   ". This entry stays in your history.":
@@ -360,7 +360,6 @@ export const deApp: Record<string, string> = {
   "Or paste the local key": "Oder lokalen Schlüssel einfügen",
   "Local key": "Lokaler Schlüssel",
   Connect: "Verbinden",
-  "GET STARTED": "Erste Schritte",
   "Start with your first meter": "Richte deinen ersten Zähler ein",
   "Your photos stay on this server.": "Deine Fotos bleiben auf diesem Server.",
   "Discard unsaved reading areas?": "Ungespeicherte Ablesebereiche verwerfen?",
@@ -375,7 +374,9 @@ export const deApp: Record<string, string> = {
   "Firmware not verified": "Firmware nicht verifiziert",
   "Check connection": "Verbindung prüfen",
   "Connect camera": "Kamera verbinden",
-  "No devices registered yet.": "Noch keine Kameras eingerichtet.",
+  "Set up your first camera": "Richte deine erste Kamera ein",
+  "Connect an ESP32 camera via USB and install its firmware directly in the app. A network camera works too.":
+    "Schließe eine ESP32-Kamera per USB an und installiere die Firmware direkt in der App. Eine Netzwerkkamera geht auch.",
   "Photo storage": "Fotospeicher",
   "photos ·": "Fotos ·",
   "Download diagnostics": "Diagnosedaten herunterladen",

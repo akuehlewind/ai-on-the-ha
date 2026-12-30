@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 552 234">
+  <defs>
+    <g id="digit">
+      <rect x=".75" width="18.5" height="29" rx="3"/>
+      <rect x="6.6" y="7.6" width="6.8" height="13.8" rx="3.4" fill="none" stroke="#fff" stroke-width="2.4"/>
+    </g>
+    <g id="digits" fill="#1f2a37">
+      <use href="#digit"/>
+      <use href="#digit" x="20"/>
+      <use href="#digit" x="40"/>
+      <use href="#digit" x="60"/>
+    </g>
+    <g id="nut">
+      <rect width="20" height="58" rx="4" fill="#d9ab5c"/>
+      <path fill="#efcb88" d="M0 11.6h20v15.7H0z"/>
+      <path fill="#bf8f42" d="M0 44h20v10a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4z"/>
+    </g>
+    <g id="pipe">
+      <path fill="#d9ab5c" d="M6 0h20v34H6z"/>
+      <path fill="#efcb88" d="M10 0h6v34h-6z"/>
+      <rect y="24" width="32" height="12" rx="3" fill="#bf8f42"/>
+    </g>
+    <g id="dial">
+      <circle r="14.5" fill="#fff" stroke="#e3b1ac" stroke-width="1.5"/>
+      <circle r="11.3" fill="none" stroke="#a9b6c4" stroke-width="2" pathLength="100" stroke-dasharray="1.4 8.6" stroke-dashoffset=".7"/>
+    </g>
+    <path id="pointer" fill="#d6453a" d="M0-11.5 2.6 0 0 6-2.6 0z"/>
+  </defs>
+  <ellipse cx="276" cy="219" rx="262" ry="13" fill="#eef2f6"/>
+
+  <!-- Gas meter -->
+  <g transform="translate(6 48)">
+    <use href="#pipe" x="18"/>
+    <use href="#pipe" x="80"/>
+    <rect y="34" width="130" height="136" rx="18" fill="#c3ccd6"/>
+    <rect y="34" width="130" height="130" rx="18" fill="#e3e8ee"/>
+    <rect x="12" y="50" width="106" height="58" rx="9" fill="#fff"/>
+    <rect x="19" y="60" width="92" height="30" rx="6" fill="#c9d6e3"/>
+    <g transform="translate(23 64) scale(.7 .76)">
+      <use href="#digits"/>
+      <g fill="#c8372d">
+        <use href="#digit" x="80"/>
+        <use href="#digit" x="100"/>
+      </g>
+    </g>
+    <text x="65" y="103" text-anchor="middle" fill="#5d6b7a" font-family="Arial, sans-serif" font-size="10" font-weight="600">m³</text>
+    <path transform="translate(53 118)" fill="#fff1e0" stroke="#d9702a" stroke-width="2.2" stroke-linejoin="round" d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4z"/>
+  </g>
+
+  <!-- Water meter -->
+  <g transform="translate(276 110)">
+    <use href="#nut" x="-128" y="-29"/>
+    <use href="#nut" x="108" y="-29"/>
+    <path fill="#d9ab5c" d="M-112-22h224v44h-224z"/>
+    <circle r="106" fill="#1668b3"/>
+    <circle r="101" fill="#2f8be0"/>
+    <circle r="88" fill="#1668b3"/>
+    <circle r="85" fill="#fff"/>
+    <g fill="none" stroke="#b8c6d4">
+      <circle r="78" stroke-width="4" pathLength="360" stroke-dasharray=".8 5.2" stroke-dashoffset=".4"/>
+      <circle r="76.5" stroke-width="7" pathLength="360" stroke-dasharray="1.2 28.8" stroke-dashoffset=".6"/>
+    </g>
+    <path fill="none" stroke="#9fd0fb" stroke-width="5" stroke-linecap="round" d="M-83.4-44.4A94.5 94.5 0 0 1-29.2-89.9"/>
+    <rect x="-54" y="-45" width="108" height="37" rx="6" fill="#c9d6e3"/>
+    <g transform="translate(-50 -41)" fill="#1f2a37">
+      <use href="#digits"/>
+      <use href="#digit" x="80"/>
+    </g>
+    <text y="7" text-anchor="middle" fill="#5d6b7a" font-family="Arial, sans-serif" font-size="12" font-weight="600">m³</text>
+    <path stroke="#2f8be0" stroke-width="3" stroke-linecap="round" d="M0 16v16M-6.9 20 6.9 28M-6.9 28 6.9 20"/>
+    <circle cy="24" r="2.4" fill="#fff"/>
+    <g transform="translate(-53 13)"><use href="#dial"/><use href="#pointer" transform="rotate(216)"/></g>
+    <g transform="translate(-21 48)"><use href="#dial"/><use href="#pointer" transform="rotate(110)"/></g>
+    <g transform="translate(21 48)"><use href="#dial"/><use href="#pointer" transform="rotate(300)"/></g>
+    <g transform="translate(53 13)"><use href="#dial"/><use href="#pointer" transform="rotate(36)"/></g>
+  </g>
+
+  <!-- Electricity meter -->
+  <g transform="translate(416 48)">
+    <rect x="12" y="146" width="106" height="24" rx="8" fill="#39465a"/>
+    <rect width="130" height="154" rx="18" fill="#53647b"/>
+    <rect x="9" y="9" width="112" height="136" rx="12" fill="#fff"/>
+    <rect x="19" y="22" width="92" height="30" rx="6" fill="#c9d6e3"/>
+    <g transform="translate(23 26) scale(.7 .76)" fill="#1f2a37">
+      <use href="#digits"/>
+      <use href="#digit" x="80"/>
+      <use href="#digit" x="100" fill="#c8372d"/>
+    </g>
+    <text x="65" y="67" text-anchor="middle" fill="#5d6b7a" font-family="Arial, sans-serif" font-size="10" font-weight="600">kWh</text>
+    <rect x="20" y="78" width="90" height="15" rx="5" fill="#e4e9ef"/>
+    <rect x="24" y="83.5" width="82" height="4.5" rx="2" fill="#9aa8b8"/>
+    <rect x="58" y="83.5" width="13" height="4.5" rx="1" fill="#d6453a"/>
+    <path transform="translate(53 106)" fill="#eeebff" stroke="#6053bb" stroke-width="2.2" stroke-linejoin="round" d="M13 2 4 14h7l-1 8 9-12h-7z"/>
+  </g>
+</svg>

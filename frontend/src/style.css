@@ -412,15 +412,7 @@ button:disabled {
 .connect-card .connect-form input {
   width: 100%;
 }
-.empty-card h2 {
-  font:
-    700 22px system-ui,
-    sans-serif;
-  margin: 0 0 7px;
-  letter-spacing: -0.5px;
-}
-.connect-card p,
-.empty-card p {
+.connect-card p {
   color: #708087;
   font-size: 13px;
   line-height: 1.7;
@@ -482,7 +474,6 @@ button:disabled {
 }
 
 .empty-card {
-  min-height: 455px;
   border: 1px solid #e5e7e2;
   border-radius: 12px;
   background: #fff;
@@ -493,68 +484,38 @@ button:disabled {
   justify-content: center;
   flex-direction: column;
 }
-.empty-art {
-  width: 140px;
-  height: 120px;
-  position: relative;
-  display: grid;
-  place-items: center;
-  margin-bottom: 9px;
-}
-.art-ring {
-  position: absolute;
-  border: 1px solid #d4e9e1;
-  border-radius: 50%;
-}
-.r1 {
-  width: 112px;
-  height: 112px;
-}
-.r2 {
-  width: 84px;
-  height: 84px;
-  border-color: #beded2;
-}
-.meter-illustration {
-  position: relative;
-  background: #eff8f4;
-  width: 60px;
-  height: 60px;
-  border-radius: 18px;
-  display: grid;
-  place-items: center;
-  color: #17887c;
-}
-.meter-illustration span {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  right: 5px;
-  top: 3px;
-  background: #e0a961;
-  border: 2px solid white;
-  border-radius: 50%;
-}
-.empty-card .eyebrow {
-  margin-bottom: 7px;
+.empty-card img {
+  width: 450px;
+  max-width: 100%;
+  height: auto;
+  margin-bottom: 26px;
 }
 .empty-card h2 {
-  font-size: 23px;
+  margin: 0 0 8px;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 .empty-card p {
-  max-width: 455px;
-  margin: 0 auto 17px;
-}
-.empty-actions {
-  display: flex;
-  gap: 8px;
+  max-width: 390px;
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 .empty-hint {
-  margin-top: 22px;
-  color: #939d9e;
-  font:
-    10px ui-monospace,
-    monospace;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.empty-hint svg {
+  flex-shrink: 0;
 }
 .metric-grid {
   display: grid;
@@ -1512,15 +1473,10 @@ button:disabled {
     align-self: flex-end;
   }
   .empty-card {
-    min-height: 400px;
     padding: 25px 16px;
   }
-  .empty-card p {
-    font-size: 11px;
-  }
-  .empty-actions {
-    flex-wrap: wrap;
-    justify-content: center;
+  .empty-card img {
+    max-width: 280px;
   }
   .form-pair.four {
     grid-template-columns: repeat(2, 1fr);

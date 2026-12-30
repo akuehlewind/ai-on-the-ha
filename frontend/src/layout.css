@@ -116,6 +116,9 @@ button.card-action:focus-visible,
   display: grid;
   gap: var(--section-gap);
 }
+.camera-cards:empty {
+  display: none;
+}
 .content .camera-list .device-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

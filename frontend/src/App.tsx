@@ -7,7 +7,10 @@ import {
   type WorkspaceTab,
 } from "./workspaceRoute";
 import { Breadcrumbs, type Breadcrumb } from "./Breadcrumbs";
+import { EmptyCard } from "./EmptyCard";
 import { PageHeader } from "./PageHeader";
+import metersArt from "./assets/meters.svg";
+import cameraArt from "./assets/camera.svg";
 import logo from "./assets/logo.png";
 import { AlertBanner } from "./AlertBanner";
 import { MeterTitle } from "./MeterTitle";
@@ -53,7 +56,6 @@ import {
   Camera,
   CircleAlert,
   Settings,
-  Gauge,
   ImagePlus,
   LayoutDashboard,
   Languages,
@@ -2980,12 +2982,14 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                     : tab === "device"
                       ? devices.some((d) => d.update_available)
                         ? t("A camera update is available.")
-                        : t("Manage connections and camera software.")
+                        : devices.length
+                          ? t("Manage connections and camera software.")
+                          : undefined
                       : undefined
               }
               actions={
                 tab !== "settings" &&
-                (detail || meters.length > 0 || tab === "device") ? (
+                (detail || (tab === "device" ? devices : meters).length > 0) ? (
                   <>
                     {detail && meter && !editing && (
                       <>
@@ -3011,7 +3015,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                         </button>
                       </>
                     )}
-                    {!detail && (meters.length > 0 || tab === "device") && (
+                    {!detail && (
                       <button
                         className="button primary"
                         onClick={() =>
@@ -3097,35 +3101,15 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           {tab === "settings" ? (
             <WorkspaceSettings api={api} />
           ) : !meters.length && tab !== "device" ? (
-            <section className="empty-card">
-              <div className="empty-art">
-                <div className="art-ring r1" />
-                <div className="art-ring r2" />
-                <div className="meter-illustration">
-                  <Gauge size="2.75rem" />
-                  <span />
-                </div>
-              </div>
-              <div className="eyebrow">{t("GET STARTED")}</div>
-              <h2>{t("Start with your first meter")}</h2>
-              <p>
-                {t(
-                  "Choose your meter, connect its camera and mark the digits on the first photo.",
-                )}{" "}
-              </p>
-              <div className="empty-actions">
-                <button
-                  className="button primary"
-                  onClick={() => setShowWizard(true)}
-                >
-                  <Plus size="1rem" />
-                  {t("Add meter")}{" "}
-                </button>
-              </div>
-              <div className="empty-hint">
-                {t("Your photos stay on this server.")}
-              </div>
-            </section>
+            <EmptyCard
+              image={metersArt}
+              title={t("Start with your first meter")}
+              text={t(
+                "Connect the camera and point it at your water, gas or electricity meter. The app finds the digits by itself.",
+              )}
+              action={t("Add meter")}
+              run={() => setShowWizard(true)}
+            />
           ) : tab === "overview" ? (
             <UsageOverview
               meters={meters}
@@ -3386,7 +3370,17 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                   );
                 })}
               </CameraCards>
-              {!devices.length && <p>{t("No devices registered yet.")}</p>}
+              {!devices.length && (
+                <EmptyCard
+                  image={cameraArt}
+                  title={t("Set up your first camera")}
+                  text={t(
+                    "Connect an ESP32 camera via USB and install its firmware directly in the app. A network camera works too.",
+                  )}
+                  action={t("Add camera")}
+                  run={() => setCameraRegistration("create")}
+                />
+              )}
               <aside className="panel camera-resources">
                 <div className="resource-row">
                   <IconHeading
