@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="addon/icon.png" width="88" height="88" alt="">
-  <h1>AI on the HA</h1>
-  <p>Camera-based readings for water, gas, electricity and other numeric displays in Home Assistant.</p>
+  <img src="addon/icon.png" width="88" height="88" alt="AI on the HA logo">
+  <h1>AI on the HA: read your water, gas or electricity meter with a camera in Home Assistant</h1>
+  <p>A Home Assistant add-on that turns photos from an ESP32-CAM into meter readings. It runs on your own hardware, without a cloud service.</p>
   <p>
     <a href="https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fakuehlewind%2Fai-on-the-ha"><img src="https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg" alt="Add this app repository to Home Assistant"></a><br>
     <small>For Home Assistant OS on 64-bit ARM or x86. See <a href="#install-in-home-assistant">installation and updates</a>.</small>
@@ -15,6 +15,8 @@
 **Experimental alpha.** The project is at an early stage and looking for testers. Compare the readings with your physical meter, and don't rely on them for billing. See the [add-on changelog](ai_on_the_ha/CHANGELOG.md) for the version offered in Home Assistant and what changed.
 
 **Other installation options:** [Docker Compose and Proxmox VE](#start-with-docker-compose).
+
+**Is it for you?** You have a water, gas or electricity meter without a smart interface and want its reading and consumption in Home Assistant. A small camera in front of the meter is enough. The meter itself stays unchanged.
 
 ## Setup in a nutshell
 
@@ -43,13 +45,13 @@ Water and gas meters are the primary use cases. A water meter might show whole c
 
 The same editor works with electricity meters showing a kWh total and with other numeric displays that use digit wheels, seven-segment digits or pointer dials. For example, choose **Generic meter** for a machine's cycle counter and select **No unit**. You can also enter a custom unit.
 
-## Why “AI on the HA”?
+## How it differs from AI-on-the-edge-device
 
-The name is a nod to [AI on the Edge Device](https://github.com/jomjol/AI-on-the-edge-device), which showed how an ESP32-CAM can photograph a meter and read its digits on the device itself.
+The name “AI on the HA” is a nod to [AI-on-the-edge-device](https://github.com/jomjol/AI-on-the-edge-device), which showed how an ESP32-CAM can photograph a meter and read its digits on the device itself.
 
 In **AI on the HA**, the camera’s job is to light the meter, take a photo and deliver it. The Home Assistant add-on (or the same app on your own server) finds the reading areas during setup, then reads the digits and dials in subsequent photos. This happens on your own hardware, without a cloud service. The host keeps the reading history and can publish accepted readings over MQTT.
 
-![Water meter page showing consumption, valid readings and the latest photo with its reading areas](docs/screenshots/meter-history.png)
+![Water meter in AI on the HA showing consumption, valid readings and the latest photo with its reading areas](docs/screenshots/meter-history.png)
 
 *The running app with a generated picture of a meter. Consumption and history are example data.*
 
@@ -64,7 +66,7 @@ In **AI on the HA**, the camera’s job is to light the meter, take a photo and 
 
 **If the camera is in a different network:** The app contacts cameras only in the home networks your Home Assistant is connected to. It detects these by itself. For a camera in another network, such as a separate network for smart devices, see [Camera in another network](addon/DOCS.md#camera-in-another-network).
 
-### Readings in Home Assistant
+### Water, gas and electricity in the Energy dashboard
 
 The app publishes each meter as a sensor through MQTT. If you use the Mosquitto broker app with Home Assistant's MQTT integration, the app finds the broker by itself. The sensor appears after the first valid reading. You can then select water, gas and electricity meters in the **Energy** dashboard. Statistics can take up to an hour to appear.
 
@@ -98,7 +100,7 @@ Open [AI on the HA](http://127.0.0.1:8099), select **Choose key file**, and open
 
 [Camera setup and MQTT guide](docs/guides/camera.md) · [Run the standalone app](docs/guides/standalone.md)
 
-## Inside the app
+## Features
 
 ![Meter settings with the detected value above each digit wheel and each of the four pointer dials](docs/screenshots/reading-areas.png)
 
@@ -114,9 +116,21 @@ The meter settings with the same generated picture. Both screenshots show the En
 | Component | Current scope |
 | --- | --- |
 | Home Assistant | Home Assistant OS. App images target 64-bit ARM (`aarch64`) and x86 (`amd64`). The release workflow builds and starts both images. |
-| Camera | AI Thinker-style ESP32-CAM with OV2640: used on a physical water meter. Seeed Studio XIAO ESP32S3 Sense: the firmware compiles but has not been tested on a board. Verify your board and pinout before flashing. |
+| Camera | Firmware based on ESPHome. AI Thinker-style ESP32-CAM with OV2640: used on a physical water meter. Seeed Studio XIAO ESP32S3 Sense: the firmware compiles but has not been tested on a board. Verify your board and pinout before flashing. |
 | USB setup | Browser-based flashing requires Chrome or Edge on a computer and an HTTPS connection or localhost. The first flash erases the board. Firmware preparation needs internet access for the toolchain. |
 | Meter qualification | Experimental. Tested on one water meter model so far. Long-term accuracy has yet to be verified. See the [release criteria](docs/guides/releasing.md) for what is measured. |
+
+## Frequently asked questions
+
+**Can I read a gas meter or an electricity meter too?** Yes, if the meter shows its reading as digit wheels, seven-segment digits or pointer dials. So far the project has been tested on one water meter model only, so check the first readings carefully.
+
+**Does it need a cloud service?** No. Photos are read on your Home Assistant system or your own server. Internet access is needed to install the app and to download the tools for the camera firmware.
+
+**Can I use a camera I already have?** Yes, if it delivers single JPEG pictures over HTTP at a local IP address without a login. Video streams are not supported.
+
+**Can I reuse the ESP32-CAM from an AI-on-the-edge-device setup?** Yes, if it is an AI Thinker–style board with an OV2640 camera. You install the new camera firmware over USB, which erases the old software on the board.
+
+**Can I run it without Home Assistant OS?** Yes. Use the [Docker image](#start-with-docker-compose). It can send the readings to Home Assistant through MQTT.
 
 ## Development and support
 
