@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "ตัวเลขต้องเพิ่มขึ้นหรือลดลงตามสเกล",
   "The points must follow each other clockwise.": "จุดต้องเรียงต่อกันตามเข็มนาฬิกา",
   "Another meter uses this camera. Its light was not changed.": "มิเตอร์อื่นใช้กล้องนี้อยู่ แสงของกล้องไม่ได้เปลี่ยน",
-  "Choose the unit of this scale.": "เลือกหน่วยของสเกลนี้"
+  "Choose the unit of this scale.": "เลือกหน่วยของสเกลนี้",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "ขณะนี้ติดต่อกล้องไม่ได้ ตรวจสอบแหล่งจ่ายไฟและการเชื่อมต่อ Wi-Fi ของกล้อง แอปจะถ่ายภาพทันทีที่กล้องตอบกลับ"
 }

@@ -441,3 +441,53 @@ for (const [interval, lines] of [
     expect(tops).toEqual([...tops].sort((a, b) => a - b));
     expect(new Set(tops).size).toBe(4);
   });
+
+test("a camera that cannot be reached is named, and its photo follows by itself", async ({
+  page,
+}) => {
+  let state = "offline";
+  await page.route("**/devices/reachability", async (route) => {
+    const response = await page.request.get("/api/v1/devices", { headers });
+    const { items } = await response.json();
+    await route.fulfill({
+      json: Object.fromEntries(
+        items.map((device: { id: string }) => [device.id, state]),
+      ),
+    });
+  });
+  await page.addInitScript(() => {
+    sessionStorage.setItem("meter-token", "test-only-workspace");
+    localStorage.setItem("meter-language", "en");
+  });
+  const response = await page.request.post("/api/v1/setup", {
+    headers,
+    data: {
+      name: "Unreachable",
+      quantity: "gauge",
+      unit: "bar",
+      device: {
+        board: "external-camera",
+        snapshot_url: "http://192.168.10.1/fixture.jpg",
+      },
+    },
+  });
+  const meter = await response.json();
+  let photos = 0;
+  await page.route(`**/meters/${meter.id}/capture`, (route) => {
+    photos++;
+    return route.fulfill({
+      status: 503,
+      json: { error: { code: "camera_unreachable" } },
+    });
+  });
+  await page.goto(`/#/meters/${meter.id}/settings/reading-setup`);
+  await expect(page.getByText(/cannot be reached right now/)).toBeVisible();
+  await expect(page.getByText("Connect a camera first")).toHaveCount(0);
+  await expect(page.getByText(/This takes a moment/)).toHaveCount(0);
+  const before = photos;
+  state = "address_reachable";
+  await expect(page.getByText(/cannot be reached right now/)).toHaveCount(0, {
+    timeout: 45_000,
+  });
+  await expect.poll(() => photos).toBe(before + 1);
+});

@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "எண்கள் அளவுகோலில் ஏறுவரிசையிலோ இறங்குவரிசையிலோ இருக்க வேண்டும்.",
   "The points must follow each other clockwise.": "புள்ளிகள் கடிகார திசையில் வரிசையாக இருக்க வேண்டும்.",
   "Another meter uses this camera. Its light was not changed.": "மற்றொரு மீட்டர் இந்த கேமராவைப் பயன்படுத்துகிறது. அதன் ஒளி மாற்றப்படவில்லை.",
-  "Choose the unit of this scale.": "இந்த அளவுகோலின் அலகைத் தேர்ந்தெடுக்கவும்."
+  "Choose the unit of this scale.": "இந்த அளவுகோலின் அலகைத் தேர்ந்தெடுக்கவும்.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "கேமராவை இப்போது அணுக முடியவில்லை. அதன் மின்சாரம் மற்றும் Wi-Fi இணைப்பைச் சரிபார்க்கவும். கேமரா பதிலளித்தவுடன் செயலி புகைப்படம் எடுக்கும்."
 }

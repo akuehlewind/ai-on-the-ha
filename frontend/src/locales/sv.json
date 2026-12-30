@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "Talen måste öka eller minska längs skalan.",
   "The points must follow each other clockwise.": "Punkterna måste följa varandra medurs.",
   "Another meter uses this camera. Its light was not changed.": "En annan mätare använder den här kameran. Dess ljus ändrades inte.",
-  "Choose the unit of this scale.": "Välj enheten för den här skalan."
+  "Choose the unit of this scale.": "Välj enheten för den här skalan.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "Kameran kan inte nås just nu. Kontrollera dess strömförsörjning och Wi-Fi-anslutning. Appen tar fotot så snart kameran svarar."
 }

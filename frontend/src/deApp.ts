@@ -556,4 +556,6 @@ export const deApp: Record<string, string> = {
   "Another meter uses this camera. Its light was not changed.":
     "Ein anderer Zähler nutzt diese Kamera. Ihr Licht wurde nicht geändert.",
   "Choose the unit of this scale.": "Wähle die Einheit dieser Skala.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.":
+    "Die Kamera ist gerade nicht erreichbar. Prüfe ihre Stromversorgung und die WLAN-Verbindung. Sobald sie antwortet, macht die App das Foto.",
 };

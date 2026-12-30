@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "Numerele trebuie să crească sau să scadă de-a lungul scalei.",
   "The points must follow each other clockwise.": "Punctele trebuie să urmeze sensul acelor de ceasornic.",
   "Another meter uses this camera. Its light was not changed.": "Alt contor folosește această cameră. Lumina ei nu a fost modificată.",
-  "Choose the unit of this scale.": "Alege unitatea acestei scale."
+  "Choose the unit of this scale.": "Alege unitatea acestei scale.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "Camera nu poate fi contactată acum. Verificați alimentarea și conexiunea Wi-Fi. Aplicația face fotografia imediat ce camera răspunde."
 }

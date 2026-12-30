@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "숫자는 눈금을 따라 커지거나 작아져야 합니다.",
   "The points must follow each other clockwise.": "점은 시계 방향으로 이어져야 합니다.",
   "Another meter uses this camera. Its light was not changed.": "다른 계량기가 이 카메라를 사용합니다. 조명은 변경되지 않았습니다.",
-  "Choose the unit of this scale.": "이 눈금의 단위를 선택하세요."
+  "Choose the unit of this scale.": "이 눈금의 단위를 선택하세요.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "지금은 카메라에 연결할 수 없습니다. 전원 공급과 Wi-Fi 연결을 확인하세요. 카메라가 응답하면 앱이 바로 사진을 촬영합니다."
 }

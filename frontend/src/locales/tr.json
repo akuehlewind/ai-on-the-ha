@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "Sayılar ölçek boyunca artmalı veya azalmalıdır.",
   "The points must follow each other clockwise.": "Noktalar saat yönünde birbirini izlemelidir.",
   "Another meter uses this camera. Its light was not changed.": "Bu kamerayı başka bir sayaç kullanıyor. Işığı değiştirilmedi.",
-  "Choose the unit of this scale.": "Bu ölçeğin birimini seçin."
+  "Choose the unit of this scale.": "Bu ölçeğin birimini seçin.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "Kameraya şu anda ulaşılamıyor. Güç kaynağını ve Wi-Fi bağlantısını kontrol edin. Kamera yanıt verir vermez uygulama fotoğrafı çeker."
 }

@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "Nambari lazima zipande au zishuke kwenye skeli.",
   "The points must follow each other clockwise.": "Nukta lazima zifuatane kwa mwelekeo wa saa.",
   "Another meter uses this camera. Its light was not changed.": "Mita nyingine inatumia kamera hii. Mwanga wake haukubadilishwa.",
-  "Choose the unit of this scale.": "Chagua kipimo cha skeli hii."
+  "Choose the unit of this scale.": "Chagua kipimo cha skeli hii.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "Kamera haipatikani kwa sasa. Angalia umeme wake na muunganisho wa Wi-Fi. Programu itapiga picha mara tu kamera itakapojibu."
 }

@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "स्केल पर संख्याएँ बढ़नी या घटनी चाहिए।",
   "The points must follow each other clockwise.": "बिंदु घड़ी की दिशा में एक के बाद एक होने चाहिए।",
   "Another meter uses this camera. Its light was not changed.": "दूसरा मीटर इस कैमरे का उपयोग करता है। इसकी रोशनी नहीं बदली गई।",
-  "Choose the unit of this scale.": "इस स्केल की इकाई चुनें।"
+  "Choose the unit of this scale.": "इस स्केल की इकाई चुनें।",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "अभी कैमरे से संपर्क नहीं हो पा रहा है। उसकी बिजली आपूर्ति और Wi-Fi कनेक्शन जाँचें। कैमरे के जवाब देते ही ऐप फ़ोटो लेगा।"
 }

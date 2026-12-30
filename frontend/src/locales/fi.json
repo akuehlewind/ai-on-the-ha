@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "Lukujen on kasvettava tai pienennyttävä asteikkoa pitkin.",
   "The points must follow each other clockwise.": "Pisteiden on seurattava toisiaan myötäpäivään.",
   "Another meter uses this camera. Its light was not changed.": "Toinen mittari käyttää tätä kameraa. Sen valoa ei muutettu.",
-  "Choose the unit of this scale.": "Valitse tämän asteikon yksikkö."
+  "Choose the unit of this scale.": "Valitse tämän asteikon yksikkö.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "Kameraan ei saada juuri nyt yhteyttä. Tarkista sen virtalähde ja Wi-Fi-yhteys. Sovellus ottaa kuvan heti, kun kamera vastaa."
 }

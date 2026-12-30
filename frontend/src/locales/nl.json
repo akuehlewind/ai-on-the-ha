@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "De getallen moeten langs de schaal oplopen of aflopen.",
   "The points must follow each other clockwise.": "De punten moeten met de klok mee op elkaar volgen.",
   "Another meter uses this camera. Its light was not changed.": "Een andere meter gebruikt deze camera. Het licht is niet gewijzigd.",
-  "Choose the unit of this scale.": "Kies de eenheid van deze schaal."
+  "Choose the unit of this scale.": "Kies de eenheid van deze schaal.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "De camera is nu niet bereikbaar. Controleer de voeding en de wifi-verbinding. De app maakt de foto zodra de camera antwoordt."
 }

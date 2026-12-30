@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "Angka harus naik atau turun sepanjang skala.",
   "The points must follow each other clockwise.": "Titik harus berurutan searah jarum jam.",
   "Another meter uses this camera. Its light was not changed.": "Meteran lain memakai kamera ini. Cahayanya tidak diubah.",
-  "Choose the unit of this scale.": "Pilih satuan skala ini."
+  "Choose the unit of this scale.": "Pilih satuan skala ini.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "Kamera saat ini tidak dapat dijangkau. Periksa catu daya dan koneksi Wi-Fi-nya. Aplikasi akan mengambil foto begitu kamera merespons."
 }

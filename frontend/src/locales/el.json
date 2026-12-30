@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "Οι αριθμοί πρέπει να αυξάνονται ή να μειώνονται κατά μήκος της κλίμακας.",
   "The points must follow each other clockwise.": "Τα σημεία πρέπει να ακολουθούν τη φορά των δεικτών του ρολογιού.",
   "Another meter uses this camera. Its light was not changed.": "Ένας άλλος μετρητής χρησιμοποιεί αυτή την κάμερα. Ο φωτισμός της δεν άλλαξε.",
-  "Choose the unit of this scale.": "Επιλέξτε τη μονάδα αυτής της κλίμακας."
+  "Choose the unit of this scale.": "Επιλέξτε τη μονάδα αυτής της κλίμακας.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "Η κάμερα δεν είναι προσβάσιμη αυτή τη στιγμή. Ελέγξτε την τροφοδοσία και τη σύνδεση Wi-Fi. Η εφαρμογή θα τραβήξει τη φωτογραφία μόλις απαντήσει η κάμερα."
 }

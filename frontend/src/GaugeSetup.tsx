@@ -95,6 +95,7 @@ export function GaugeSetup({
   photoWait,
   capturing,
   connected,
+  unreachable,
   busy,
   saving,
   dirty,
@@ -122,6 +123,8 @@ export function GaugeSetup({
   /** While a new photo is taken, not a trial photo. */
   capturing: boolean;
   connected: boolean;
+  /** Why the camera sends no photo at the moment. */
+  unreachable: string;
   busy: boolean;
   saving: boolean;
   dirty: boolean;
@@ -271,11 +274,12 @@ export function GaugeSetup({
   // A new gauge is set up without further steps, so also take its photo.
   const firstPhoto = useRef(false);
   useEffect(() => {
-    if (revision || captureId || !connected || busy || firstPhoto.current)
-      return;
+    if (unreachable) firstPhoto.current = false; // Try again when it is back.
+    if (revision || captureId || !connected || unreachable || busy) return;
+    if (firstPhoto.current) return;
     firstPhoto.current = true;
     capture();
-  }, [revision, captureId, connected, busy]);
+  }, [revision, captureId, connected, unreachable, busy]);
 
   const scale = draft && toScale(draft);
   const typed = toNumber(value);
@@ -512,11 +516,12 @@ export function GaugeSetup({
         </div>
         <div hidden={!lightMode}>{light}</div>
         <div hidden={lightMode} className="gauge-fields">
-          {!draft && !status && (
+          {!draft && !status && connected && (
             <section className="area-detection-intro">
-              <p>
+              <p role={unreachable ? "status" : undefined}>
                 {t(
-                  "The app takes a photo, turns it upright and reads the meter. This takes a moment.",
+                  unreachable ||
+                    "The app takes a photo, turns it upright and reads the meter. This takes a moment.",
                 )}
               </p>
             </section>

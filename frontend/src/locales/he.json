@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "המספרים חייבים לעלות או לרדת לאורך הסקאלה.",
   "The points must follow each other clockwise.": "הנקודות חייבות לבוא זו אחר זו בכיוון השעון.",
   "Another meter uses this camera. Its light was not changed.": "מונה אחר משתמש במצלמה הזו. התאורה שלה לא שונתה.",
-  "Choose the unit of this scale.": "יש לבחור את היחידה של הסקאלה הזו."
+  "Choose the unit of this scale.": "יש לבחור את היחידה של הסקאלה הזו.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "לא ניתן להגיע למצלמה כרגע. יש לבדוק את אספקת החשמל ואת חיבור ה-Wi-Fi שלה. האפליקציה תצלם ברגע שהמצלמה תענה."
 }

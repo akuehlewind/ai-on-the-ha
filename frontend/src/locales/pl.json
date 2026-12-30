@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "Liczby muszą rosnąć lub maleć wzdłuż skali.",
   "The points must follow each other clockwise.": "Punkty muszą następować po sobie zgodnie z ruchem wskazówek zegara.",
   "Another meter uses this camera. Its light was not changed.": "Inny licznik używa tej kamery. Jej światło nie zostało zmienione.",
-  "Choose the unit of this scale.": "Wybierz jednostkę tej skali."
+  "Choose the unit of this scale.": "Wybierz jednostkę tej skali.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "Kamera jest teraz nieosiągalna. Sprawdź jej zasilanie i połączenie Wi-Fi. Aplikacja zrobi zdjęcie, gdy tylko kamera odpowie."
 }

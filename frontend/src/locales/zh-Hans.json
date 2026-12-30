@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "数字必须沿刻度递增或递减。",
   "The points must follow each other clockwise.": "各点必须按顺时针方向依次排列。",
   "Another meter uses this camera. Its light was not changed.": "另一个表计正在使用此摄像头。其灯光未更改。",
-  "Choose the unit of this scale.": "请选择此刻度的单位。"
+  "Choose the unit of this scale.": "请选择此刻度的单位。",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "目前无法连接摄像头。请检查其电源和 Wi-Fi 连接。摄像头一有响应，应用就会拍照。"
 }

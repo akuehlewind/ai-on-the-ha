@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "数字は目盛りに沿って増加または減少する必要があります。",
   "The points must follow each other clockwise.": "点は時計回りに並んでいる必要があります。",
   "Another meter uses this camera. Its light was not changed.": "別のメーターがこのカメラを使用しています。ライトは変更されていません。",
-  "Choose the unit of this scale.": "この目盛りの単位を選択してください。"
+  "Choose the unit of this scale.": "この目盛りの単位を選択してください。",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "現在、カメラに接続できません。電源とWi-Fi接続を確認してください。カメラが応答すると、アプリが写真を撮影します。"
 }

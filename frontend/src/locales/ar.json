@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "يجب أن تتصاعد الأرقام أو تتنازل على طول التدريج.",
   "The points must follow each other clockwise.": "يجب أن تتتابع النقاط باتجاه عقارب الساعة.",
   "Another meter uses this camera. Its light was not changed.": "يستخدم عداد آخر هذه الكاميرا. لم تتغير إضاءتها.",
-  "Choose the unit of this scale.": "اختر وحدة هذا التدريج."
+  "Choose the unit of this scale.": "اختر وحدة هذا التدريج.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "لا يمكن الوصول إلى الكاميرا حاليًا. تحقق من مصدر الطاقة واتصال Wi-Fi. سيلتقط التطبيق الصورة بمجرد أن تستجيب الكاميرا."
 }

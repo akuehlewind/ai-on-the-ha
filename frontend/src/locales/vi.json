@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "Các số phải tăng hoặc giảm dọc theo thang đo.",
   "The points must follow each other clockwise.": "Các điểm phải nối tiếp nhau theo chiều kim đồng hồ.",
   "Another meter uses this camera. Its light was not changed.": "Một đồng hồ khác dùng camera này. Ánh sáng của camera không thay đổi.",
-  "Choose the unit of this scale.": "Chọn đơn vị của thang đo này."
+  "Choose the unit of this scale.": "Chọn đơn vị của thang đo này.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "Hiện không thể kết nối với camera. Hãy kiểm tra nguồn điện và kết nối Wi-Fi của camera. Ứng dụng sẽ chụp ảnh ngay khi camera phản hồi."
 }

@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "Dapat tumataas o bumababa ang mga bilang sa kahabaan ng iskala.",
   "The points must follow each other clockwise.": "Dapat magkakasunod ang mga punto pakanan.",
   "Another meter uses this camera. Its light was not changed.": "May ibang metrong gumagamit ng camerang ito. Hindi binago ang ilaw nito.",
-  "Choose the unit of this scale.": "Piliin ang yunit ng iskalang ito."
+  "Choose the unit of this scale.": "Piliin ang yunit ng iskalang ito.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "Hindi maabot ang camera sa ngayon. Suriin ang power supply at koneksyon nito sa Wi-Fi. Kukuha ng larawan ang app sa sandaling sumagot ang camera."
 }

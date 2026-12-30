@@ -3588,7 +3588,14 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                         photoAction={photoAction}
                         photoWait={photoWait}
                         capturing={capturing}
-                        connected={connectedCamera && !cameraUnavailable}
+                        connected={connectedCamera}
+                        unreachable={
+                          cameraState === "mismatch"
+                            ? "This address belongs to a different camera setup."
+                            : cameraState === "offline"
+                              ? CAMERA_OFFLINE
+                              : ""
+                        }
                         busy={busy}
                         saving={savingSettings}
                         dirty={profileDirty}
@@ -4597,6 +4604,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     </div>
   );
 }
+const CAMERA_OFFLINE =
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.";
 function captureFailure(code: string | null) {
   switch (code) {
     case "camera_unreachable":

@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "Čísla musí podél stupnice růst nebo klesat.",
   "The points must follow each other clockwise.": "Body musí následovat po směru hodinových ručiček.",
   "Another meter uses this camera. Its light was not changed.": "Tuto kameru používá jiný měřič. Její světlo se nezměnilo.",
-  "Choose the unit of this scale.": "Vyberte jednotku této stupnice."
+  "Choose the unit of this scale.": "Vyberte jednotku této stupnice.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "Kamera teď není dostupná. Zkontrolujte její napájení a připojení k Wi-Fi. Jakmile kamera odpoví, aplikace pořídí fotografii."
 }

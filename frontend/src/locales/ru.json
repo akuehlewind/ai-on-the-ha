@@ -713,5 +713,6 @@
   "The numbers must rise or fall along the scale.": "Числа вдоль шкалы должны возрастать или убывать.",
   "The points must follow each other clockwise.": "Точки должны идти по часовой стрелке.",
   "Another meter uses this camera. Its light was not changed.": "Эту камеру использует другой счётчик. Её освещение не изменено.",
-  "Choose the unit of this scale.": "Выберите единицу измерения этой шкалы."
+  "Choose the unit of this scale.": "Выберите единицу измерения этой шкалы.",
+  "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.": "Камера сейчас недоступна. Проверьте её питание и подключение к Wi-Fi. Приложение сделает фото, как только камера ответит."
 }
