@@ -1371,6 +1371,124 @@ def test_autonomous_camera_receives_settings_and_imports_only_new_frames(tmp_pat
         assert len(requests) == 1  # Pairing only, then the server only polls the cache.
 
 
+def test_status_check_does_not_displace_a_scheduled_photo(tmp_path, monkeypatch):
+    import asyncio
+    from datetime import UTC, datetime, timedelta
+
+    from backend.app import api
+    from firmware.generator import AUTONOMOUS_CAPTURE_VERSION
+
+    image = io.BytesIO()
+    Image.new("RGB", (80, 64), "gray").save(image, "JPEG")
+    jpeg = image.getvalue()
+    checking = []
+    finish = []
+    polls = []
+    pending = []
+
+    async def probe(*args):
+        checking.append(True)
+        while not finish:
+            await asyncio.sleep(0.01)
+        return "abc"
+
+    async def latest(host, key, name, mac, parameters, known_id):
+        polls.append(parameters)
+        return pending.pop() if pending and parameters["period"] else None
+
+    def snapshot(*args, **kwargs):
+        return native_camera.CameraFrame(jpeg, AUTONOMOUS_CAPTURE_VERSION, "abc")
+
+    def wait_until(condition):
+        for _ in range(150):
+            if condition():
+                return
+            time.sleep(0.02)
+        raise AssertionError("Timed out")
+
+    monkeypatch.setattr(api, "CAMERA_REACHABILITY_INTERVAL", 0.05)
+    monkeypatch.setattr(native_camera, "probe", probe)
+    monkeypatch.setattr(native_camera, "latest_capture", latest)
+    monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    settings = Settings(data_dir=tmp_path, api_token="secret", camera_networks=["192.168.10.0/24"])
+    app = create_app(settings)
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        device, meter = setup(client)
+        app.state.builds.identity(device.split("/")[-1], create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        finish.append(True)
+        client.patch(meter, json={"enabled": True, "interval_seconds": 300}).raise_for_status()
+        wait_until(lambda: any(poll["period"] == 300 for poll in polls))
+
+        def photos():
+            return client.get(meter + "/captures").json()["items"]
+
+        finish.clear()
+        checking.clear()
+        wait_until(lambda: checking)  # The status check now occupies the camera.
+        before = len(polls)
+        captured_at = datetime.now(UTC) + timedelta(seconds=2)
+        pending.append(native_camera.CachedFrame("deadbeef-00000001", captured_at, jpeg))
+        client.patch(meter, json={"interval_seconds": 600}).raise_for_status()
+        time.sleep(0.2)
+        assert len(polls) == before
+        finish.append(True)
+        wait_until(lambda: len(photos()) == 1)  # Not only after the next regular poll.
+
+
+def test_manual_photo_does_not_displace_a_scheduled_reading(tmp_path, monkeypatch):
+    import sqlite3
+    from datetime import UTC, datetime, timedelta
+
+    from firmware.generator import AUTONOMOUS_CAPTURE_VERSION
+
+    image = io.BytesIO()
+    Image.new("RGB", (80, 64), "gray").save(image, "JPEG")
+    jpeg = image.getvalue()
+    pending = []
+
+    def snapshot(*args, **kwargs):
+        return native_camera.CameraFrame(jpeg, AUTONOMOUS_CAPTURE_VERSION, "abc")
+
+    async def latest(host, key, name, mac, parameters, known_id):
+        return pending.pop() if pending and parameters["period"] else None
+
+    monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    monkeypatch.setattr(native_camera, "latest_capture", latest)
+    settings = Settings(data_dir=tmp_path, api_token="secret", camera_networks=["192.168.10.0/24"])
+    app = create_app(settings)
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        device, meter = setup(client)
+        app.state.builds.identity(device.split("/")[-1], create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        client.patch(meter, json={"enabled": True, "interval_seconds": 300}).raise_for_status()
+        path = f"{device}/meters/{meter.rsplit('/', 1)[-1]}/test-photo"
+        manual = client.post(path, json={"host": "192.168.10.4"}).json()["capture"]
+        scheduled_at = datetime.now(UTC) - timedelta(seconds=10)
+        frame = native_camera.CachedFrame("deadbeef-00000001", scheduled_at, jpeg)
+
+        def import_frame():
+            pending.append(frame)
+            client.put(device + "/photo-settings", json={}).raise_for_status()
+            for _ in range(100):
+                if not pending:
+                    break
+                time.sleep(0.02)
+            time.sleep(0.2)
+            return len(client.get(meter + "/captures").json()["items"])
+
+        # A confirmed reading from the newer photo makes the earlier one useless.
+        with sqlite3.connect(tmp_path / "meter.sqlite3") as db:
+            db.execute("UPDATE meters SET baseline_at=?", (manual["created_at"],))
+        assert import_frame() == 1
+        with sqlite3.connect(tmp_path / "meter.sqlite3") as db:
+            db.execute("UPDATE meters SET baseline_at=NULL")
+            db.execute("DELETE FROM autonomous_capture_state")
+        assert import_frame() == 2
+        current = client.get("/api/v1/meters").json()["items"][0]
+        assert current["last_capture_id"] == manual["id"]  # The newest photo stays visible.
+
+
 def test_manual_photo_interrupts_slow_autonomous_download(tmp_path, monkeypatch):
     from threading import Event
 

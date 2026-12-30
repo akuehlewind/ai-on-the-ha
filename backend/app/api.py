@@ -72,6 +72,7 @@ APP_VERSION = (
 logger = logging.getLogger(__name__)
 CAMERA_REACHABILITY_INTERVAL = 15.0
 CAMERA_REACHABILITY_TIMEOUT = 15.0
+CAMERA_COLLECTION_INTERVAL = 15.0
 
 
 class InputModel(BaseModel):
@@ -3128,8 +3129,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await asyncio.sleep(5)
 
     async def collect_camera(device_id):
-        if not reserve_for_background(device_id):
-            return
+        # The status check runs at the same pace. Skipping a busy camera could make both meet
+        # again on every round, so that no photo is collected for a long time.
+        busy_until = monotonic() + CAMERA_COLLECTION_INTERVAL
+        while not reserve_for_background(device_id):
+            if stop.is_set() or monotonic() >= busy_until:
+                return
+            await asyncio.sleep(0.25)
         try:
             identity = store.one("SELECT * FROM native_cameras WHERE device_id=?", (device_id,))
             if not identity or not (local_pairing or allowed(identity["host"])):
@@ -3201,13 +3207,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 continue
             with store.lock:
                 current = store.one(
-                    "SELECT enabled,device_id,last_capture_at FROM meters WHERE id=?",
+                    "SELECT enabled,device_id,last_capture_at,baseline_at FROM meters WHERE id=?",
                     (meter["id"],),
                 )
                 if not current or not current["enabled"] or current["device_id"] != device_id:
                     continue
                 previous = current["last_capture_at"]
-                if previous and stamp <= previous:
+                # A manual photo can overtake a scheduled one, which still provides the reading.
+                overtaken = (
+                    previous
+                    and (parse_time(previous) - frame.captured_at).total_seconds()
+                    < meter["interval_seconds"]
+                    and (
+                        not current["baseline_at"]
+                        or parse_time(current["baseline_at"]) < frame.captured_at
+                    )
+                )
+                if previous and stamp <= previous and not overtaken:
                     store.execute(
                         "INSERT INTO autonomous_capture_state VALUES(?,?) "
                         "ON CONFLICT(meter_id) DO UPDATE SET frame_id=excluded.frame_id",
@@ -3319,7 +3335,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         extra={"device_id": device_id, "error_code": type(result).__name__},
                     )
             with suppress(TimeoutError):
-                await asyncio.wait_for(capture_config_changed.wait(), 15)
+                await asyncio.wait_for(capture_config_changed.wait(), CAMERA_COLLECTION_INTERVAL)
 
     static = Path(__file__).resolve().parents[2] / "frontend" / "dist"
     if static.exists():
