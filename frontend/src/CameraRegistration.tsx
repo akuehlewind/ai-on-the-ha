@@ -5,6 +5,7 @@ import { ChoiceCard, ChoiceCardText } from "./ChoiceCard";
 import { useState } from "react";
 import { AlertBanner } from "./AlertBanner";
 import { FormField, InputField } from "./FormField";
+import { InstrumentChoice, useInstruments, type Api } from "./InstrumentChoice";
 import { Modal } from "./Modal";
 import type { components } from "./generated-api";
 import { t } from "./i18n";
@@ -16,23 +17,41 @@ export type CameraChoice =
 
 export function CameraRegistration({
   current,
-  cameras,
+  cameras: unassigned,
+  virtualFor,
+  api,
   submit,
   close,
 }: {
   current?: string;
+  /** The meter that changes its virtual camera. It cannot get a real one. */
+  virtualFor?: Schema["MeterOut"];
+  api: Api;
   cameras: Schema["DeviceOut"][];
   submit: (choice: CameraChoice) => Promise<void>;
   close: () => void;
 }) {
-  const [mode, setMode] = useState<"existing" | "new">(
-    current && cameras.length ? "existing" : "new",
-  );
-  const [cameraId, setCameraId] = useState(cameras[0]?.id ?? "");
   const [name, setName] = useState("");
   const [board, setBoard] = useState<Schema["DeviceCreate"]["board"]>(
-    "esp32cam-ai-thinker",
+    virtualFor ? "virtual-camera" : "esp32cam-ai-thinker",
   );
+  const { instruments, error: instrumentsError } = useInstruments(api);
+  const matching = instruments?.filter(
+    ({ quantity, unit }) =>
+      !virtualFor ||
+      (quantity === virtualFor.quantity && unit === virtualFor.unit),
+  );
+  const cameras = virtualFor
+    ? unassigned.filter((camera) =>
+        matching?.some(({ id }) => id === camera.instrument),
+      )
+    : unassigned;
+  const [chosenMode, setMode] = useState<"existing" | "new">();
+  const mode = chosenMode ?? (current && cameras.length ? "existing" : "new");
+  const [chosenCamera, setCameraId] = useState("");
+  const cameraId = chosenCamera || (cameras[0]?.id ?? "");
+  const [instrumentId, setInstrumentId] = useState("");
+  const instrument = instrumentId || matching?.[0]?.id;
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -73,6 +92,7 @@ export function CameraRegistration({
                       board,
                       snapshot_url:
                         board === "external-camera" ? url.trim() : null,
+                      ...(board === "virtual-camera" && { instrument }),
                     },
                   },
             );
@@ -125,24 +145,41 @@ export function CameraRegistration({
                 required
                 maxLength={120}
               />
-              <FormField label={t("Camera board")}>
-                <select
-                  value={board}
-                  onChange={(event) =>
-                    setBoard(event.target.value as typeof board)
-                  }
-                >
-                  <option value="esp32cam-ai-thinker">
-                    ESP32-CAM · OV2640
-                  </option>
-                  <option value="xiao-esp32s3-sense">
-                    Seeed XIAO ESP32-S3 Sense
-                  </option>
-                  <option value="external-camera">
-                    {t("Network camera (JPEG URL)")}
-                  </option>
-                </select>
-              </FormField>
+              {!virtualFor && (
+                <FormField label={t("Camera board")}>
+                  <select
+                    value={board}
+                    onChange={(event) =>
+                      setBoard(event.target.value as typeof board)
+                    }
+                  >
+                    <option value="esp32cam-ai-thinker">
+                      ESP32-CAM · OV2640
+                    </option>
+                    <option value="xiao-esp32s3-sense">
+                      Seeed XIAO ESP32-S3 Sense
+                    </option>
+                    <option value="external-camera">
+                      {t("Network camera (JPEG URL)")}
+                    </option>
+                    {!current && (
+                      <option value="virtual-camera">
+                        {t("Virtual camera for trying out")}
+                      </option>
+                    )}
+                  </select>
+                </FormField>
+              )}
+              {board === "virtual-camera" && (
+                <InstrumentChoice
+                  instruments={matching}
+                  error={instrumentsError}
+                  value={instrument ?? ""}
+                  change={setInstrumentId}
+                  isDisabled={busy}
+                  api={api}
+                />
+              )}
               {board === "external-camera" && (
                 <>
                   <InputField
@@ -162,6 +199,11 @@ export function CameraRegistration({
               )}
             </>
           )}
+          {virtualFor && (
+            <p className="setup-field-help">
+              {t("To use a real camera, add a new meter.")}
+            </p>
+          )}
         </fieldset>
         <div className="modal-actions">
           {busy && <BusyStatus label={t("Saving…")} />}
@@ -179,7 +221,9 @@ export function CameraRegistration({
               busy ||
               (mode === "existing"
                 ? !cameraId
-                : !name.trim() || (board === "external-camera" && !url.trim()))
+                : !name.trim() ||
+                  (board === "external-camera" && !url.trim()) ||
+                  (board === "virtual-camera" && !instrument))
             }
           >
             {t(current ? "Replace camera" : "Add camera")}

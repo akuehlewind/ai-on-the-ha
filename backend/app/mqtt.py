@@ -175,7 +175,7 @@ def publish(meter: dict[str, Any], settings: dict[str, Any] | None = None) -> Li
         "value_template": "{{ value_json.value }}",
         "json_attributes_topic": state_topic,
         "state_class": "total_increasing",
-        "device": _device(slug, name),
+        "device": _device(slug, name, meter),
     }
     if unit:
         config["unit_of_measurement"] = unit
@@ -185,7 +185,7 @@ def publish(meter: dict[str, Any], settings: dict[str, Any] | None = None) -> Li
         "value": str(meter["baseline_value"]),
         "baseline_at": meter.get("baseline_at"),
     }
-    _send(settings, unique_id, config, payload, "baseline")
+    _send(settings, unique_id, _final(config, meter), payload, "baseline")
     return None
 
 
@@ -226,7 +226,7 @@ def publish_gauge(
         "json_attributes_topic": state_topic,
         "state_class": "measurement",
         "expire_after": lifetime,
-        "device": _device(slug, name),
+        "device": _device(slug, name, meter),
     }
     unit = str(meter.get("unit") or "")
     if unit:
@@ -237,7 +237,7 @@ def publish_gauge(
         "value": None if outdated(meter) else str(meter["baseline_value"]),
         "baseline_at": meter["baseline_at"],
     }
-    _send(settings, unique_id, config, payload, "baseline")
+    _send(settings, unique_id, _final(config, meter), payload, "baseline")
     return None
 
 
@@ -267,10 +267,38 @@ def publish_flow(
         "state_class": "measurement",
         "unit_of_measurement": flow_unit(meter["quantity"]),
         "expire_after": expires_after(meter["interval_seconds"]),
-        "device": _device(slug, str(meter.get("name") or "Meter").strip()),
+        "device": _device(slug, str(meter.get("name") or "Meter").strip(), meter),
     }
-    _send(settings, unique_id, config, {"value": flow.value if flow else None}, "flow")
+    payload = {"value": flow.value if flow else None}
+    _send(settings, unique_id, _final(config, meter), payload, "flow")
     return None
+
+
+def remove(meter_id: str, settings: dict[str, Any] | None = None) -> Literal[False] | None:
+    """Remove both sensors of a meter from Home Assistant, with the messages the broker keeps.
+
+    Return false when no delivery was attempted.
+    """
+    settings = _settings() if settings is None else settings
+    slug = _slug({"id": meter_id})
+    if not _configured(settings) or not slug:
+        return False
+    unique_id = f"ai_on_the_ha_{slug}"
+    topics = (
+        f"{_DISCOVERY_PREFIX}/sensor/{unique_id}/config",
+        f"{_DISCOVERY_PREFIX}/sensor/{unique_id}_flow/config",
+        f"ai_on_the_ha/{slug}/baseline",
+        f"ai_on_the_ha/{slug}/flow",
+    )
+    _publish_all(settings, [(topic, "", "removal") for topic in topics])
+    return None
+
+
+def _final(config: dict[str, Any], meter: dict[str, Any]) -> dict[str, Any]:
+    """Made-up readings must not get into the statistics and the energy dashboard."""
+    if meter.get("test"):
+        del config["state_class"]
+    return config
 
 
 def _slug(meter: dict[str, Any]) -> str:
@@ -278,12 +306,12 @@ def _slug(meter: dict[str, Any]) -> str:
     return "".join(c.lower() if c.isalnum() or c in "-_" else "_" for c in meter_id)
 
 
-def _device(slug: str, name: str) -> dict[str, Any]:
+def _device(slug: str, name: str, meter: dict[str, Any]) -> dict[str, Any]:
     return {
         "identifiers": [f"ai_on_the_ha_{slug}"],
         "name": name,
         "manufacturer": "AI on the HA",
-        "model": "Optischer Zählerleser",
+        "model": "Virtual camera" if meter.get("test") else "Optischer Zählerleser",
     }
 
 
@@ -294,19 +322,23 @@ def _send(
     payload: dict[str, Any],
     label: str,
 ) -> None:
-    discovery_topic = f"{_DISCOVERY_PREFIX}/sensor/{unique_id}/config"
+    messages = [
+        (f"{_DISCOVERY_PREFIX}/sensor/{unique_id}/config", json.dumps(config), "discovery"),
+        (config["state_topic"], json.dumps(payload), label),
+    ]
+    _publish_all(settings, messages)
+
+
+def _publish_all(settings: dict[str, Any], messages: list[tuple[str, str, str]]) -> None:
     client = _client(settings)
     try:
         client.connect(settings["host"], settings["port"], keepalive=int(_TIMEOUT))
         client.loop_start()
-        info = client.publish(discovery_topic, json.dumps(config), qos=1, retain=True)
-        info.wait_for_publish(timeout=_TIMEOUT)
-        if not info.is_published():
-            raise TimeoutError("MQTT discovery publish did not complete before timeout")
-        info = client.publish(config["state_topic"], json.dumps(payload), qos=1, retain=True)
-        info.wait_for_publish(timeout=_TIMEOUT)
-        if not info.is_published():
-            raise TimeoutError(f"MQTT {label} publish did not complete before timeout")
+        for topic, payload, label in messages:
+            info = client.publish(topic, payload, qos=1, retain=True)
+            info.wait_for_publish(timeout=_TIMEOUT)
+            if not info.is_published():
+                raise TimeoutError(f"MQTT {label} publish did not complete before timeout")
     finally:
         try:
             client.disconnect()

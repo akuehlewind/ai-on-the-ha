@@ -3556,6 +3556,287 @@
         }
       }
     },
+    "/api/v1/virtual-instruments": {
+      "get": {
+        "summary": "Instruments",
+        "operationId": "instruments_api_v1_virtual_instruments_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VirtualInstrument"
+                  },
+                  "title": "Response Instruments Api V1 Virtual Instruments Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/virtual-instruments/{instrument_id}/image": {
+      "get": {
+        "summary": "Instrument Image",
+        "operationId": "instrument_image_api_v1_virtual_instruments__instrument_id__image_get",
+        "parameters": [
+          {
+            "name": "instrument_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Instrument Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{device_id}/virtual-camera": {
+      "get": {
+        "summary": "Get Camera",
+        "operationId": "get_camera_api_v1_devices__device_id__virtual_camera_get",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VirtualCamera"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Save Camera",
+        "operationId": "save_camera_api_v1_devices__device_id__virtual_camera_put",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Change"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VirtualCamera"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{device_id}/virtual-camera/photo": {
+      "post": {
+        "summary": "Preview Photo",
+        "description": "Show changed settings without saving them.",
+        "operationId": "preview_photo_api_v1_devices__device_id__virtual_camera_photo_post",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/meters/{meter_id}/photo-view": {
       "put": {
         "summary": "Save Photo View",
@@ -5110,6 +5391,58 @@
         ],
         "title": "CaptureOut"
       },
+      "Change": {
+        "properties": {
+          "per_hour": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,6})?$",
+            "title": "Per Hour"
+          },
+          "moving": {
+            "type": "boolean",
+            "title": "Moving",
+            "default": false
+          },
+          "publish": {
+            "type": "boolean",
+            "title": "Publish",
+            "default": false
+          },
+          "picture": {
+            "$ref": "#/components/schemas/Picture",
+            "default": {
+              "light": 100,
+              "size": 100,
+              "blur": 0,
+              "noise": 0,
+              "reflection": 0,
+              "turn": 0,
+              "tilt": 0,
+              "mirrored": false,
+              "covered": false,
+              "rolling": false
+            }
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "per_hour"
+        ],
+        "title": "Change"
+      },
       "DeliveryOut": {
         "properties": {
           "event_id": {
@@ -5161,9 +5494,21 @@
             "enum": [
               "esp32cam-ai-thinker",
               "xiao-esp32s3-sense",
-              "external-camera"
+              "external-camera",
+              "virtual-camera"
             ],
             "title": "Board"
+          },
+          "instrument": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrument"
           },
           "name": {
             "type": "string",
@@ -5216,6 +5561,17 @@
       },
       "DeviceOut": {
         "properties": {
+          "instrument": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrument"
+          },
           "assigned_meter_count": {
             "type": "integer",
             "title": "Assigned Meter Count",
@@ -6105,6 +6461,21 @@
       },
       "MeterOut": {
         "properties": {
+          "test": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "silent",
+                  "published"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test"
+          },
           "last_delivery": {
             "anyOf": [
               {
@@ -6639,6 +7010,78 @@
         ],
         "title": "PhotoViewChoice"
       },
+      "Picture": {
+        "properties": {
+          "light": {
+            "type": "integer",
+            "maximum": 180.0,
+            "minimum": 5.0,
+            "title": "Light",
+            "default": 100
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 130.0,
+            "minimum": 40.0,
+            "title": "Size",
+            "default": 100
+          },
+          "blur": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Blur",
+            "default": 0
+          },
+          "noise": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Noise",
+            "default": 0
+          },
+          "reflection": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Reflection",
+            "default": 0
+          },
+          "turn": {
+            "type": "integer",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Turn",
+            "default": 0
+          },
+          "tilt": {
+            "type": "integer",
+            "maximum": 40.0,
+            "minimum": 0.0,
+            "title": "Tilt",
+            "default": 0
+          },
+          "mirrored": {
+            "type": "boolean",
+            "title": "Mirrored",
+            "default": false
+          },
+          "covered": {
+            "type": "boolean",
+            "title": "Covered",
+            "default": false
+          },
+          "rolling": {
+            "type": "boolean",
+            "title": "Rolling",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Picture",
+        "description": "The faults of the photos. All zero, 100 % light and size is a good photo."
+      },
       "Point": {
         "properties": {
           "start": {
@@ -6717,6 +7160,31 @@
         "additionalProperties": false,
         "type": "object",
         "title": "Preferences"
+      },
+      "Preview": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "picture": {
+            "$ref": "#/components/schemas/Picture"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "picture"
+        ],
+        "title": "Preview"
       },
       "PreviewOut": {
         "properties": {
@@ -7191,9 +7659,21 @@
             "enum": [
               "esp32cam-ai-thinker",
               "xiao-esp32s3-sense",
-              "external-camera"
+              "external-camera",
+              "virtual-camera"
             ],
             "title": "Board"
+          },
+          "instrument": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrument"
           },
           "name": {
             "anyOf": [
@@ -7603,6 +8083,104 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VirtualCamera": {
+        "properties": {
+          "per_hour": {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,6})?$",
+            "title": "Per Hour"
+          },
+          "moving": {
+            "type": "boolean",
+            "title": "Moving",
+            "default": false
+          },
+          "publish": {
+            "type": "boolean",
+            "title": "Publish",
+            "default": false
+          },
+          "picture": {
+            "$ref": "#/components/schemas/Picture",
+            "default": {
+              "light": 100,
+              "size": 100,
+              "blur": 0,
+              "noise": 0,
+              "reflection": 0,
+              "turn": 0,
+              "tilt": 0,
+              "mirrored": false,
+              "covered": false,
+              "rolling": false
+            }
+          },
+          "instrument": {
+            "type": "string",
+            "title": "Instrument"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "per_hour",
+          "instrument",
+          "value"
+        ],
+        "title": "VirtualCamera"
+      },
+      "VirtualInstrument": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "low": {
+            "type": "string",
+            "title": "Low"
+          },
+          "high": {
+            "type": "string",
+            "title": "High"
+          },
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "counts": {
+            "type": "boolean",
+            "title": "Counts"
+          },
+          "max_per_hour": {
+            "type": "string",
+            "title": "Max Per Hour"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "quantity",
+          "unit",
+          "low",
+          "high",
+          "step",
+          "counts",
+          "max_per_hour"
+        ],
+        "title": "VirtualInstrument"
       }
     }
   }

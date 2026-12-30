@@ -12,6 +12,8 @@ Open pull requests with the user-visible change and the checks you ran. Use exis
 
 Use synthetic measurements and redistributable fixtures in issues, tests and screenshots. See the [security policy](SECURITY.md) for private reports.
 
+You need no camera and no meter to try a change. The [virtual camera](docs/guides/virtual-camera.md#for-developers) draws meters and gauges, in good and bad photos, for the running app and for the tests.
+
 ## Keep installed cameras working
 
 An app update never changes the firmware of a camera, and many people will not update it. **Every app version must therefore work with every camera firmware since 0.1.0-alpha.7, without any action by the user.** This covers photos, light and exposure settings, scheduled photos, the connection status and the wireless update to newer firmware.

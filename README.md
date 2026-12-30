@@ -39,6 +39,8 @@
   <img src="frontend/src/assets/esp32-cam-mb.jpg" height="200" alt="ESP32-CAM board with its OV2640 lens and USB base">
 </p>
 
+**No camera yet?** Try the app with a [virtual camera](docs/guides/virtual-camera.md). It draws a meter and takes photos of it.
+
 The housing holds the camera above the meter face at a fixed distance. To print the one shown here, see the [ESP32-CAM water meter housing on MakerWorld](https://makerworld.com/en/models/2362297-esp32-cam-water-meter-ai-housing-ai-on-the-edge#profileId-2584784). Check your meter’s diameter and mounting tabs against the model before printing.
 
 Water and gas meters are the primary use cases. A water meter might show whole cubic metres on digit wheels and fractions on pointer dials. A gas meter might show the entire reading in one row of wheels. The app suggests a frame for each digit and pointer and its place in the reading. You can correct both.
@@ -100,7 +102,7 @@ Open [AI on the HA](http://127.0.0.1:8099), select **Choose key file**, and open
 4. **Let it run.** Saving starts automatic reading every five minutes. You can change the capture interval at any time. If a photo cannot be read, no reading is recorded from it.
 5. **Check the first days.** Compare the readings with your meter from time to time, and use the history to review readings and consumption.
 
-[Camera setup and MQTT guide](docs/guides/camera.md) · [Run the standalone app](docs/guides/standalone.md)
+[Camera setup and MQTT guide](docs/guides/camera.md) · [Run the standalone app](docs/guides/standalone.md) · [Virtual camera](docs/guides/virtual-camera.md)
 
 ## Features
 

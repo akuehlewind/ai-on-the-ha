@@ -215,6 +215,7 @@ test("adds a meter using a registered camera without creating another camera", a
     "Set up a new camera over USB",
     "Camera already added",
     "Network camera",
+    "Virtual camera for trying out",
   ]);
   await source.getByText("Camera already added", { exact: true }).click();
   await expect(added).toBeChecked();

@@ -57,7 +57,7 @@ for (const viewport of [
     test("keeps text beside the visual on photo source, board and USB cards", async ({
       page,
     }) => {
-      // An unassigned camera adds the third photo source.
+      // An unassigned camera adds another photo source.
       const spare = await page.request.post("/api/v1/devices", {
         headers: { Authorization: "Bearer test-only-workspace" },
         data: {
@@ -88,7 +88,7 @@ for (const viewport of [
           name: /Neue Kamera per USB einrichten/,
         }),
       });
-      await expectTrailingVisuals(photoSource, 3);
+      await expectTrailingVisuals(photoSource, 4);
 
       await next.click();
       await expect(

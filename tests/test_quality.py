@@ -46,4 +46,7 @@ def test_coverage_gate_rejects_missing_scope_and_unrounded_regression():
         "backend/recognition/ lines",
         "backend/recognition/ functions",
         "backend/recognition/ branches",
+        "backend/simulator/ lines",
+        "backend/simulator/ functions",
+        "backend/simulator/ branches",
     ]

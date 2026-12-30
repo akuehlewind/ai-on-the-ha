@@ -85,4 +85,43 @@ export const deSetup: Record<string, string> = {
   "How would you like to continue?": "Wie möchtest du weitermachen?",
   "USB can identify the ESP chip. The camera wiring depends on the board, so USB installation needs a matching board profile.":
     "Über USB erkennen wir den ESP-Chip. Die Kameraanschlüsse hängen aber von der Platine ab. Deshalb braucht die USB-Installation ein passendes Platinenprofil.",
+  "Adjust virtual camera": "Virtuelle Kamera einstellen",
+  "Virtual camera for trying out": "Virtuelle Kamera zum Ausprobieren",
+  "No hardware needed. The app draws a meter and takes photos of it.":
+    "Keine Hardware nötig. Die App zeichnet einen Zähler und fotografiert ihn.",
+  "To use a real camera, add a new meter.":
+    "Für eine echte Kamera lege einen neuen Zähler an.",
+  "What does the camera look at?": "Worauf blickt die Kamera?",
+  "Water meter with wheels and dials": "Wasserzähler mit Rollen und Zeigern",
+  "Water meter with wheels": "Wasserzähler mit Rollen",
+  "Operating hours counter": "Betriebsstundenzähler",
+  "Good picture": "Gutes Bild",
+  Dark: "Dunkel",
+  Blurred: "Unscharf",
+  Reflection: "Lichtreflex",
+  "Upside down": "Auf dem Kopf",
+  "From the side": "Von der Seite",
+  "Partly covered": "Teilweise verdeckt",
+  "Wheel between two digits": "Rolle zwischen zwei Ziffern",
+  "Shown value": "Angezeigter Wert",
+  "A new value also becomes the current reading in the app.":
+    "Ein neuer Wert wird auch in der App zum aktuellen Zählerstand.",
+  "Possible values: {low} to {high}": "Mögliche Werte: {low} bis {high}",
+  "Consumption per hour": "Verbrauch pro Stunde",
+  "Natural course": "Natürlicher Verlauf",
+  "The consumption goes up and down over the day, with pauses. The consumption per hour is the average.":
+    "Der Verbrauch schwankt über den Tag und hat Pausen. Der Verbrauch pro Stunde ist der Durchschnitt.",
+  "The needle moves slowly around the shown value.":
+    "Der Zeiger bewegt sich langsam um den angezeigten Wert.",
+  "Picture quality": "Bildqualität",
+  "Adjust it yourself": "Selbst einstellen",
+  "Image noise": "Bildrauschen",
+  "Size in the photo": "Größe im Foto",
+  "Send to Home Assistant": "An Home Assistant senden",
+  "The readings are made up. They never appear in the energy dashboard.":
+    "Die Werte sind erfunden. Sie erscheinen nie im Energie-Dashboard.",
+  Test: "Test",
+  "Settings saved. The next photo shows them.":
+    "Einstellungen gespeichert. Das nächste Foto zeigt sie.",
+  Blur: "Unschärfe",
 };

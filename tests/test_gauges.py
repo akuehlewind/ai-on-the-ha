@@ -25,7 +25,8 @@ from backend.app.store import SCHEMA_VERSION, Store
 from backend.recognition.analysis import Estimate
 from backend.recognition.gauge import labels
 from backend.recognition.gauge.scale import Mark, Scale
-from tests.simulated_gauge import GAUGES, NORMAL, PRESSURE, Shot, moved, photograph
+from backend.simulator.gauges import GAUGES, PRESSURE, photograph
+from backend.simulator.photo import NORMAL, Shot, moved
 from tests.test_gauge_recognition import DrawnLabels, true_scale
 from tests.test_layout import camera_photo, meter_face
 from tests.test_mqtt import _MQTT, _Client

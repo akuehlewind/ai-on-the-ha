@@ -311,7 +311,7 @@ for (const viewport of [
         `meter-setup-quantity-${viewport.width}.png`,
       );
       await next.click();
-      await expect(group.getByRole("radio")).toHaveCount(2);
+      await expect(group.getByRole("radio")).toHaveCount(3);
       await expect(group.getByRole("radio").first()).toBeChecked();
       await captureReference(
         surface,

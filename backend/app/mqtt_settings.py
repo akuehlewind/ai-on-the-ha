@@ -99,6 +99,12 @@ class BrokerSettings:
             return mqtt.publish_flow(meter, flow)
         return mqtt.publish_flow(meter, flow, saved if saved is not None else self.effective())
 
+    def remove(self, meter_id: str) -> Literal[False] | None:
+        saved = self.saved()
+        if saved is None and self.addon == (os.getenv("METER_HA_ADDON") == "1"):
+            return mqtt.remove(meter_id)
+        return mqtt.remove(meter_id, saved if saved is not None else self.effective())
+
     def status(self) -> BrokerStatus:
         saved = self.saved()
         source: Literal["standalone", "environment", "addon"]

@@ -9,7 +9,7 @@ checks = [
     [sys.executable, "-m", "ruff", "check", "backend", "firmware", "scripts", "tests"],
     [sys.executable, "-m", "ruff", "format", "--check", "backend", "firmware", "scripts", "tests"],
     [sys.executable, "scripts/check_catalog_usage.py"],
-    [sys.executable, "-m", "mypy", "--strict", "backend/recognition"],
+    [sys.executable, "-m", "mypy", "--strict", "backend/recognition", "backend/simulator"],
     [
         sys.executable,
         "-m",
@@ -18,6 +18,7 @@ checks = [
         "--follow-imports=silent",
         "backend/app/build_progress.py",
         "backend/app/recovery.py",
+        "backend/app/virtual_cameras.py",
     ],
     ["npm", "--prefix", "frontend", "run", "test:unit"],
     [

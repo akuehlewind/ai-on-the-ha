@@ -9,6 +9,9 @@ from .flow import current_flow, supported
 from .mqtt import outdated
 from .store import Store, now
 
+# Home Assistant only gets the readings of a virtual camera after somebody allowed it.
+AUDIBLE = "m.device_id NOT IN (SELECT device_id FROM virtual_cameras WHERE publish=0)"
+
 
 class Publications:
     def __init__(self, store: Store, broker=mqtt):
@@ -19,6 +22,63 @@ class Publications:
         self.withdrawn = {}
         self.flow_retry_at = 0.0
         self.withdraw_retry_at = 0.0
+        self.remove_retry_at = 0.0
+
+    def test_state(self, ident):
+        """Tell whether this is the meter of a virtual camera and whether it is published."""
+        row = self.store.one(
+            "SELECT v.publish FROM meters m JOIN virtual_cameras v ON v.device_id=m.device_id "
+            "WHERE m.id=?",
+            (ident,),
+        )
+        return row and ("published" if row["publish"] else "silent")
+
+    def announce(self, meter):
+        """Decide under the lock, right before each message, whether it may be sent."""
+        with self.store.lock:
+            test = self.test_state(meter["id"])
+            if test == "silent" or not self.store.one(
+                "SELECT 1 FROM meters WHERE id=?", (meter["id"],)
+            ):
+                return False
+            if test:
+                meter["test"] = True
+                # Remember the sensors before they exist, so that they can always be removed.
+                self.store.execute("INSERT OR IGNORE INTO test_sensors VALUES(?)", (meter["id"],))
+        return True
+
+    def remove_test_sensors(self):
+        """Remove the sensors of virtual cameras that are gone or not published anymore."""
+        if time.time() < self.remove_retry_at:
+            return
+        unwanted = self.store.rows(
+            "SELECT t.meter_id FROM test_sensors t LEFT JOIN meters m ON m.id=t.meter_id "
+            "LEFT JOIN virtual_cameras v ON v.device_id=m.device_id "
+            "WHERE coalesce(v.publish,0)=0"
+        )
+        if not unwanted or not self.broker.configured():
+            return
+        for row in unwanted:
+            ident = row["meter_id"]
+            with self.lock:
+                if self.test_state(ident) == "published":
+                    continue
+                # If it is published again later, everything is new for the broker. Forget it
+                # first, because the connection may break after some of the messages.
+                self.sent_flows.pop(ident, None)
+                self.withdrawn.pop(ident, None)
+                self.store.execute(
+                    "DELETE FROM publications WHERE event_id IN "
+                    "(SELECT id FROM baseline_events WHERE meter_id=?)",
+                    (ident,),
+                )
+                try:
+                    if self.broker.remove(ident) is False:
+                        return
+                except Exception:
+                    self.remove_retry_at = time.time() + 60
+                    raise
+                self.store.execute("DELETE FROM test_sensors WHERE meter_id=?", (ident,))
 
     def latest(self, ident):
         return self.store.one(
@@ -58,10 +118,12 @@ class Publications:
             self.withdrawn.clear()
             self.flow_retry_at = 0.0
             self.withdraw_retry_at = 0.0
+            self.remove_retry_at = 0.0
             self.store.execute(
                 "UPDATE publications SET state='pending',attempts=0,retry_at=0,updated_at=? "
                 "WHERE event_id IN (SELECT b.id FROM meters m JOIN baseline_events b "
-                "ON b.rowid=(SELECT max(rowid) FROM baseline_events WHERE meter_id=m.id))",
+                "ON b.rowid=(SELECT max(rowid) FROM baseline_events WHERE meter_id=m.id) "
+                f"WHERE {AUDIBLE})",
                 (now(),),
             )
 
@@ -73,13 +135,14 @@ class Publications:
             "SELECT b.id,'pending',0,0,? FROM meters m JOIN baseline_events b "
             "ON b.rowid=(SELECT max(rowid) FROM baseline_events WHERE meter_id=m.id) "
             "LEFT JOIN publications p ON p.event_id=b.id "
-            "WHERE p.event_id IS NULL OR p.state='superseded' "
+            f"WHERE (p.event_id IS NULL OR p.state='superseded') AND {AUDIBLE} "
             "ON CONFLICT(event_id) DO UPDATE SET state='pending',attempts=0,"
             "retry_at=0,updated_at=excluded.updated_at",
             (now(),),
         )
         for row in self.store.rows(
             "SELECT p.event_id FROM publications p JOIN baseline_events b ON b.id=p.event_id "
+            f"JOIN meters m ON m.id=b.meter_id AND {AUDIBLE} "
             "WHERE p.state IN ('pending','failed') AND p.retry_at<=? "
             "AND b.rowid=(SELECT max(rowid) FROM baseline_events WHERE meter_id=b.meter_id) "
             "ORDER BY p.retry_at,b.rowid LIMIT 8",
@@ -92,8 +155,8 @@ class Publications:
         if not self.broker.configured() or time.time() < self.flow_retry_at:
             return
         for meter in self.store.rows(
-            "SELECT id,name,quantity,unit,interval_seconds FROM meters "
-            "WHERE baseline_value IS NOT NULL"
+            "SELECT id,name,quantity,unit,interval_seconds FROM meters m "
+            f"WHERE baseline_value IS NOT NULL AND {AUDIBLE}"
         ):
             if not supported(meter["quantity"]):
                 continue
@@ -102,6 +165,8 @@ class Publications:
             if self.sent_flows.get(meter["id"]) == state:
                 continue
             with self.lock:
+                if not self.announce(meter):
+                    continue
                 try:
                     if self.broker.publish_flow(meter, flow) is False:
                         return
@@ -122,7 +187,8 @@ class Publications:
             meter
             for meter in self.store.rows(
                 "SELECT id,name,quantity,unit,interval_seconds,baseline_value,baseline_at "
-                "FROM meters WHERE quantity='gauge' AND baseline_value IS NOT NULL"
+                "FROM meters m WHERE quantity='gauge' AND baseline_value IS NOT NULL "
+                f"AND {AUDIBLE}"
             )
             if outdated(meter) != (self.withdrawn.get(meter["id"]) == meter["baseline_at"])
         ]
@@ -130,6 +196,8 @@ class Publications:
             return
         for meter in due:
             with self.lock:
+                if not self.announce(meter):
+                    continue
                 try:
                     if self.broker.publish(meter) is False:
                         return
@@ -154,7 +222,7 @@ class Publications:
                 "AND b.rowid=(SELECT max(rowid) FROM baseline_events WHERE meter_id=m.id)",
                 (event, time.time()),
             )
-            if not row:
+            if not row or not self.announce(row):
                 return
             attempts = row.pop("attempts") + 1
             try:

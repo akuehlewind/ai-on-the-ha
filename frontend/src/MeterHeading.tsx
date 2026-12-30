@@ -8,17 +8,21 @@ import {
 } from "lucide-react";
 import { IconHeading } from "./IconHeading";
 import { MeterTitle } from "./MeterTitle";
+import { TestBadge } from "./TestBadge";
 import { t } from "./i18n";
 
 export function MeterHeading({
   name,
   quantity,
   cameraName,
+  test,
   save,
 }: {
   name: string;
   quantity: string;
   cameraName?: string;
+  /** The meter belongs to a virtual camera. */
+  test?: boolean;
   save?: (name: string) => Promise<void>;
 }) {
   const types: Record<string, { Icon: LucideIcon; label: string }> = {
@@ -42,7 +46,10 @@ export function MeterHeading({
         )
       }
       subtitle={
-        cameraName && cameraName !== name ? `${cameraName} · ${type}` : type
+        <>
+          {test && <TestBadge />}
+          {cameraName && cameraName !== name ? `${cameraName} · ${type}` : type}
+        </>
       }
     />
   );

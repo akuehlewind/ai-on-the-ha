@@ -12,6 +12,10 @@ Compare the readings with your meter during the first days. If a photo cannot be
 
 If the camera is turned or moved later, the app aligns new photos with the saved one as long as the whole register is visible. If this fails, choose **Take new photo** and **Detect reading areas again** in **Meter settings**. Your saved areas stay in use until you save new ones.
 
+## Try it without a camera
+
+Choose **Add meter → Virtual camera for trying out**. The app then draws a meter and takes photos of it. Everything about it is marked with **Test**, and Home Assistant receives nothing from it unless you allow it. See the [virtual camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/virtual-camera.md).
+
 ## Camera in another network
 
 The app contacts cameras only in the home networks your Home Assistant is connected to. It detects these by itself, so you usually don't need to set anything. For this, the app has read access to system information of Home Assistant and only requests the network settings and the MQTT broker.

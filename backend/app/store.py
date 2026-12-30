@@ -13,7 +13,7 @@ from typing import Any
 from . import readings
 from .recovery import snapshot_db
 
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 22
 
 
 def now() -> str:
@@ -81,6 +81,17 @@ class Store:
                 );
                 INSERT OR IGNORE INTO schema_migrations
                     VALUES(19, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
+                CREATE TABLE IF NOT EXISTS virtual_cameras(
+                    device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+                    instrument TEXT NOT NULL, value TEXT NOT NULL, since REAL NOT NULL,
+                    per_hour TEXT NOT NULL, moving INTEGER NOT NULL, publish INTEGER NOT NULL,
+                    picture TEXT NOT NULL
+                );
+                -- Meters of virtual cameras that Home Assistant knows. An entry outlives its
+                -- meter until the sensors are removed.
+                CREATE TABLE IF NOT EXISTS test_sensors(meter_id TEXT PRIMARY KEY);
+                INSERT OR IGNORE INTO schema_migrations
+                    VALUES(22, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
                 CREATE TABLE IF NOT EXISTS update_plans(
                     device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
                     time TEXT, zone TEXT NOT NULL, attempted TEXT, result TEXT

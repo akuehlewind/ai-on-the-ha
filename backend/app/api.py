@@ -40,9 +40,10 @@ from backend.recognition.layout import detect_orientation
 from backend.recognition.outline import find_outline
 from backend.recognition.proposals import suggest_regions
 from backend.recognition.templates import signature
+from backend.simulator.instruments import INSTRUMENTS, Instrument
 from firmware.generator import BOARD_PROFILES
 
-from . import camera_networks, diagnostics, native_camera, readings, retention
+from . import camera_networks, diagnostics, native_camera, readings, retention, virtual_cameras
 from .analysis_store import AnalysisError, AnalysisStore, reading_limit
 from .builds import FIRMWARE_VERSION, Builds, BuildStatus, Network, hostname, newer_than
 from .config import Settings
@@ -70,6 +71,8 @@ from .updates import (
     supports_dimming,
 )
 from .usage import Usage, UsagePeriod, calendar_boundaries, summarize
+from .virtual_camera_api import virtual_camera_routes
+from .virtual_cameras import VirtualCameras
 
 VERSION_FILE = Path(__file__).resolve().parents[2] / "VERSION"
 APP_VERSION = (
@@ -87,12 +90,25 @@ class InputModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
-Board = Literal["esp32cam-ai-thinker", "xiao-esp32s3-sense", "external-camera"]
+Board = Literal["esp32cam-ai-thinker", "xiao-esp32s3-sense", "external-camera", "virtual-camera"]
 
 
 class CameraSource(InputModel):
     snapshot_url: str | None
     board: Board
+    # What a virtual camera looks at.
+    instrument: str | None = None
+
+    @model_validator(mode="after")
+    def matching_instrument(self):
+        if self.board != virtual_cameras.BOARD:
+            if self.instrument is not None:
+                raise ValueError("Only a virtual camera has an instrument.")
+        elif self.instrument not in INSTRUMENTS:
+            raise ValueError("Choose one of the instruments for a virtual camera.")
+        elif self.snapshot_url is not None:
+            raise ValueError("A virtual camera has no address.")
+        return self
 
     @field_validator("snapshot_url")
     @classmethod
@@ -361,6 +377,8 @@ class CameraAlreadyAssigned(native_camera.CameraError):
 
 
 class DeviceOut(BaseModel):
+    # What a virtual camera looks at.
+    instrument: str | None = None
     assigned_meter_count: int = 0
     setup_draft: bool = False
     native_host: str | None = None
@@ -392,6 +410,8 @@ class MeterScale(BaseModel):
 
 
 class MeterOut(BaseModel):
+    # The meter of a virtual camera. Its readings only reach Home Assistant if "published".
+    test: Literal["silent", "published"] | None = None
     last_delivery: DeliveryOut | None = None
     baseline_id: str | None = None
     flow: Flow | None = None
@@ -628,6 +648,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     artifacts.mkdir(parents=True, exist_ok=True)
     analysis = AnalysisStore(store, artifacts)
     gauges = GaugeStore(store, artifacts)
+    virtual = VirtualCameras(store)
     queue: asyncio.Queue[str] = asyncio.Queue(maxsize=32)
     stop = asyncio.Event()
     capture_config_changed = asyncio.Event()
@@ -932,13 +953,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         }
 
-    def insert_camera(device_id, name, snapshot_url, board):
+    def insert_camera(device_id, name, source: CameraSource):
         created = now()
+        board = source.board
         store.db.execute(
-            "INSERT INTO devices VALUES(?,?,?,?,?)", (device_id, name, snapshot_url, board, created)
+            "INSERT INTO devices VALUES(?,?,?,?,?)",
+            (device_id, name, source.snapshot_url, board, created),
         )
+        if source.instrument:
+            virtual.add(device_id, source.instrument)
         profile = BOARD_PROFILES.get(board)
-        if profile and profile.led_pin is not None:
+        if source.instrument or profile and profile.led_pin is not None:
             store.db.execute(
                 "INSERT INTO photo_settings VALUES(?,?)",
                 (device_id, PhotoSettings(flash=100).model_dump_json()),
@@ -957,18 +982,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         ident = store.uid()
         with store.lock, store.db:
-            created = insert_camera(ident, body.name, body.snapshot_url, body.board)
+            created = insert_camera(ident, body.name, body)
         return {
             "id": ident,
             "name": body.name,
             "snapshot_url": body.snapshot_url,
             "board": body.board,
+            "instrument": body.instrument,
             "created_at": created,
         }
 
     def native_host(device_id):
         row = store.one("SELECT host FROM native_cameras WHERE device_id=?", (device_id,))
         return row["host"] if row else None
+
+    def camera_connected(device_id) -> bool:
+        device = item("devices", device_id, "Device")
+        return bool(
+            device["snapshot_url"]
+            or device["board"] == virtual_cameras.BOARD
+            or native_host(device_id)
+        )
+
+    def require_address(device_id) -> None:
+        if item("devices", device_id, "Device")["board"] == virtual_cameras.BOARD:
+            raise HTTPException(409, "A virtual camera has no address.")
+
+    def check_instrument(instrument: Instrument | None, quantity: str, unit: str) -> None:
+        """The meter of a virtual camera measures what its instrument shows."""
+        if instrument and (quantity, unit) != (instrument.quantity, instrument.unit):
+            raise HTTPException(422, "The meter does not match the instrument of this camera.")
 
     def allowed(host):
         address = ipaddress.ip_address(host)
@@ -1013,6 +1056,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def check_photo_settings(device_id: str, body: PhotoSettings):
         device = item("devices", device_id, "Device")
+        if device["board"] == virtual_cameras.BOARD:
+            return
         profile = BOARD_PROFILES.get(device["board"])
         if body.flash and (not profile or profile.led_pin is None):
             raise HTTPException(409, "This board has no managed light.")
@@ -1044,7 +1089,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Show the effect of photo settings without saving them or storing the photo."""
         check_photo_settings(device_id, body)
         host = native_host(device_id)
-        if not (local_pairing or allowed(host)):
+        if host and not (local_pairing or allowed(host)):
             raise HTTPException(409, "Connect a camera first.")
         raw = raw_photos.get(device_id)
         if raw and raw[0] == body.device_parameters(0) and monotonic() - raw[1] < 300:
@@ -1123,6 +1168,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # A photo would compete with the firmware transfer for the camera.
             raise HTTPException(409, "Wait for the camera's current operation to finish.")
         settings = settings or photo_settings(device_id)
+        if drawn := virtual.row(device_id):
+            data = encode_jpeg(settings.enhance(virtual.photo(drawn, settings)))
+            return data, decode_jpeg(data), None
         options = {"flash": settings.flash} if settings.flash and not verifying else {}
         with camera_for_photo(device_id):
             identity = store.one(
@@ -1226,8 +1274,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # Another meter may already be set up in this light.
             or (meter["quantity"] == "gauge" and shares_camera(meter["id"], device_id))
             or profile_has_regions(meter["id"], meter["profile_revision"])
-            or not identity
-            or not native_camera.supports_autonomous_capture(identity["version"])
+            or not virtual.row(device_id)
+            and not (identity and native_camera.supports_autonomous_capture(identity["version"]))
         ):
             return photo
         kept = photo, settings
@@ -1601,7 +1649,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/v1/devices/{device_id}/discover", dependencies=[Depends(auth)])
     async def discover_camera(device_id: str) -> CameraAddress:
-        item("devices", device_id, "Device")
+        require_address(device_id)
         saved_host = native_host(device_id)
         if saved_host and (local_pairing or allowed(saved_host)):
             cached = reachability_cache.get(device_id)
@@ -1630,7 +1678,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     def allow_camera_address(device_id: str, body: CameraAddress):
         """Allow one private address for this camera, in addition to the known networks."""
-        item("devices", device_id, "Device")
+        require_address(device_id)
         # Other apps are reachable in the container network. They are not cameras.
         if config.ingress and ipaddress.ip_address(body.host) in camera_networks.CONTAINER_NETWORK:
             raise HTTPException(422, "This address does not belong to a camera.")
@@ -1638,7 +1686,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return Response(status_code=204)
 
     def pair_camera(device_id: str, body: CameraPairRequest):
-        item("devices", device_id, "Device")
+        require_address(device_id)
         if not local_pairing and not allowed(body.host):
             raise HTTPException(
                 422,
@@ -1741,6 +1789,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/v1/meters/{meter_id}/publish", status_code=204, dependencies=[Depends(auth)])
     def publish_baseline(meter_id: str, baseline_id: str | None = None):
         meter = meter_row(meter_id)
+        if meter.get("test") == "silent":
+            raise HTTPException(409, "Allow Home Assistant for this virtual camera first.")
         if not broker.configured() or not meter.get("baseline_id"):
             raise HTTPException(409, "Configure MQTT and confirm a reading before publishing.")
         try:
@@ -1768,26 +1818,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await asyncio.to_thread(publications.send_flows)
             except Exception:
                 logger.warning("Current flow could not be sent")
+            try:
+                await asyncio.to_thread(publications.remove_test_sensors)
+            except Exception:
+                logger.warning("Sensors of a virtual camera could not be removed")
             await asyncio.sleep(10)
 
     @app.get("/api/v1/devices", response_model=DeviceList, dependencies=[Depends(auth)])
     def devices(limit: int = 100, offset: int = 0):
         bounded(limit, offset)
         rows = store.rows(
-            "SELECT id,name,snapshot_url,board,created_at,n.host AS native_host, "
+            "SELECT id,name,snapshot_url,board,created_at,v.instrument,n.host AS native_host, "
             "n.version AS firmware_version, n.checked_at, "
             "EXISTS(SELECT 1 FROM setup_drafts s WHERE s.device_id=devices.id) AS setup_draft, "
             "(SELECT COUNT(*) FROM meters m WHERE m.device_id=devices.id) AS assigned_meter_count "
             "FROM devices LEFT JOIN native_cameras n ON n.device_id=devices.id "
+            "LEFT JOIN virtual_cameras v ON v.device_id=devices.id "
             "ORDER BY created_at DESC LIMIT ? OFFSET ?",
             (limit, offset),
         )
         for row in rows:
             profile = BOARD_PROFILES.get(row["board"])
-            row["autonomous_capture"] = native_camera.supports_autonomous_capture(
+            drawn = row["board"] == virtual_cameras.BOARD
+            # A virtual camera has the same controls as a camera with current firmware.
+            row["autonomous_capture"] = drawn or native_camera.supports_autonomous_capture(
                 row["firmware_version"]
             )
-            row["dimmable"] = bool(
+            row["dimmable"] = drawn or bool(
                 profile
                 and profile.led_pin is not None
                 and supports_dimming(row["firmware_version"])
@@ -1869,7 +1926,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def reachability_rows():
         return store.rows(
             "SELECT d.id,d.snapshot_url,n.host,n.mac FROM devices d "
-            "LEFT JOIN native_cameras n ON n.device_id=d.id ORDER BY d.created_at DESC"
+            "LEFT JOIN native_cameras n ON n.device_id=d.id "
+            "WHERE d.board<>? ORDER BY d.created_at DESC",
+            (virtual_cameras.BOARD,),
         )
 
     async def refresh_camera_reachability(row: dict) -> None:
@@ -1914,7 +1973,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/v1/devices/reachability", dependencies=[Depends(auth)])
     async def device_reachability(response: Response) -> dict[str, Reachability]:
         response.headers["Cache-Control"] = "private, no-store"
-        result: dict[str, Reachability] = {}
+        result: dict[str, Reachability] = {
+            row["device_id"]: "online"
+            for row in store.rows("SELECT device_id FROM virtual_cameras")
+        }
         for row in reachability_rows():
             cached = reachability_cache.get(row["id"])
             result[row["id"]] = cached[1] if cached and cached[0] == row else "unknown"
@@ -1936,6 +1998,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     409,
                     detail={"code": "snapshot_required", "message": "Connect a camera first."},
                 )
+            check_instrument(virtual.instrument(body.device_id), body.quantity, body.unit)
             if body.require_unassigned and (
                 body.device_id in deleting_cameras
                 or store.one("SELECT 1 FROM meters WHERE device_id=?", (body.device_id,))
@@ -1963,6 +2026,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         unit = units[0] if body.unit is None else body.unit
         if body.quantity not in FREE_UNITS and unit not in units:
             raise HTTPException(422, "Unit does not match quantity.")
+        check_instrument(INSTRUMENTS.get(body.device.instrument or ""), body.quantity, unit)
         with store.lock, store.db:
             taken = {row["name"].casefold() for row in store.rows("SELECT name FROM meters")}
             defaults = {
@@ -1989,7 +2053,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 name = base[: 120 - len(suffix)] + suffix
                 number += 1
             camera_name = (body.device.name or "").strip() or name
-            insert_camera(device_id, camera_name, body.device.snapshot_url, body.device.board)
+            insert_camera(device_id, camera_name, body.device)
             store.db.execute(
                 "INSERT INTO meters(id,name,device_id,quantity,unit,interval_seconds) "
                 "VALUES(?,?,?,?,?,300)",
@@ -2067,6 +2131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if latest:
             row["baseline_id"] = latest["id"]
             row["publication"] = latest["state"]
+        row["test"] = publications.test_state(ident)
         row["last_delivery"] = publications.last_delivery(ident)
         flow = current_flow(store, ident, datetime_now())
         row["flow"] = flow and flow.model_dump()
@@ -2138,6 +2203,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     raise HTTPException(409, "The replacement camera is already assigned.")
                 if target["board"] == "external-camera" and not target["snapshot_url"]:
                     raise HTTPException(409, "Configure the replacement camera address first.")
+                instrument = (
+                    INSTRUMENTS.get(target["instrument"] or "")
+                    if body.device
+                    else virtual.instrument(target_id)
+                )
+                if bool(instrument) != bool(virtual.instrument(meter["device_id"])):
+                    # Made-up consumption must not end up in the history of a real meter.
+                    raise HTTPException(
+                        409, "A meter cannot switch between a real and a virtual camera."
+                    )
+                check_instrument(instrument, meter["quantity"], meter["unit"])
                 for device_id in (body.expected_device_id, target_id):
                     if device_id in deleting_cameras or builds.status(device_id).state in {
                         "building",
@@ -2157,9 +2233,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ):
                     raise HTTPException(409, "Wait for the meter's current photo to finish.")
                 if body.device:
-                    insert_camera(
-                        target_id, target["name"], target["snapshot_url"], target["board"]
-                    )
+                    insert_camera(target_id, body.device.name, body.device)
                 store.db.execute(
                     "INSERT INTO meter_camera_changes SELECT ?,"
                     "(SELECT COALESCE(MAX(rowid),0) FROM captures WHERE meter_id=?),"
@@ -2206,10 +2280,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             ),
                         },
                     )
-                if (
-                    not native_host(row["device_id"])
-                    and not item("devices", row["device_id"], "Device")["snapshot_url"]
-                ):
+                if not camera_connected(row["device_id"]):
                     raise HTTPException(
                         409,
                         detail={
@@ -2322,6 +2393,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.state.save_photo = save_photo
     app.state.store = store
+    app.state.publications = publications
     app.state.light_tasks = light_tasks
     app.state.capture_row = capture_row
 
@@ -2401,7 +2473,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         meter = item("meters", meter_id, "Meter")
         device = item("devices", meter["device_id"], "Device")
-        if not device["snapshot_url"] and not native_host(device["id"]):
+        if not camera_connected(device["id"]):
             raise HTTPException(
                 409, detail={"code": "snapshot_required", "message": "Connect a camera first."}
             )
@@ -2486,10 +2558,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 reference_id = cap["id"]
         with store.lock, store.db:
             meter = item("meters", meter_id, "Meter")
-            if (
-                not native_host(meter["device_id"])
-                and not item("devices", meter["device_id"], "Device")["snapshot_url"]
-            ):
+            if not camera_connected(meter["device_id"]):
                 raise HTTPException(
                     409, detail={"code": "snapshot_required", "message": "Connect a camera first."}
                 )
@@ -2781,6 +2850,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         dependencies=[Depends(auth)],
     )
 
+    app.include_router(virtual_camera_routes(virtual, photo_settings), dependencies=[Depends(auth)])
+
     @app.put("/api/v1/meters/{meter_id}/photo-view", dependencies=[Depends(auth)])
     def save_photo_view(meter_id: str, body: PhotoViewChoice) -> PhotoViewChoice:
         """Remember the part of the photo that a person chose. Readings do not depend on it."""
@@ -2868,10 +2939,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         created = now()
         with store.lock, store.db:
             meter = item("meters", meter_id, "Meter")
-            if (
-                not native_host(meter["device_id"])
-                and not item("devices", meter["device_id"], "Device")["snapshot_url"]
-            ):
+            if not camera_connected(meter["device_id"]):
                 raise HTTPException(
                     409, detail={"code": "snapshot_required", "message": "Connect a camera first."}
                 )
@@ -3139,11 +3207,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 device = item("devices", meter["device_id"], "Device")
                 url = device["snapshot_url"]
                 native = native_host(device["id"])
-                host = native or urlsplit(url).hostname
-                if not (native and local_pairing) and not allowed(host):
+                drawn = virtual.row(device["id"])
+                host = native or urlsplit(url or "").hostname
+                if not (drawn or native and local_pairing) and not allowed(host):
                     raise RuntimeError("camera_network_denied")
                 scheduled = store.one("SELECT 1 FROM scheduled_capture_jobs WHERE job_id=?", (jid,))
-                if native:
+                if native or drawn:
                     attempts = 3 if scheduled else 2
                     for attempt in range(attempts):
                         started = monotonic()
@@ -3223,7 +3292,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "SELECT m.id,m.device_id,m.interval_seconds,d.snapshot_url,n.version "
                     "FROM meters m JOIN devices d ON d.id=m.device_id "
                     "LEFT JOIN native_cameras n ON n.device_id=d.id "
-                    "WHERE m.enabled=1 AND (d.snapshot_url IS NOT NULL OR n.host IS NOT NULL)"
+                    "WHERE m.enabled=1 AND "
+                    "(d.snapshot_url IS NOT NULL OR n.host IS NOT NULL OR d.board=?)",
+                    (virtual_cameras.BOARD,),
                 ):
                     if native_camera.supports_autonomous_capture(meter["version"]):
                         continue

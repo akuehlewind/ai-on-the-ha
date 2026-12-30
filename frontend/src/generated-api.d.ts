@@ -837,6 +837,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/virtual-instruments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Instruments */
+        get: operations["instruments_api_v1_virtual_instruments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/virtual-instruments/{instrument_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Instrument Image */
+        get: operations["instrument_image_api_v1_virtual_instruments__instrument_id__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{device_id}/virtual-camera": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Camera */
+        get: operations["get_camera_api_v1_devices__device_id__virtual_camera_get"];
+        /** Save Camera */
+        put: operations["save_camera_api_v1_devices__device_id__virtual_camera_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{device_id}/virtual-camera/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Photo
+         * @description Show changed settings without saving them.
+         */
+        post: operations["preview_photo_api_v1_devices__device_id__virtual_camera_photo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meters/{meter_id}/photo-view": {
         parameters: {
             query?: never;
@@ -1288,6 +1360,38 @@ export interface components {
              */
             freshness: "unverified";
         };
+        /** Change */
+        Change: {
+            /** Per Hour */
+            per_hour: string;
+            /**
+             * Moving
+             * @default false
+             */
+            moving: boolean;
+            /**
+             * Publish
+             * @default false
+             */
+            publish: boolean;
+            /**
+             * @default {
+             *       "light": 100,
+             *       "size": 100,
+             *       "blur": 0,
+             *       "noise": 0,
+             *       "reflection": 0,
+             *       "turn": 0,
+             *       "tilt": 0,
+             *       "mirrored": false,
+             *       "covered": false,
+             *       "rolling": false
+             *     }
+             */
+            picture: components["schemas"]["Picture"];
+            /** Value */
+            value?: string | null;
+        };
         /** DeliveryOut */
         DeliveryOut: {
             /** Event Id */
@@ -1310,7 +1414,9 @@ export interface components {
              * Board
              * @enum {string}
              */
-            board: "esp32cam-ai-thinker" | "xiao-esp32s3-sense" | "external-camera";
+            board: "esp32cam-ai-thinker" | "xiao-esp32s3-sense" | "external-camera" | "virtual-camera";
+            /** Instrument */
+            instrument?: string | null;
             /** Name */
             name: string;
         };
@@ -1326,6 +1432,8 @@ export interface components {
         };
         /** DeviceOut */
         DeviceOut: {
+            /** Instrument */
+            instrument?: string | null;
             /**
              * Assigned Meter Count
              * @default 0
@@ -1639,6 +1747,8 @@ export interface components {
         };
         /** MeterOut */
         MeterOut: {
+            /** Test */
+            test?: ("silent" | "published") | null;
             last_delivery?: components["schemas"]["DeliveryOut"] | null;
             /** Baseline Id */
             baseline_id?: string | null;
@@ -1829,6 +1939,62 @@ export interface components {
             photo_view: components["schemas"]["PhotoView"] | null;
         };
         /**
+         * Picture
+         * @description The faults of the photos. All zero, 100 % light and size is a good photo.
+         */
+        Picture: {
+            /**
+             * Light
+             * @default 100
+             */
+            light: number;
+            /**
+             * Size
+             * @default 100
+             */
+            size: number;
+            /**
+             * Blur
+             * @default 0
+             */
+            blur: number;
+            /**
+             * Noise
+             * @default 0
+             */
+            noise: number;
+            /**
+             * Reflection
+             * @default 0
+             */
+            reflection: number;
+            /**
+             * Turn
+             * @default 0
+             */
+            turn: number;
+            /**
+             * Tilt
+             * @default 0
+             */
+            tilt: number;
+            /**
+             * Mirrored
+             * @default false
+             */
+            mirrored: boolean;
+            /**
+             * Covered
+             * @default false
+             */
+            covered: boolean;
+            /**
+             * Rolling
+             * @default false
+             */
+            rolling: boolean;
+        };
+        /**
          * Point
          * @description All values between two times. The last one is what the line connects.
          */
@@ -1859,6 +2025,12 @@ export interface components {
              * @default false
              */
             forget: boolean;
+        };
+        /** Preview */
+        Preview: {
+            /** Value */
+            value?: string | null;
+            picture: components["schemas"]["Picture"];
         };
         /** PreviewOut */
         PreviewOut: {
@@ -2051,7 +2223,9 @@ export interface components {
              * Board
              * @enum {string}
              */
-            board: "esp32cam-ai-thinker" | "xiao-esp32s3-sense" | "external-camera";
+            board: "esp32cam-ai-thinker" | "xiao-esp32s3-sense" | "external-camera" | "virtual-camera";
+            /** Instrument */
+            instrument?: string | null;
             /** Name */
             name?: string | null;
         };
@@ -2204,6 +2378,59 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VirtualCamera */
+        VirtualCamera: {
+            /** Per Hour */
+            per_hour: string;
+            /**
+             * Moving
+             * @default false
+             */
+            moving: boolean;
+            /**
+             * Publish
+             * @default false
+             */
+            publish: boolean;
+            /**
+             * @default {
+             *       "light": 100,
+             *       "size": 100,
+             *       "blur": 0,
+             *       "noise": 0,
+             *       "reflection": 0,
+             *       "turn": 0,
+             *       "tilt": 0,
+             *       "mirrored": false,
+             *       "covered": false,
+             *       "rolling": false
+             *     }
+             */
+            picture: components["schemas"]["Picture"];
+            /** Instrument */
+            instrument: string;
+            /** Value */
+            value: string;
+        };
+        /** VirtualInstrument */
+        VirtualInstrument: {
+            /** Id */
+            id: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            /** Low */
+            low: string;
+            /** High */
+            high: string;
+            /** Step */
+            step: string;
+            /** Counts */
+            counts: boolean;
+            /** Max Per Hour */
+            max_per_hour: string;
         };
     };
     responses: never;
@@ -4223,6 +4450,177 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Measurements"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    instruments_api_v1_virtual_instruments_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VirtualInstrument"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    instrument_image_api_v1_virtual_instruments__instrument_id__image_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                instrument_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_camera_api_v1_devices__device_id__virtual_camera_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VirtualCamera"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_camera_api_v1_devices__device_id__virtual_camera_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Change"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VirtualCamera"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_photo_api_v1_devices__device_id__virtual_camera_photo_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Preview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Validation Error */

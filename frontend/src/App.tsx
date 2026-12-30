@@ -32,6 +32,9 @@ import { RegionEditor, placeValue } from "./RegionEditor";
 import { LocalAccess, type Access } from "./LocalAccess";
 import { Connection } from "./Connection";
 import { CameraStatus, useCameraReachability } from "./CameraStatus";
+import { TestBadge } from "./TestBadge";
+import { VirtualCamera } from "./VirtualCamera";
+import { isConnected, isManagedBoard, isVirtual } from "./virtualCameraKind";
 import { CameraCards } from "./CameraCards";
 import { OverflowMenu } from "./OverflowMenu";
 import { PhotoTimestamp } from "./PhotoTimestamp";
@@ -528,8 +531,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const camera = devices.find((d) => d.id === meter?.device_id);
   const unassignedCameras = devices.filter(
     (d) =>
-      d.assigned_meter_count === 0 &&
-      (d.board !== "external-camera" || !!d.snapshot_url),
+      d.assigned_meter_count === 0 && (isManagedBoard(d) || isConnected(d)),
   );
   useEffect(() => {
     const restore = () => {
@@ -572,7 +574,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       setSelected(meters[0]?.id ?? "");
     }
   }, [connected, tab, meter, meters]);
-  const connectedCamera = !!(camera?.native_host || camera?.snapshot_url);
+  const connectedCamera = isConnected(camera);
+  const [virtualCamera, adjustVirtualCamera] = useState<Device | null>(null);
   const [statusRefresh, setStatusRefresh] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [usbDevices, setUsbDevices] = useState(new Map<string, CameraPort>());
@@ -1063,6 +1066,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     revision === 0;
   const settingsOpened = useRef(0);
   const firstPhotoTaken = useRef(false);
+  /** When virtual cameras were last adjusted. */
+  const adjusted = useRef(new Map<string, number>());
   useEffect(() => {
     settingsOpened.current = Date.now();
     const saved = meters.find((item) => item.id === editingMeterId)?.photo_view;
@@ -1078,18 +1083,20 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       cameraUnavailable ||
       busy ||
       capturing ||
-      detecting ||
-      profileDirty ||
-      photoSettingsDirty ||
-      regionDraft ||
       pendingPhoto.current
     )
       return;
-    const outdated =
-      proposalStatus === "empty" &&
-      !!selectedCapture &&
-      Date.parse(selectedCapture.created_at) < settingsOpened.current;
-    if (captures.length && !outdated) return;
+    const taken = selectedCapture && Date.parse(selectedCapture.created_at);
+    // The instrument may show something else by now, so what was found is outdated as well.
+    const readjusted =
+      !!taken && taken < (adjusted.current.get(camera?.id ?? "") ?? 0);
+    if (!readjusted) {
+      if (detecting || profileDirty || photoSettingsDirty || regionDraft)
+        return;
+      const outdated =
+        proposalStatus === "empty" && !!taken && taken < settingsOpened.current;
+      if (captures.length && !outdated) return;
+    }
     firstPhotoTaken.current = true;
     void capture();
   }, [
@@ -1550,6 +1557,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
               device: {
                 snapshot_url: data.url,
                 board: data.board,
+                instrument: data.instrument,
               },
               name: data.meterName || undefined,
               draft: data.usb,
@@ -1610,7 +1618,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         await refresh();
         if (
           assigned &&
-          assigned.board !== "external-camera" &&
+          isManagedBoard(assigned) &&
           !("native_host" in assigned && assigned.native_host)
         ) {
           setNewSetupDeviceId(updated.device_id);
@@ -1623,8 +1631,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         });
         setCameraRegistration(null);
         await refresh();
-        if (created.board !== "external-camera")
-          setNewSetupDeviceId(created.id);
+        if (isManagedBoard(created)) setNewSetupDeviceId(created.id);
         setTab("device");
       }
     } finally {
@@ -1747,7 +1754,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     [clearTrial],
   );
   // Also runs after turning the photo, which needs no new exposure.
-  const trialDevice = camera?.native_host ? camera.id : "";
+  const lightAdjustable =
+    !!camera && (!!camera.native_host || isVirtual(camera));
+  const trialDevice = lightAdjustable ? camera.id : "";
   useEffect(() => {
     if (!trialSettings || !trialDevice) return;
     const controller = new AbortController();
@@ -2737,6 +2746,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       offerInterval: false,
     });
   };
+  // Accepting the first reading completes the setup and starts automatic reading.
+  const finishing =
+    firstSetup && profileChanged && !!proposal && !!displayedValue;
   const saveSettings = async () => {
     if (savingSettingsRef.current || busy || capturing || !canSave) return;
     savingSettingsRef.current = true;
@@ -2744,9 +2756,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     setBusy(true);
     setError("");
     setNotice("");
-    // Accepting the first reading completes the setup and starts automatic reading.
-    const finishing =
-      firstSetup && profileChanged && !!proposal && !!displayedValue;
     const interval = meter?.interval_seconds || 300;
     try {
       if (profileChanged) {
@@ -2943,10 +2952,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       onClick={() => void saveSettings()}
       disabled={!connectedCamera || busy || !!photoWait || !canSave}
     >
-      {t("Save settings")}
+      {t(finishing ? "Looks right, start reading" : "Save settings")}
     </button>
   );
-  const lightControls = camera?.native_host ? (
+  const lightControls = lightAdjustable ? (
     <PhotoControls
       key={camera.id}
       api={api}
@@ -2958,7 +2967,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       onTry={tryPhoto}
       dim={camera.dimmable}
       autonomous={camera.autonomous_capture}
-      light={camera.board === "esp32cam-ai-thinker"}
+      light={camera.board === "esp32cam-ai-thinker" || isVirtual(camera)}
       disabled={busy || !!photoWait || gaugeSearching}
       photoId={activeCapture}
     />
@@ -3082,19 +3091,20 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                 )
               }
               description={
-                editing
-                  ? undefined
-                  : detail
-                    ? isGauge || meter?.quantity === "generic"
+                editing ? undefined : detail ? (
+                  <>
+                    {meter?.test && <TestBadge />}
+                    {isGauge || meter?.quantity === "generic"
                       ? t("Reading history")
-                      : t("Consumption and readings")
-                    : tab === "device"
-                      ? devices.some((d) => d.update_available)
-                        ? t("A camera update is available.")
-                        : devices.length
-                          ? t("Manage connections and camera software.")
-                          : undefined
-                      : undefined
+                      : t("Consumption and readings")}
+                  </>
+                ) : tab === "device" ? (
+                  devices.some((d) => d.update_available) ? (
+                    t("A camera update is available.")
+                  ) : devices.length ? (
+                    t("Manage connections and camera software.")
+                  ) : undefined
+                ) : undefined
               }
               actions={
                 tab !== "settings" &&
@@ -3308,14 +3318,18 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                           />
                         </div>
                         <div className="camera-card-actions">
-                          <CameraStatus
-                            state={reachability[d.id]}
-                            usb={
-                              usbDevices.has(d.id)
-                                ? usbPorts.includes(usbDevices.get(d.id)!)
-                                : undefined
-                            }
-                          />
+                          {isVirtual(d) ? (
+                            <TestBadge />
+                          ) : (
+                            <CameraStatus
+                              state={reachability[d.id]}
+                              usb={
+                                usbDevices.has(d.id)
+                                  ? usbPorts.includes(usbDevices.get(d.id)!)
+                                  : undefined
+                              }
+                            />
+                          )}
                           <OverflowMenu
                             label={t("More camera actions")}
                             actions={[
@@ -3331,19 +3345,25 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                     },
                                   ]
                                 : []),
-                              {
-                                label: d.native_host
-                                  ? t("Check connection")
-                                  : t("Connect camera"),
-                                disabled: updatingCameras.has(d.id),
-                                run: () =>
-                                  setLink({
-                                    device: d,
-                                    auto:
-                                      !d.native_host && assigned.length === 1,
-                                  }),
-                              },
-                              ...(d.board === "external-camera"
+                              isVirtual(d)
+                                ? {
+                                    label: t("Adjust virtual camera"),
+                                    run: () => adjustVirtualCamera(d),
+                                  }
+                                : {
+                                    label: d.native_host
+                                      ? t("Check connection")
+                                      : t("Connect camera"),
+                                    disabled: updatingCameras.has(d.id),
+                                    run: () =>
+                                      setLink({
+                                        device: d,
+                                        auto:
+                                          !d.native_host &&
+                                          assigned.length === 1,
+                                      }),
+                                  },
+                              ...(!isManagedBoard(d)
                                 ? []
                                 : [
                                     {
@@ -3422,7 +3442,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                           )}
                         </div>
                       </header>
-                      {d.board !== "external-camera" && (
+                      {isManagedBoard(d) && (
                         <Firmware
                           onConnect={(host) =>
                             setLink({
@@ -3520,7 +3540,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                       <h2>{t("Current camera")}</h2>
                       <div className="camera-name-status">
                         <strong>{camera.name}</strong>
-                        <CameraStatus state={reachability[camera.id]} />
+                        {isVirtual(camera) ? (
+                          <TestBadge />
+                        ) : (
+                          <CameraStatus state={reachability[camera.id]} />
+                        )}
                       </div>
                       {!connectedCamera && (
                         <p role="status">{t("Connect a camera first")}</p>
@@ -4317,7 +4341,13 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
               ? undefined
               : cameraRegistration.name
           }
-          cameras={unassignedCameras}
+          cameras={unassignedCameras.filter(
+            (d) => isVirtual(d) === !!(camera && isVirtual(camera)),
+          )}
+          virtualFor={
+            cameraRegistration !== "create" && meter?.test ? meter : undefined
+          }
+          api={api}
           close={() => setCameraRegistration(null)}
           submit={registerCamera}
         />
@@ -4334,8 +4364,23 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
             save={createWizard}
             meterNames={meters.map((meter) => meter.name)}
             registeredCameras={unassignedCameras}
+            api={api}
           />
         </Suspense>
+      )}
+      {virtualCamera && (
+        <VirtualCamera
+          camera={virtualCamera}
+          api={api}
+          close={() => adjustVirtualCamera(null)}
+          saved={() => {
+            adjusted.current.set(virtualCamera.id, Date.now());
+            adjustVirtualCamera(null);
+            setError("");
+            setNotice("Settings saved. The next photo shows them.");
+            void refresh();
+          }}
+        />
       )}
       {feedback.offerInterval && editing && meter && !meter.enabled && (
         <IntervalOffer

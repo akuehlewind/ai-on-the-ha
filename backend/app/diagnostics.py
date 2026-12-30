@@ -25,6 +25,10 @@ def report(store: Store, data: Path, version: str) -> dict:
             "architecture": platform.machine(),
             "free_storage_mib": shutil.disk_usage(data).free // 1048576,
             "meters": store.one("SELECT count(*) AS total,sum(enabled) AS scheduled FROM meters"),
+            "virtual_meters": store.one(
+                "SELECT count(*) AS total FROM meters m "
+                "JOIN virtual_cameras v ON v.device_id=m.device_id"
+            )["total"],
             "capture_jobs": counts("jobs", "state", ("queued", "running", "failed", "succeeded")),
             "capture_errors": counts(
                 "jobs",

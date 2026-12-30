@@ -79,6 +79,7 @@ function UsageCard({
               name={meter.name}
               quantity={meter.quantity}
               cameraName={cameraName}
+              test={!!meter.test}
               save={(name) => rename(meter, name)}
             />
           }

@@ -3,7 +3,11 @@
 import json
 from pathlib import Path
 
-FLOORS = {"": (92, 97, 82), "backend/recognition/": (97, 98, 93)}
+FLOORS = {
+    "": (92, 97, 82),
+    "backend/recognition/": (97, 98, 93),
+    "backend/simulator/": (97, 98, 93),
+}
 
 
 def verify(report: dict) -> list[str]:

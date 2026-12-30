@@ -13,20 +13,15 @@ from backend.recognition.gauge.labels import CHARACTERS, LabelReader, Text
 from backend.recognition.gauge.needle import BINS, DISTANCES
 from backend.recognition.gauge.proposal import propose, upright
 from backend.recognition.gauge.scale import Mark, Scale
-from tests.simulated_gauge import (
+from backend.simulator.gauges import GAUGES, NEEDLE_HEIGHT, PRESSURE, Gauge, photograph, point
+from backend.simulator.photo import (
     CONDITIONS,
-    GAUGES,
     HARSH,
     MIDDLE,
-    NEEDLE_HEIGHT,
     NORMAL,
-    PRESSURE,
     RADIUS,
-    Gauge,
     Shot,
     moved,
-    photograph,
-    point,
     view,
 )
 from tests.test_layout import camera_photo, meter_face

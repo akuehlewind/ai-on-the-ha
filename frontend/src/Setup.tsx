@@ -5,6 +5,8 @@ import { SelectField } from "./SelectField";
 import xiaoIllustration from "./assets/xiao-esp32s3-sense.svg";
 import esp32Photo from "./assets/esp32-cam-mb.jpg";
 import { useEffect, useRef, useState } from "react";
+import { InstrumentChoice, useInstruments, type Api } from "./InstrumentChoice";
+import { isManagedBoard } from "./virtualCameraKind";
 import { Button, RadioGroup } from "react-aria-components";
 import {
   Calculator,
@@ -13,6 +15,7 @@ import {
   CircuitBoard,
   Usb,
   Droplets,
+  FlaskConical,
   Flame,
   Gauge,
   Zap,
@@ -29,7 +32,9 @@ export type SetupData = {
   unit: string;
   url: string | null;
   usb: boolean;
-  board: "esp32cam-ai-thinker" | "xiao-esp32s3-sense" | "external-camera";
+  board: components["schemas"]["DeviceCreate"]["board"];
+  /** What a virtual camera looks at. */
+  instrument?: string;
 };
 
 export default function Setup({
@@ -39,6 +44,7 @@ export default function Setup({
   meterNames,
   registeredCameras,
   resume,
+  api,
 }: {
   close: () => void;
   save: (data: SetupData) => Promise<void>;
@@ -46,6 +52,7 @@ export default function Setup({
   meterNames: string[];
   registeredCameras: components["schemas"]["DeviceOut"][];
   resume?: SetupData;
+  api: Api;
 }) {
   const [step, go] = useState(resume ? 2 : 0);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -75,13 +82,29 @@ export default function Setup({
     (unit.trim().length > 0 &&
       [...unit.trim()].length <= 32 &&
       !/\p{Cc}/u.test(unit));
-  const [source, setSource] = useState("usb");
-  const [registeredId, setRegisteredId] = useState(
-    registeredCameras[0]?.id ?? "",
+  const [chosenSource, setSource] = useState("usb");
+  const { instruments, error: instrumentsError } = useInstruments(api);
+  const matching = instruments?.filter((entry) => entry.quantity === quantity);
+  const [instrumentId, setInstrumentId] = useState("");
+  const instrument =
+    matching?.find(({ id }) => id === instrumentId) ??
+    matching?.find((entry) => entry.unit === unit) ??
+    matching?.[0];
+  // A virtual camera only fits a meter of the same kind.
+  const usableCameras = registeredCameras.filter(
+    (camera) =>
+      !camera.instrument ||
+      matching?.some(({ id }) => id === camera.instrument),
   );
-  const registered = registeredCameras.find(
-    (camera) => camera.id === registeredId,
-  );
+  // Another meter type may leave no camera to choose from.
+  const source =
+    chosenSource === "registered" && !usableCameras.length
+      ? "usb"
+      : chosenSource;
+  const [registeredId, setRegisteredId] = useState("");
+  const registered =
+    usableCameras.find((camera) => camera.id === registeredId) ??
+    usableCameras[0];
   const [board, setBoard] = useState<SetupData["board"] | "other">(
     resume?.board ?? "esp32cam-ai-thinker",
   );
@@ -120,7 +143,9 @@ export default function Setup({
       ? t("Choose your camera board")
       : source === "camera"
         ? t("Set up your network camera")
-        : t("Choose a camera"),
+        : source === "virtual"
+          ? t("What does the camera look at?")
+          : t("Choose a camera"),
     t("How would you like to continue?"),
   ];
 
@@ -128,6 +153,13 @@ export default function Setup({
     fail("");
     try {
       if (source === "registered" && !registered) return;
+      if (source === "virtual" && !instrument) return;
+      const shown =
+        source === "virtual"
+          ? instrument
+          : source === "registered"
+            ? matching?.find(({ id }) => id === registered?.instrument)
+            : undefined;
       if (!validUnit) {
         fail(
           "Enter a unit between 1 and 32 characters without control characters.",
@@ -141,16 +173,21 @@ export default function Setup({
           (source === "registered" ? suggestedName : baseName),
         deviceId: source === "registered" ? registered?.id : undefined,
         quantity,
-        unit: unit.trim(),
+        unit: shown?.unit ?? unit.trim(),
         url: source === "camera" ? url.trim() : null,
         usb:
           source === "usb" ||
           (source === "registered" &&
             !!registered &&
-            registered.board !== "external-camera" &&
+            isManagedBoard(registered) &&
             !registered.native_host),
         board:
-          source === "usb" && board !== "other" ? board : "external-camera",
+          source === "virtual"
+            ? "virtual-camera"
+            : source === "usb" && board !== "other"
+              ? board
+              : "external-camera",
+        instrument: source === "virtual" ? instrument?.id : undefined,
       });
     } catch (e) {
       fail((e as Error).message);
@@ -302,7 +339,7 @@ export default function Setup({
                   description={t("Plug in an ESP camera and install it.")}
                 />
               </ChoiceCard>
-              {!!registeredCameras.length && (
+              {!!usableCameras.length && (
                 <ChoiceCard value="registered" visual={<Camera />}>
                   <ChoiceCardText
                     label={t("Camera already added")}
@@ -318,6 +355,14 @@ export default function Setup({
                   )}
                 />
               </ChoiceCard>
+              <ChoiceCard value="virtual" visual={<FlaskConical />}>
+                <ChoiceCardText
+                  label={t("Virtual camera for trying out")}
+                  description={t(
+                    "No hardware needed. The app draws a meter and takes photos of it.",
+                  )}
+                />
+              </ChoiceCard>
             </RadioGroup>
           </>
         )}
@@ -325,14 +370,14 @@ export default function Setup({
           <>
             <FormField label={t("Available cameras")}>
               <select
-                value={registeredId}
+                value={registered?.id ?? ""}
                 required
                 onChange={(event) => setRegisteredId(event.target.value)}
               >
                 <option value="" disabled>
                   {t("Choose a camera")}
                 </option>
-                {registeredCameras.map((camera) => (
+                {usableCameras.map((camera) => (
                   <option key={camera.id} value={camera.id}>
                     {camera.name}
                   </option>
@@ -343,6 +388,16 @@ export default function Setup({
               {t("The selected camera will be assigned to this meter.")}
             </p>
           </>
+        )}
+        {step === 2 && source === "virtual" && (
+          <InstrumentChoice
+            instruments={matching}
+            error={instrumentsError}
+            value={instrument?.id ?? ""}
+            change={setInstrumentId}
+            isDisabled={busy}
+            api={api}
+          />
         )}
         {step === 2 && source === "camera" && (
           <>
@@ -432,7 +487,9 @@ export default function Setup({
             className="button primary"
             type="submit"
             isDisabled={
-              busy || (step === 2 && source === "registered" && !registered)
+              busy ||
+              (step === 2 && source === "registered" && !registered) ||
+              (step === 2 && source === "virtual" && !instrument)
             }
           >
             {step === 3
