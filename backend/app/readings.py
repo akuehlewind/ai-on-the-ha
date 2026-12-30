@@ -3,6 +3,7 @@
 A repeated camera reading only extends the time until which the stored one is confirmed. After
 a longer pause it starts a new row, so that missing photos stay visible.
 Consumption is kept per quarter of an hour, which fits the local days of every time zone.
+Single readings are forgotten after a while. The charts then use the stored quarters.
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ AUTOMATIC = "Automatic camera reading"
 QUARTER = 900
 # The charts show hours. A longer pause inside one row could hide an hour without readings.
 LONGEST_PAUSE = 3600
+# Long enough to notice and correct a wrong reading.
+KEEP_DAYS = 30
 
 SCHEMA = """
     CREATE TABLE IF NOT EXISTS reading_confirmations(
@@ -33,6 +36,19 @@ SCHEMA = """
         start INTEGER NOT NULL, amount TEXT NOT NULL, PRIMARY KEY(meter_id, start)
     ) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS baseline_events_latest ON baseline_events(meter_id);
+    -- The last forgotten reading. Quarters before "since" are final.
+    CREATE TABLE IF NOT EXISTS forgotten_readings(
+        meter_id TEXT PRIMARY KEY REFERENCES meters(id) ON DELETE CASCADE,
+        since INTEGER NOT NULL, at TEXT NOT NULL, last_at TEXT NOT NULL,
+        count INTEGER NOT NULL, value TEXT NOT NULL
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS gauge_quarters(
+        meter_id TEXT NOT NULL REFERENCES meters(id) ON DELETE CASCADE,
+        start INTEGER NOT NULL, low TEXT NOT NULL, high TEXT NOT NULL, last TEXT NOT NULL,
+        PRIMARY KEY(meter_id, start)
+    ) WITHOUT ROWID;
+    INSERT OR IGNORE INTO schema_migrations
+        VALUES(21, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
 """
 
 # A photo confirmed by hand counts when it was taken, not when it was confirmed. There are
@@ -239,6 +255,11 @@ def _next_reading(store: Store, meter_id: str, row: dict[str, Any]) -> dict[str,
 def _count_quarter(store: Store, meter_id: str, start: int) -> None:
     if not counts_usage(store, meter_id):
         return
+    forgotten = store.one(
+        "SELECT *,0 AS sequence FROM forgotten_readings WHERE meter_id=?", (meter_id,)
+    )
+    if forgotten and start < forgotten["since"]:
+        return
     first, end = stamp(start), stamp(start + QUARTER)
     before = _readings(
         store,
@@ -246,6 +267,8 @@ def _count_quarter(store: Store, meter_id: str, start: int) -> None:
         "at<:first ORDER BY at DESC,sequence DESC LIMIT 1",
         first=first,
     )
+    if forgotten:
+        before.append(forgotten)
     previous = max(before, key=_position, default=None)
     inside = _readings(store, meter_id, "at>=:first AND at<:end", first=first, end=end)
     counted = store.one(
@@ -278,6 +301,80 @@ def increase(previous: dict[str, Any] | None, row: dict[str, Any]) -> Decimal | 
         return None
     change = Decimal(row["value"]) - Decimal(previous["value"])
     return change if change >= 0 else None
+
+
+def forget_old(store: Store, now: int) -> None:
+    """Forget single readings, but keep what the charts and later corrections need.
+
+    Counted back from the newest reading, so that a paused meter keeps its last ones.
+    """
+    with store.lock, store.db:
+        store.db.execute("BEGIN IMMEDIATE")
+        for meter in store.rows("SELECT id,quantity FROM meters"):
+            _forget_old(store, meter["id"], meter["quantity"] == "gauge", now)
+
+
+def _forget_old(store: Store, meter_id: str, gauge: bool, now: int) -> None:
+    newest = latest(store, meter_id)
+    if not newest:
+        return
+    kept = _readings(
+        store,
+        meter_id,
+        "last_at>=:cutoff ORDER BY at,sequence LIMIT 1",
+        cutoff=stamp(min(now, seconds(newest["last_at"])) - KEEP_DAYS * 86400),
+    )
+    # Whole quarters stay, so that they can still be counted again after a correction.
+    since = quarter(min(kept, key=_position)["at"])
+    old = sorted(_readings(store, meter_id, "at<:first", first=stamp(since)), key=_position)
+    if not old:
+        return
+    if gauge:
+        _keep_course(store, meter_id, old)
+    last = old[-1]
+    store.db.execute(
+        "INSERT INTO forgotten_readings VALUES(:meter,:since,:at,:last_at,:count,:value) "
+        "ON CONFLICT(meter_id) DO UPDATE SET since=excluded.since,at=excluded.at,"
+        "last_at=excluded.last_at,count=excluded.count,value=excluded.value "
+        "WHERE excluded.at>=at",
+        {
+            "meter": meter_id,
+            "since": since,
+            **{key: last[key] for key in ("at", "last_at", "count", "value")},
+        },
+    )
+    events = [(row["id"],) for row in old]
+    store.db.executemany("DELETE FROM publications WHERE event_id=?", events)
+    store.db.executemany("DELETE FROM reading_reviews WHERE event_id=?", events)
+    store.db.executemany("DELETE FROM baseline_events WHERE id=?", events)
+
+
+def _keep_course(store: Store, meter_id: str, rows: list[dict[str, Any]]) -> None:
+    quarters: dict[int, tuple[str, str, str]] = {}
+    for row in rows:
+        value = row["value"]
+        for start in range(quarter(row["at"]), quarter(row["last_at"]) + 1, QUARTER):
+            low, high, _ = quarters.get(start, (value, value, value))
+            quarters[start] = min(low, value, key=Decimal), max(high, value, key=Decimal), value
+    for start, (low, high, last) in quarters.items():
+        stored = store.one(
+            "SELECT low,high FROM gauge_quarters WHERE meter_id=? AND start=?", (meter_id, start)
+        )
+        if stored:
+            low, high = min(stored["low"], low, key=Decimal), max(stored["high"], high, key=Decimal)
+        store.db.execute(
+            "INSERT OR REPLACE INTO gauge_quarters VALUES(?,?,?,?,?)",
+            (meter_id, start, low, high, last),
+        )
+
+
+def forgotten_course(store: Store, meter_id: str, first: int, end: int) -> list[dict[str, Any]]:
+    """Return the lowest, highest and last value per quarter of forgotten gauge readings."""
+    return store.rows(
+        "SELECT start,low,high,last FROM gauge_quarters "
+        "WHERE meter_id=? AND start>=? AND start<? ORDER BY start",
+        (meter_id, first, end),
+    )
 
 
 def condense(db: sqlite3.Connection) -> None:

@@ -1,6 +1,7 @@
 """Set up gauges and follow their values from the photo to Home Assistant."""
 
 import json
+import random
 import sqlite3
 import time
 from dataclasses import replace
@@ -263,6 +264,41 @@ def test_the_course_shows_extremes_and_gaps(follow):
     follow.store.execute("DELETE FROM baseline_events")
     empty = course("day")
     assert (empty.points, empty.low, empty.high) == ([], None, None)
+
+
+def test_the_course_stays_when_single_values_are_forgotten(follow):
+    choose = random.Random(1)
+    minutes, value = 0, 5.0
+    rows = []
+    for index in range(4000):
+        minutes += choose.choice([4, 5, 5, 5, 6, 7, 20, 90])
+        value = min(9, max(1, value + choose.choice([-0.3, -0.1, 0, 0, 0.1, 0.3])))
+        rows.append((f"e{index}", stamp(minutes), f"{value:.1f}", stamp(minutes + 3)))
+    with follow.store.db as db:
+        db.executemany(
+            "INSERT INTO baseline_events(id,meter_id,created_at,value,reason) "
+            "VALUES(?,'m',?,?,'Automatic camera reading')",
+            [row[:3] for row in rows],
+        )
+        db.executemany(
+            "INSERT INTO reading_confirmations VALUES(?,?,2)", [(row[0], row[3]) for row in rows]
+        )
+
+    def courses():
+        return [
+            measurements.course(follow.store, "m", period, day, ZoneInfo(zone))
+            for zone in ("UTC", "Asia/Kathmandu")
+            for period in ("day", "week", "month", "year")
+            for day in (date(2026, 1, 16), date(2026, 1, 30), date(2026, 2, 6), date(2026, 2, 20))
+        ]
+
+    before = courses()
+    for days in range(32, 60, 3):
+        readings.forget_old(follow.store, int(START.timestamp()) + days * 86400)
+        assert courses() == before
+    left = follow.store.one("SELECT count(*) AS n FROM baseline_events")["n"]
+    assert 0 < left < 4000
+    assert follow.store.rows("SELECT * FROM usage_quarters") == []
 
 
 def test_a_year_of_changing_values_is_shown_quickly(follow):

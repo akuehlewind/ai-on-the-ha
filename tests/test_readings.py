@@ -2,6 +2,7 @@
 
 import random
 import sqlite3
+import time
 from bisect import bisect_right
 from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
@@ -436,3 +437,146 @@ def test_deleting_a_repeated_reading_removes_all_of_it(tmp_path):
         assert client.get(path + f"/usage?on={day}").json()["amount"] is None
         assert store.one("SELECT count(*) AS n FROM estimates")["n"] == 1
         store.close()
+
+
+def usage_quarters(store):
+    return store.rows("SELECT * FROM usage_quarters ORDER BY start")
+
+
+@pytest.mark.parametrize("seed", range(2))
+def test_forgetting_old_readings_keeps_consumption_and_later_corrections(tmp_path, seed):
+    """Compare with a database that never forgets."""
+    cameras = []
+    for name in ("all", "recent"):
+        store = Store(tmp_path / f"{name}.sqlite3")
+        add_meter(store, 3000)
+        cameras.append(Camera(store))
+    everything, recent = cameras
+    choose = random.Random(seed)
+    rows = sample(seed + 20, 1300, 3000)
+    for index, row in enumerate(rows):
+        for camera in cameras:
+            if row["reason"] == readings.AUTOMATIC:
+                camera.photo(row["at"], row["value"])
+            else:
+                camera.typed(row["at"], row["value"], row["reset"])
+        if index % 100 == 99:
+            readings.forget_old(recent.store, int(row["at"].timestamp()))
+            assert usage_quarters(recent.store) == usage_quarters(everything.store)
+    kept = recent.store.rows("SELECT created_at FROM baseline_events ORDER BY created_at")
+    end = rows[-1]["at"]
+    expected = everything.store.rows(
+        "SELECT b.created_at FROM baseline_events b "
+        "LEFT JOIN reading_confirmations x ON x.event_id=b.id "
+        "WHERE COALESCE(x.last_at,b.created_at)>=? ORDER BY b.created_at",
+        (text(end - timedelta(days=30)),),
+    )
+    # Up to a quarter of an hour more, so that every quarter stays complete.
+    assert expected == kept[-len(expected) :] and len(kept) - len(expected) < 3
+    assert readings.latest(recent.store, "m")["value"] == rows[-1]["value"]
+
+    # The oldest reading is followed and preceded by others that decide what it counts.
+    for turn in range(12):
+        kept = recent.store.rows("SELECT created_at FROM baseline_events ORDER BY created_at")
+        at = (kept[0] if turn % 2 else choose.choice(kept))["created_at"]
+        delete = choose.random() < 0.5
+        for camera in cameras:
+            event = camera.store.one("SELECT * FROM baseline_events WHERE created_at=?", (at,))
+            with camera.store.db:
+                if delete:
+                    readings.remove(camera.store, "m", event["id"])
+                else:
+                    value = str(Decimal(event["value"]) + Decimal("0.0010"))
+                    readings.edit(camera.store, "m", event["id"], value)
+        assert usage_quarters(recent.store) == usage_quarters(everything.store)
+    for camera in cameras:
+        camera.store.close()
+
+
+def test_the_newest_readings_stay_when_a_meter_pauses_or_never_changes(store):
+    add_meter(store)
+    camera = Camera(store)
+    for minute in range(0, 60 * 24 * 40, 60):
+        camera.photo(START + timedelta(minutes=minute), "1.5" if minute else "1.0")
+    much_later = int((START + timedelta(days=900)).timestamp())
+    readings.forget_old(store, much_later)
+    newest = camera.newest()
+    assert newest["value"] == "1.5"
+    count = store.one("SELECT count(*) AS n FROM baseline_events")["n"]
+    readings.forget_old(store, much_later)
+    assert store.one("SELECT count(*) AS n FROM baseline_events")["n"] == count > 0
+
+
+@pytest.mark.parametrize("pause", [0, 45])
+def test_forgetting_changes_nothing_about_the_current_reading(store, pause):
+    """The limit check, the flow and MQTT only use what stays."""
+    add_meter(store)
+    camera = Camera(store)
+    for days in range(80, 40, -1):
+        camera.photo(START - timedelta(days=days), "1.0")
+    for index in range(4):
+        camera.photo(START + timedelta(minutes=5 * index), f"1.000{index}")
+
+    class Broker:
+        sent = []
+
+        def configured(self):
+            return True
+
+        def publish(self, meter):
+            self.sent.append(meter)
+            return True
+
+    publications = Publications(store, Broker())
+    publications.retry()
+    at = START + timedelta(minutes=16)
+
+    def current():
+        newest = readings.latest(store, "m")
+        return (
+            newest,
+            store.rows("SELECT * FROM meters"),
+            current_flow(store, "m", at),
+            publications.latest("m"),
+            store.rows("SELECT * FROM publications WHERE event_id=?", (newest["id"],)),
+        )
+
+    before = current()
+    assert before[2].value and before[4]
+    readings.forget_old(store, int((at + timedelta(days=pause)).timestamp()))
+    assert store.one("SELECT count(*) AS n FROM baseline_events")["n"] == 4
+    assert current() == before
+    publications.refresh()
+    publications.retry()
+    assert len(Broker.sent) == 2 and Broker.sent[0] == Broker.sent[1]
+
+
+def test_a_running_app_forgets_old_readings(tmp_path):
+    store = Store(tmp_path / "meter.sqlite3")
+    add_meter(store)
+    camera = Camera(store)
+    today = datetime.now(UTC)
+    for days, value in ((50, "1.0"), (40, "2.0"), (20, "3.5"), (1, "4.0")):
+        camera.photo(today - timedelta(days=days), value)
+    quarters = usage_quarters(store)
+    store.execute("UPDATE meters SET enabled=0")
+    store.close()
+    settings = Settings(data_dir=tmp_path, api_token="secret")
+    with TestClient(create_app(settings), headers={"Authorization": "Bearer secret"}) as client:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            history = client.get("/api/v1/meters/m/baseline-history").json()["items"]
+            if len(history) == 2:
+                break
+            time.sleep(0.05)
+        assert [group["latest"]["value"] for group in history] == ["4.0", "3.5"]
+        # The first remaining reading still counts from the forgotten one.
+        event = history[1]["latest"]["id"]
+        path = f"/api/v1/meters/m/baseline-events/{event}"
+        assert client.patch(path, json={"value": "3.0"}).status_code == 200
+    with closing(sqlite3.connect(tmp_path / "meter.sqlite3")) as db:
+        amounts = [
+            Decimal(a) for (a,) in db.execute("SELECT amount FROM usage_quarters ORDER BY start")
+        ]
+    assert len(quarters) == len(amounts) == 3
+    assert amounts == [1, 1, 1]

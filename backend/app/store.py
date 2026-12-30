@@ -13,7 +13,7 @@ from typing import Any
 from . import readings
 from .recovery import snapshot_db
 
-SCHEMA_VERSION = 20
+SCHEMA_VERSION = 21
 
 
 def now() -> str:

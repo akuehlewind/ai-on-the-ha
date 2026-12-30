@@ -202,7 +202,9 @@ class GaugeStore(AnalysisStore):
         if meter["profile_revision"] != expected_revision:
             raise AnalysisError(409, "revision_conflict", "Profile changed; reload before saving.")
         if unit not in (None, meter["unit"]) and self.store.one(
-            "SELECT 1 FROM baseline_events WHERE meter_id=?", (meter_id,)
+            "SELECT 1 FROM baseline_events WHERE meter_id=:meter "
+            "UNION ALL SELECT 1 FROM gauge_quarters WHERE meter_id=:meter",
+            {"meter": meter_id},
         ):
             raise AnalysisError(
                 409, "unit_fixed", "The unit cannot change once there are readings."

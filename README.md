@@ -109,7 +109,7 @@ Open [AI on the HA](http://127.0.0.1:8099), select **Choose key file**, and open
 The meter settings with the same generated picture. Both screenshots show the English interface. The app offers 37 language and regional options and follows your browser’s language by default. To switch, select a language by its native name in the top bar.
 
 - **Recognition.** Configure mechanical digit wheels, seven-segment displays and pointer dials. Adjust regions and review uncertain results against the photo. Accuracy depends on the meter face, lighting and mount.
-- **History and consumption.** Browse usage by day, week, month or year. Inspect accepted readings, set an initial value and correct a reading when needed.
+- **History and consumption.** Browse usage by day, week, month or year. Inspect accepted readings, set an initial value and correct a reading when needed. Single readings are kept for 30 days, consumption for good.
 - **Camera management.** Inspect connection and firmware status, capture a new test photo, and prepare USB or optional wireless firmware updates. App and camera firmware are versioned separately.
 - **Local storage.** Photos, configuration and readings live in the app data directory. Photo retention is configurable. Backups can contain camera keys and saved network credentials. [Backup and restore guide](docs/guides/home-assistant.md#offline-data-migration)
 

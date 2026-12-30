@@ -1,11 +1,11 @@
-"""Release old photos while retaining the reading history."""
+"""Release old photos while retaining their readings."""
 
 from pathlib import Path
 
 from .readings import AUTOMATIC
 from .store import Store
 
-# Enough to follow recent photos, for example for the current flow. Readings stay for good.
+# Enough to follow recent photos, for example for the current flow. Readings stay longer.
 KEEP_RECORDS = 100
 
 

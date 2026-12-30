@@ -826,13 +826,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with store.lock:
             retention.prune(store, artifacts, storage_keep())
             retention.sweep_orphans(store, artifacts)
+        readings.forget_old(store, int(datetime_now().timestamp()))
 
     async def clean_storage():
         while not stop.is_set():
             try:
                 await asyncio.to_thread(reconcile_storage)
             except Exception:
-                logger.warning("Photo cleanup failed")
+                logger.warning("Storage cleanup failed")
             await asyncio.sleep(3600)
 
     @app.middleware("http")
