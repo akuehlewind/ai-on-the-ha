@@ -1947,12 +1947,7 @@ img.brand-mark {
 }
 
 :dir(rtl)
-  :is(
-    .breadcrumbs,
-    .overview-period-nav,
-    .overview-calendar-head,
-    .reading-history-pages
-  )
+  :is(.breadcrumbs, .overview-period-nav, .overview-calendar-head)
   :is(.lucide-chevron-left, .lucide-chevron-right) {
   transform: scaleX(-1);
 }

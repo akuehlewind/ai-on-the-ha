@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { useCallback, useId, useRef, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { BusyStatus } from "./BusyStatus";
 import { AlertBanner } from "./AlertBanner";
 import { InlineEditForm } from "./InlineEditForm";
@@ -13,6 +13,8 @@ import type { components } from "./generated-api";
 type Schema = components["schemas"];
 type Entry = Schema["BaselineOut"];
 const pageSize = 20;
+/** The most the server returns at once. */
+const requestSize = 500;
 const unsignedPattern = "(?:[0]|[1-9][0-9]{0,9})(?:[.][0-9]{1,6})?";
 
 export function ReadingHistory({
@@ -37,7 +39,9 @@ export function ReadingHistory({
   const title = signed ? t("Valid values") : t("Valid readings");
   const path = `/meters/${meterId}/baseline-events`;
   const historyPath = `/meters/${meterId}/baseline-history`;
-  const [page, setPage] = useState(0);
+  // Kept over reloads, so that a new reading never shortens the list again.
+  const wanted = useRef(pageSize);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [editing, setEditing] = useState<string>();
   const [value, setValue] = useState("");
   const [deleting, setDeleting] = useState<Entry>();
@@ -50,21 +54,39 @@ export function ReadingHistory({
     data,
     error: loadError,
     reload,
+    refresh,
   } = useLiveData(
-    useCallback(
-      () =>
+    useCallback(async () => {
+      const page = (offset: number) =>
         api<Schema["BaselineGroupList"]>(
-          `${historyPath}?limit=${pageSize}&offset=${page * pageSize}`,
-        ),
-      [api, historyPath, page],
-    ),
+          `${historyPath}?limit=${Math.min(requestSize, wanted.current - offset)}&offset=${offset}`,
+        );
+      const list = await page(0);
+      for (
+        let offset = requestSize;
+        offset < Math.min(wanted.current, list.total);
+        offset += requestSize
+      ) {
+        // A reading that arrives in between moves the last row to the next page.
+        const known = new Set(list.items.map((group) => group.latest.id));
+        const next = await page(offset);
+        list.items.push(
+          ...next.items.filter((group) => !known.has(group.latest.id)),
+        );
+      }
+      return list;
+    }, [api, historyPath]),
     shownVersion.current,
   );
-  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
 
-  useEffect(() => {
-    if (data && page >= pages) setPage(pages - 1);
-  }, [data, page, pages]);
+  async function showOlder() {
+    setEditing(undefined);
+    setError("");
+    setLoadingOlder(true);
+    wanted.current = (data?.items.length ?? 0) + pageSize;
+    await refresh();
+    setLoadingOlder(false);
+  }
 
   async function mutate(id: string, request: RequestInit) {
     if (busy) return;
@@ -99,8 +121,7 @@ export function ReadingHistory({
           {data.items.map((group, index) => {
             // The newest reading shows when it was last confirmed, all others when
             // the meter reached them.
-            const entry =
-              page === 0 && index === 0 ? group.latest : group.earliest;
+            const entry = index === 0 ? group.latest : group.earliest;
             const date = new Date(entry.created_at).toLocaleString(locale, {
               day: "2-digit",
               month: "short",
@@ -201,41 +222,25 @@ export function ReadingHistory({
             );
           })}
           {error && !deleting && <AlertBanner kind="danger" message={error} />}
-          {pages > 1 && (
-            <nav
-              className="reading-history-pages"
-              aria-label={t("Reading history pages")}
-            >
-              <span role="status">
-                {t("Page {page} of {total}", { page: page + 1, total: pages })}
-              </span>
+          {data.items.length < data.total && (
+            <div className="reading-history-older">
+              {loadingOlder ? (
+                <BusyStatus label={t("Loading readings…")} />
+              ) : (
+                loadError &&
+                data.items.length < wanted.current && (
+                  <AlertBanner kind="danger" message={loadError.message} />
+                )
+              )}
               <button
-                className="icon-btn"
+                className="text-button"
                 type="button"
-                aria-label={t("Previous page")}
-                disabled={page === 0 || busy}
-                onClick={() => {
-                  setEditing(undefined);
-                  setError("");
-                  setPage(page - 1);
-                }}
+                disabled={busy || loadingOlder}
+                onClick={() => void showOlder()}
               >
-                <ChevronLeft size="1.0625rem" aria-hidden="true" />
+                {t("Show older")}
               </button>
-              <button
-                className="icon-btn"
-                type="button"
-                aria-label={t("Next page")}
-                disabled={page + 1 >= pages || busy}
-                onClick={() => {
-                  setEditing(undefined);
-                  setError("");
-                  setPage(page + 1);
-                }}
-              >
-                <ChevronRight size="1.0625rem" aria-hidden="true" />
-              </button>
-            </nav>
+            </div>
           )}
         </>
       )}

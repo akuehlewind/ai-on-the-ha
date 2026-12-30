@@ -470,7 +470,68 @@ test("overview shows a shared period, empty charts and independent meter navigat
   await expect(page.locator(".usage-card")).toHaveCount(2);
 });
 
-test("valid readings page on the server and can be edited or deleted", async ({
+test("the reading list grows beyond the largest server answer", async ({
+  page,
+}) => {
+  const headers = { Authorization: "Bearer test-only-workspace" };
+  const meter = await (
+    await page.request.post("/api/v1/setup", {
+      headers,
+      data: {
+        name: "Long history",
+        quantity: "water",
+        device: {
+          name: "Long history camera",
+          snapshot_url: null,
+          board: "esp32cam-ai-thinker",
+        },
+      },
+    })
+  ).json();
+  const total = 505;
+  await page.route(
+    `**/api/v1/meters/${meter.id}/baseline-history?*`,
+    (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const limit = Number(query.get("limit"));
+      const offset = Number(query.get("offset"));
+      if (limit < 1 || limit > 500) return route.fulfill({ status: 422 });
+      const count = Math.max(0, Math.min(limit, total - offset));
+      const items = Array.from({ length: count }, (_, index) => {
+        const value = String(total - offset - index);
+        const entry = {
+          id: value,
+          meter_id: meter.id,
+          value,
+          reason: "Test fixture",
+          created_at: "2026-01-15T09:30:00Z",
+        };
+        return {
+          latest: entry,
+          earliest: entry,
+          earliest_at: entry.created_at,
+          count: 1,
+        };
+      });
+      return route.fulfill({ json: { total, items } });
+    },
+  );
+  await page.goto(`/#/meters/${meter.id}`);
+  await page.getByLabel("Or paste the local key").fill("test-only-workspace");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  const history = page.getByRole("region", { name: "Valid readings" });
+  const rows = history.locator(".reading-history-row");
+  const older = history.getByRole("button", { name: "Show older" });
+  for (let shown = 20; shown < total; shown += 20) {
+    await expect(rows).toHaveCount(shown);
+    await older.click();
+  }
+  await expect(rows).toHaveCount(total);
+  await expect(rows.last()).toContainText("1 m³");
+  await expect(older).toHaveCount(0);
+});
+
+test("older valid readings load on request and can be edited or deleted", async ({
   page,
 }) => {
   const headers = { Authorization: "Bearer test-only-workspace" };
@@ -503,12 +564,36 @@ test("valid readings page on the server and can be edited or deleted", async ({
   const history = page.getByRole("region", { name: "Valid readings" });
   const rows = history.locator(".reading-history-row");
   await expect(rows).toHaveCount(20);
-  await expect(history.getByText("Page 1 of 2")).toBeVisible();
-  await history.getByRole("button", { name: "Next page" }).click();
-  await expect(rows).toHaveCount(1);
-  await expect(rows.first()).toContainText("1 m³");
-  await history.getByRole("heading").hover();
-  const row = rows.first();
+  const older = history.getByRole("button", { name: "Show older" });
+  const load = /\/baseline-history\?/;
+
+  // A failed request keeps the list and can be repeated.
+  await page.route(load, (route) =>
+    route.fulfill({ status: 500, json: { detail: "Test failure" } }),
+  );
+  await older.click();
+  await expect(history.getByRole("alert")).toBeVisible();
+  await expect(rows).toHaveCount(20);
+  await page.unroute(load);
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(load, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await older.click();
+  await expect(history.getByRole("status")).toHaveText("Loading readings…");
+  await expect(older).toBeDisabled();
+  await expect(rows).toHaveCount(20);
+  release();
+  await expect(rows).toHaveCount(21);
+  await expect(older).toHaveCount(0);
+  await expect(rows.first()).toContainText("21 m³");
+  await expect(rows.last()).toContainText("1 m³");
+  const row = rows.last();
+  await row.scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
   const amount = row.getByRole("button", { name: "Edit reading 1 m³" });
   const rowBounds = (await row.boundingBox())!;
   const amountBounds = (await amount.boundingBox())!;
@@ -535,7 +620,7 @@ test("valid readings page on the server and can be edited or deleted", async ({
   await expect(amount).toHaveCSS("color", amountColor);
   expect(await amount.boundingBox()).toEqual(amountBounds);
   await amount.click();
-  const editor = rows.first().getByRole("textbox", { name: "Reading value" });
+  const editor = rows.last().getByRole("textbox", { name: "Reading value" });
   const cancel = row.getByRole("button", { name: "Cancel" });
   await expect(editor).toHaveCSS("border-top-left-radius", "10.8px");
   await expect(row.getByRole("button", { name: "Save reading" })).toHaveCount(
@@ -568,28 +653,29 @@ test("valid readings page on the server and can be edited or deleted", async ({
   );
   await editor.fill("1.5");
   await row.locator("time").click();
-  await expect(rows.first()).toContainText("1.5 m³");
+  await expect(rows.last()).toContainText("1.5 m³");
   await row.getByRole("button", { name: "Edit reading 1.5 m³" }).click();
-  await rows.first().getByRole("button", { name: "Delete reading" }).click();
+  await rows.last().getByRole("button", { name: "Delete reading" }).click();
   const confirm = page.getByRole("dialog", { name: "Delete reading?" });
   await confirm.getByRole("button", { name: "Cancel" }).click();
-  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveCount(21);
   await expect(editor).toHaveValue("1.5");
-  await rows.first().getByRole("button", { name: "Delete reading" }).click();
+  await rows.last().getByRole("button", { name: "Delete reading" }).click();
   await confirm
     .getByRole("button", { name: "Delete reading", exact: true })
     .click();
   await expect(rows).toHaveCount(20);
-  await expect(history.getByRole("button", { name: "Next page" })).toHaveCount(
-    0,
-  );
+  await expect(older).toHaveCount(0);
 
   await rows
     .first()
     .getByRole("button", { name: "Edit reading 21 m³" })
     .click();
-  await editor.fill("22");
-  await editor.press("Enter");
+  const firstEditor = rows
+    .first()
+    .getByRole("textbox", { name: "Reading value" });
+  await firstEditor.fill("22");
+  await firstEditor.press("Enter");
   await expect(page.locator(".current-reading strong")).toHaveText("22 m³");
   await expect(
     rows.first().getByRole("button", { name: "Edit reading 22 m³" }),

@@ -446,11 +446,6 @@
 }
 
 .reading-history-editor,
-.reading-history-pages {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 .reading-history-row .inline-edit-trigger {
   font-weight: 700;
   white-space: nowrap;
@@ -463,9 +458,11 @@
 .reading-history-editor .inline-edit-input {
   text-align: end;
 }
-.reading-history-pages {
-  justify-content: flex-end;
+.reading-history-older {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
   margin-top: 12px;
-  font-size: 13px;
-  color: var(--muted);
 }

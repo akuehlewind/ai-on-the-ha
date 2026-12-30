@@ -44,5 +44,7 @@ export function useLiveData<T>(load: () => Promise<T>, version: string) {
   }, [error, request]);
   /** For a change made here. Older data would be wrong if loading fails. */
   const reload = useCallback(() => request(false), [request]);
-  return { data, error, reload };
+  /** Loads again and keeps the shown data until the answer arrives. */
+  const refresh = useCallback(() => request(true), [request]);
+  return { data, error, reload, refresh };
 }
