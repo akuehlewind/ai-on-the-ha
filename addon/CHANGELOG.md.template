@@ -6,6 +6,7 @@
 - New readings no longer make the page flicker. The chart, the readings and the photo stay visible and only the changed parts are replaced, on the meter page, in the overview, in the camera list and in the meter settings.
 - On phones and small tablets, the meter page shows the current reading and the latest photo above the list of readings.
 - **Valid readings** shows the current reading only once, with the time of the latest photo that confirmed it.
+- The list of valid readings shows the 20 newest entries. "Show older" adds more below instead of switching pages.
 - On phones, you rename a camera from the menu on its card. The pencil next to the name stays on larger screens.
 - While there is no meter or camera yet, the overview and the camera page show a drawing and a clear next step.
 - If USB does not work on the current page, the app now says why before the firmware is built. It also shows how to install the firmware with ESPHome Web instead.
