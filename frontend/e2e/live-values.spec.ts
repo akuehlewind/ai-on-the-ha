@@ -214,10 +214,11 @@ test("a new photo replaces the previous one on the camera page", async ({
   await expect(photo).toBeVisible();
   const before = await photo.getAttribute("src");
   await slowDown(page, /\/thumbnail/);
+  // Photos of other cameras may still be loading.
   const interruptions = await watch(
     page,
     [],
-    [".camera-photo-open .device-icon"],
+    [`#${await card.getAttribute("id")} .camera-photo-open .device-icon`],
   );
   await takePhoto(page, path, "white");
   await page.getByTitle("Refresh data").click();
