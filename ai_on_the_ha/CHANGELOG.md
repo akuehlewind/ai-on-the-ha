@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.10
+
+- Dark pointers are read reliably, by their color and by their shape. Previously a dial could stay unreadable when its pointer or the shadow touched the printed numbers, and the whole photo gave no reading.
+- If a pointer clearly contradicts the finer dial next to it, the photo is reported as unreadable instead of showing a guessed digit.
+- The camera firmware is unchanged at 0.1.0-alpha.7. If a camera still runs an older version, install it as described in the notes for 0.1.0-alpha.5.
+- To return to 0.1.0-alpha.8 or older, restore a Home Assistant backup from before the update to 0.1.0-alpha.9.
+- Known limitation: All dials must be completely visible in the photo. If one is cut off at the edge, the decimal places of the reading can be wrong.
+
 ## 0.1.0-alpha.9
 
 - The interface no longer stays on a previous version after an app update. This could leave a blank page when adding a meter. Pages that are still open or stored in the browser load the current interface when they need it. If the page still looks outdated after this update, choose **Add meter** once or open the app in a private browser window.
