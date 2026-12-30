@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Matumizi ya juu kwa saa",
   "Valid readings": "Masomo halali",
   "Last valid reading": "Thamani halali ya mwisho",
+  "Current flow": "Mtiririko wa sasa",
+  "Average over {duration}": "Wastani wa {duration}",
   "No valid reading yet": "Bado hakuna usomaji halali",
   "Plausibility check failed.": "Usomaji haukupita ukaguzi wa uhalali.",
   "The last photo could not be read.": "Picha ya mwisho haikuweza kusomwa.",

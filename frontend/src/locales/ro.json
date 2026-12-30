@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Consum maxim pe oră",
   "Valid readings": "Citiri valide",
   "Last valid reading": "Ultimul index valid",
+  "Current flow": "Debit actual",
+  "Average over {duration}": "Media pe {duration}",
   "No valid reading yet": "Nu există încă nicio citire validă",
   "Plausibility check failed.": "Verificarea plauzibilității a eșuat.",
   "The last photo could not be read.": "Contorul nu a putut fi citit din ultima fotografie.",

@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Maximální spotřeba za hodinu",
   "Valid readings": "Platné odečty",
   "Last valid reading": "Poslední platný stav",
+  "Current flow": "Aktuální průtok",
+  "Average over {duration}": "Průměr za dobu: {duration}",
   "No valid reading yet": "Zatím žádný platný stav",
   "Plausibility check failed.": "Kontrola věrohodnosti selhala.",
   "The last photo could not be read.": "Poslední snímek se nepodařilo odečíst.",

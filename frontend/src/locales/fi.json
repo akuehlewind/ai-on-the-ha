@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Suurin kulutus tunnissa",
   "Valid readings": "Kelvolliset lukemat",
   "Last valid reading": "Viimeisin kelvollinen lukema",
+  "Current flow": "Nykyinen virtaama",
+  "Average over {duration}": "Keskiarvo: {duration}",
   "No valid reading yet": "Ei vielä kelvollista lukemaa",
   "Plausibility check failed.": "Lukema ei läpäissyt järkevyystarkistusta.",
   "The last photo could not be read.": "Viimeisintä kuvaa ei voitu lukea.",

@@ -95,6 +95,10 @@ With MQTT enabled, the server publishes the latest valid reading for each meter 
 
 Meter sensors are published as continuously increasing counters, so Home Assistant records long-term statistics for them. You can select water, gas and electricity meters as sources in the Energy dashboard. Sensors created by 0.1.0-alpha.6 or earlier gain this with the first accepted reading after the app update. The first statistics can take up to an hour to appear.
 
+Water and gas meters have a second sensor for the current flow, with its own topics `homeassistant/sensor/ai_on_the_ha_<meter-id>_flow/config` and `ai_on_the_ha/<meter-id>/flow`. The flow is the difference between two camera readings divided by the time between the two photos. One step of the last digit limits its precision: with 0.0001 m³, that is 0.02 L/min at an interval of five minutes and 0.2 L/min at 30 seconds. Meters with fewer decimal places are averaged over up to 15 minutes. If that is not enough, as with whole cubic meters, the flow stays unknown.
+
+The flow is also unknown until two photos were read, after a reading was corrected by hand, while automatic reading is off and if more than two photos in a row are missing.
+
 
 ## Diagnose a slow test photo
 

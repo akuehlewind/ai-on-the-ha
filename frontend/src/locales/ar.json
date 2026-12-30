@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "أقصى استهلاك في الساعة",
   "Valid readings": "القراءات الصالحة",
   "Last valid reading": "آخر قراءة صالحة",
+  "Current flow": "التدفق الحالي",
+  "Average over {duration}": "المتوسط خلال: {duration}",
   "No valid reading yet": "لا توجد قراءة صالحة بعد",
   "Plausibility check failed.": "فشل التحقق من الملاءمة",
   "The last photo could not be read.": "لم يُستطع قراءة الصورة الأخيرة.",

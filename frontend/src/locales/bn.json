@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "ঘন্তের মানের সর্বোচ্চ ব্যবহার",
   "Valid readings": "বৈধ রিডিং",
   "Last valid reading": "সর্বশেষ বৈধ রিডিং",
+  "Current flow": "বর্তমান প্রবাহ",
+  "Average over {duration}": "গড়: {duration}",
   "No valid reading yet": "এখনও কোনো বৈধ রিডিং নেই",
   "Plausibility check failed.": "বাস্তবতা চেক ফেলেছে।",
   "The last photo could not be read.": "শেষ ফোটোটি পড়া যাচ্ছে না।",

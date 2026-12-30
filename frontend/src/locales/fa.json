@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "حداکثر مصرف در ساعت",
   "Valid readings": "قرائت‌های معتبر",
   "Last valid reading": "آخرین قرائت معتبر",
+  "Current flow": "جریان فعلی",
+  "Average over {duration}": "میانگین در {duration}",
   "No valid reading yet": "هنوز قرائت معتبری ثبت نشده است",
   "Plausibility check failed.": "مقدار قرائت از بررسی معقول بودن عبور نکرد.",
   "The last photo could not be read.": "خواندن آخرین عکس ممکن نبود.",

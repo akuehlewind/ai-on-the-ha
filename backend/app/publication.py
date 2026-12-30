@@ -2,8 +2,10 @@
 
 import threading
 import time
+from datetime import UTC, datetime
 
 from . import mqtt
+from .flow import current_flow, supported
 from .store import Store, now
 
 
@@ -12,6 +14,8 @@ class Publications:
         self.store = store
         self.broker = broker
         self.lock = threading.Lock()
+        self.sent_flows = {}
+        self.flow_retry_at = 0.0
 
     def latest(self, ident):
         return self.store.one(
@@ -47,6 +51,8 @@ class Publications:
     def refresh(self):
         """Queue the latest accepted readings for the new broker configuration."""
         with self.lock:
+            self.sent_flows.clear()
+            self.flow_retry_at = 0.0
             self.store.execute(
                 "UPDATE publications SET state='pending',attempts=0,retry_at=0,updated_at=? "
                 "WHERE event_id IN (SELECT b.id FROM meters m JOIN baseline_events b "
@@ -75,6 +81,30 @@ class Publications:
             (time.time(),),
         ):
             self.deliver(row["event_id"])
+
+    def send_flows(self):
+        """Send each new flow once. A missed one is outdated and never repeated."""
+        if not self.broker.configured() or time.time() < self.flow_retry_at:
+            return
+        for meter in self.store.rows(
+            "SELECT id,name,quantity,unit,interval_seconds FROM meters "
+            "WHERE baseline_value IS NOT NULL"
+        ):
+            if not supported(meter["quantity"]):
+                continue
+            flow = current_flow(self.store, meter["id"], datetime.now(UTC))
+            state = (meter["name"], meter["interval_seconds"], flow)
+            if self.sent_flows.get(meter["id"]) == state:
+                continue
+            with self.lock:
+                try:
+                    if self.broker.publish_flow(meter, flow) is False:
+                        return
+                except Exception:
+                    # Leave the broker alone for a while, as after a failed reading.
+                    self.flow_retry_at = time.time() + 60
+                    raise
+                self.sent_flows[meter["id"]] = state
 
     def deliver(self, event):
         with self.lock:

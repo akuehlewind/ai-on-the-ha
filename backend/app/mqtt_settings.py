@@ -12,6 +12,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, field_validator
 
 from . import mqtt
+from .flow import Flow
 
 SETTINGS_FILENAME = "mqtt-settings.json"
 
@@ -91,6 +92,12 @@ class BrokerSettings:
         if saved is None and self.addon == (os.getenv("METER_HA_ADDON") == "1"):
             return mqtt.publish(meter)
         return mqtt.publish(meter, saved if saved is not None else self.effective())
+
+    def publish_flow(self, meter: dict[str, Any], flow: Flow | None) -> Literal[False] | None:
+        saved = self.saved()
+        if saved is None and self.addon == (os.getenv("METER_HA_ADDON") == "1"):
+            return mqtt.publish_flow(meter, flow)
+        return mqtt.publish_flow(meter, flow, saved if saved is not None else self.effective())
 
     def status(self) -> BrokerStatus:
         saved = self.saved()

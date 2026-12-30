@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "ஒரு மணி நேரத்திற்கான அதிகபட்ச நுகர்வு",
   "Valid readings": "செல்லுபடியாகும் அளவீடுகள்",
   "Last valid reading": "கடைசியாகச் செல்லுபடியான அளவீடு",
+  "Current flow": "தற்போதைய ஓட்டம்",
+  "Average over {duration}": "சராசரி காலம்: {duration}",
   "No valid reading yet": "இதுவரை செல்லுபடியாகும் அளவீடு இல்லை",
   "Plausibility check failed.": "அளவீடு எதிர்பார்க்கப்படும் வரம்பில் இல்லை.",
   "The last photo could not be read.": "கடைசிப் படத்திலிருந்து அளவீட்டைப் படிக்க முடியவில்லை.",

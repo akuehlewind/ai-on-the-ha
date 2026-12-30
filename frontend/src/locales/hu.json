@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Maximális óránkénti fogyasztás",
   "Valid readings": "Érvényes mérőállások",
   "Last valid reading": "Utolsó érvényes mérőállás",
+  "Current flow": "Jelenlegi átfolyás",
+  "Average over {duration}": "Átlag: {duration}",
   "No valid reading yet": "Még nincs érvényes mérőállás",
   "Plausibility check failed.": "A mérőállás nem felelt meg az ésszerűségi ellenőrzésen.",
   "The last photo could not be read.": "Az utolsó fényképet nem sikerült leolvasni.",

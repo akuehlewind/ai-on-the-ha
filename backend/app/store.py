@@ -175,6 +175,8 @@ class Store:
                 );
                 CREATE INDEX IF NOT EXISTS baseline_events_meter_recent
                     ON baseline_events(meter_id,created_at DESC);
+                -- Keeps finding the latest entry fast with a long history of frequent photos.
+                CREATE INDEX IF NOT EXISTS baseline_events_meter ON baseline_events(meter_id);
                 CREATE TABLE IF NOT EXISTS baseline_history_metadata(
                     event_id TEXT PRIMARY KEY REFERENCES baseline_events(id) ON DELETE CASCADE,
                     interval_seconds INTEGER NOT NULL, edited INTEGER NOT NULL DEFAULT 0

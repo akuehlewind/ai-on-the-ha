@@ -5037,6 +5037,34 @@
         ],
         "title": "ExampleRequest"
       },
+      "Flow": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "seconds": {
+            "type": "integer",
+            "title": "Seconds"
+          },
+          "at": {
+            "type": "string",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "unit",
+          "seconds",
+          "at"
+        ],
+        "title": "Flow"
+      },
       "GlobalPreferences": {
         "properties": {
           "time": {
@@ -5336,6 +5364,16 @@
               }
             ],
             "title": "Baseline Id"
+          },
+          "flow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Flow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "publication": {
             "anyOf": [

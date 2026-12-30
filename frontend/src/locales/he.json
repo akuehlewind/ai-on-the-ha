@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "צריכה מרבית לשעה",
   "Valid readings": "קריאות תקינות",
   "Last valid reading": "הקריאה התקינה האחרונה",
+  "Current flow": "ספיקה נוכחית",
+  "Average over {duration}": "ממוצע: {duration}",
   "No valid reading yet": "עדיין אין קריאה תקינה",
   "Plausibility check failed.": "בדיקת סבירות הקריאה נכשלה.",
   "The last photo could not be read.": "לא ניתן היה לקרוא את התמונה האחרונה.",

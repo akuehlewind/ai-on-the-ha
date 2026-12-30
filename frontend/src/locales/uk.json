@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Максимальний споживання за годину",
   "Valid readings": "Дійсні показники",
   "Last valid reading": "Останній дійсний показник",
+  "Current flow": "Поточна витрата",
+  "Average over {duration}": "Середнє за період: {duration}",
   "No valid reading yet": "Љітні дійсні зчитування ще не існують",
   "Plausibility check failed.": "Помилка перевірки правдоподібності",
   "The last photo could not be read.": "Остання фотографія не була прочитана.",

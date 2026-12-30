@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Maximaal verbruik per uur",
   "Valid readings": "Geldige meterstanden",
   "Last valid reading": "Laatste geldige meterstand",
+  "Current flow": "Huidige doorstroming",
+  "Average over {duration}": "Gemiddelde over {duration}",
   "No valid reading yet": "Nog geen geldige meterstand",
   "Plausibility check failed.": "De plausibiliteitscontrole is mislukt.",
   "The last photo could not be read.": "De laatste foto kon niet worden gelezen.",

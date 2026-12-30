@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Högsta förbrukning per timme",
   "Valid readings": "Giltiga mätarställningar",
   "Last valid reading": "Senaste giltiga mätarställning",
+  "Current flow": "Aktuellt flöde",
+  "Average over {duration}": "Genomsnitt under {duration}",
   "No valid reading yet": "Ingen giltig mätarställning ännu",
   "Plausibility check failed.": "Rimlighetskontrollen misslyckades.",
   "The last photo could not be read.": "Det senaste fotot kunde inte avläsas.",

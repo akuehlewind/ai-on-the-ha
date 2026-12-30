@@ -68,7 +68,7 @@ In **AI on the HA**, the camera’s job is to light the meter, take a photo and 
 
 ### Water, gas and electricity in the Energy dashboard
 
-The app publishes each meter as a sensor through MQTT. If you use the Mosquitto broker app with Home Assistant's MQTT integration, the app finds the broker by itself. The sensor appears after the first valid reading. You can then select water, gas and electricity meters in the **Energy** dashboard. Statistics can take up to an hour to appear.
+The app publishes each meter as a sensor through MQTT. If you use the Mosquitto broker app with Home Assistant's MQTT integration, the app finds the broker by itself. The sensor appears after the first valid reading. Water and gas meters also get a sensor for the current flow. You can then select water, gas and electricity meters in the **Energy** dashboard. Statistics can take up to an hour to appear.
 
 ### Updates
 

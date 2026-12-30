@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "1時間あたりの最大消費量",
   "Valid readings": "有効な指示値",
   "Last valid reading": "直近の有効な指示値",
+  "Current flow": "現在の流量",
+  "Average over {duration}": "{duration}の平均",
   "No valid reading yet": "まだ有効な読み取りがありません",
   "Plausibility check failed.": "読み取りの妥当性チェックに失敗しました。",
   "The last photo could not be read.": "最新の写真が読み取れません。",

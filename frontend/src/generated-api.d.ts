@@ -1319,6 +1319,17 @@ export interface components {
             /** Digit */
             digit: number | null;
         };
+        /** Flow */
+        Flow: {
+            /** Value */
+            value: string;
+            /** Unit */
+            unit: string;
+            /** Seconds */
+            seconds: number;
+            /** At */
+            at: string;
+        };
         /** GlobalPreferences */
         GlobalPreferences: {
             /** Time */
@@ -1424,6 +1435,7 @@ export interface components {
             last_delivery?: components["schemas"]["DeliveryOut"] | null;
             /** Baseline Id */
             baseline_id?: string | null;
+            flow?: components["schemas"]["Flow"] | null;
             /** Publication */
             publication?: ("pending" | "sent" | "failed") | null;
             /** Last Job State */

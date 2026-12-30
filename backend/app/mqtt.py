@@ -11,6 +11,8 @@ from typing import Any, Literal
 
 import httpx
 
+from .flow import Flow, expires_after, flow_unit
+
 _TIMEOUT = 5.0
 _DISCOVERY_PREFIX = "homeassistant"
 _CLIENT_ID = "ai_on_the_ha"
@@ -154,10 +156,9 @@ def publish(meter: dict[str, Any], settings: dict[str, Any] | None = None) -> Li
     if not _configured(settings) or not meter.get("baseline_value"):
         return False
 
-    meter_id = str(meter.get("id") or meter.get("meter_id") or "").strip()
-    if not meter_id:
+    slug = _slug(meter)
+    if not slug:
         return False
-    slug = "".join(c.lower() if c.isalnum() or c in "-_" else "_" for c in meter_id)
     unique_id = f"ai_on_the_ha_{slug}"
     state_topic = f"ai_on_the_ha/{slug}/baseline"
     name = str(meter.get("name") or "Meter").strip()
@@ -171,19 +172,69 @@ def publish(meter: dict[str, Any], settings: dict[str, Any] | None = None) -> Li
         "value_template": "{{ value_json.value }}",
         "json_attributes_topic": state_topic,
         "state_class": "total_increasing",
-        "device": {
-            "identifiers": [f"ai_on_the_ha_{slug}"],
-            "name": name,
-            "manufacturer": "AI on the HA",
-            "model": "Optischer Zählerleser",
-        },
+        "device": _device(slug, name),
     }
     if unit:
         config["unit_of_measurement"] = unit
     if device_class:
         config["device_class"] = device_class
-    discovery_topic = f"{_DISCOVERY_PREFIX}/sensor/{unique_id}/config"
+    payload = {
+        "value": str(meter["baseline_value"]),
+        "baseline_at": meter.get("baseline_at"),
+    }
+    _send(settings, unique_id, config, payload, "baseline")
+    return None
 
+
+def publish_flow(
+    meter: dict[str, Any], flow: Flow | None, settings: dict[str, Any] | None = None
+) -> Literal[False] | None:
+    """Publish the current flow as a second sensor of the meter's device.
+
+    Without a flow the sensor becomes unknown. Return false when no delivery was attempted.
+    """
+    settings = _settings() if settings is None else settings
+    slug = _slug(meter)
+    if not _configured(settings) or not slug:
+        return False
+    unique_id = f"ai_on_the_ha_{slug}_flow"
+    # Home Assistant names the sensor after its device class, in the user's language.
+    config = {
+        "unique_id": unique_id,
+        "state_topic": f"ai_on_the_ha/{slug}/flow",
+        "value_template": "{{ value_json.value }}",
+        "device_class": "volume_flow_rate",
+        "state_class": "measurement",
+        "unit_of_measurement": flow_unit(meter["quantity"]),
+        "expire_after": expires_after(meter["interval_seconds"]),
+        "device": _device(slug, str(meter.get("name") or "Meter").strip()),
+    }
+    _send(settings, unique_id, config, {"value": flow.value if flow else None}, "flow")
+    return None
+
+
+def _slug(meter: dict[str, Any]) -> str:
+    meter_id = str(meter.get("id") or meter.get("meter_id") or "").strip()
+    return "".join(c.lower() if c.isalnum() or c in "-_" else "_" for c in meter_id)
+
+
+def _device(slug: str, name: str) -> dict[str, Any]:
+    return {
+        "identifiers": [f"ai_on_the_ha_{slug}"],
+        "name": name,
+        "manufacturer": "AI on the HA",
+        "model": "Optischer Zählerleser",
+    }
+
+
+def _send(
+    settings: dict[str, Any],
+    unique_id: str,
+    config: dict[str, Any],
+    payload: dict[str, Any],
+    label: str,
+) -> None:
+    discovery_topic = f"{_DISCOVERY_PREFIX}/sensor/{unique_id}/config"
     client = _client(settings)
     try:
         client.connect(settings["host"], settings["port"], keepalive=int(_TIMEOUT))
@@ -192,17 +243,12 @@ def publish(meter: dict[str, Any], settings: dict[str, Any] | None = None) -> Li
         info.wait_for_publish(timeout=_TIMEOUT)
         if not info.is_published():
             raise TimeoutError("MQTT discovery publish did not complete before timeout")
-        payload = {
-            "value": str(meter["baseline_value"]),
-            "baseline_at": meter.get("baseline_at"),
-        }
-        info = client.publish(state_topic, json.dumps(payload), qos=1, retain=True)
+        info = client.publish(config["state_topic"], json.dumps(payload), qos=1, retain=True)
         info.wait_for_publish(timeout=_TIMEOUT)
         if not info.is_published():
-            raise TimeoutError("MQTT baseline publish did not complete before timeout")
+            raise TimeoutError(f"MQTT {label} publish did not complete before timeout")
     finally:
         try:
             client.disconnect()
         finally:
             client.loop_stop()
-    return None

@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Consommation maximale par heure",
   "Valid readings": "Relevés valides",
   "Last valid reading": "Dernier relevé valide",
+  "Current flow": "Débit actuel",
+  "Average over {duration}": "Moyenne sur {duration}",
   "No valid reading yet": "Aucun relevé valide pour le moment",
   "Plausibility check failed.": "Le contrôle de cohérence a échoué.",
   "The last photo could not be read.": "Impossible de lire la dernière photo.",

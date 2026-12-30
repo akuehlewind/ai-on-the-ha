@@ -47,6 +47,7 @@ from . import camera_networks, diagnostics, native_camera, retention
 from .analysis_store import AnalysisError, AnalysisStore, reading_limit
 from .builds import FIRMWARE_VERSION, Builds, BuildStatus, Network, hostname, newer_than
 from .config import Settings
+from .flow import Flow, current_flow
 from .imaging import ImageError, crop, decode_jpeg, encode_jpeg, orient
 from .light_search import LightSearch
 from .mqtt_settings import BrokerInput, BrokerSettings, BrokerStatus, BrokerTest
@@ -387,6 +388,7 @@ class DeliveryOut(BaseModel):
 class MeterOut(BaseModel):
     last_delivery: DeliveryOut | None = None
     baseline_id: str | None = None
+    flow: Flow | None = None
     publication: Literal["pending", "sent", "failed"] | None = None
     last_job_state: str | None = None
     last_job_error: str | None = None
@@ -1632,6 +1634,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await asyncio.to_thread(publications.retry)
             except Exception:
                 logger.warning("Publication retry failed")
+            try:
+                await asyncio.to_thread(publications.send_flows)
+            except Exception:
+                logger.warning("Current flow could not be sent")
             await asyncio.sleep(10)
 
     @app.get("/api/v1/devices", response_model=DeviceList, dependencies=[Depends(auth)])
@@ -1930,6 +1936,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             row["baseline_id"] = latest["id"]
             row["publication"] = latest["state"]
         row["last_delivery"] = publications.last_delivery(ident)
+        flow = current_flow(store, ident, datetime_now())
+        row["flow"] = flow and flow.model_dump()
         row["photo_view"] = store.one("SELECT zoom,x,y FROM photo_views WHERE meter_id=?", (ident,))
         row["capture_count"] = store.one(
             "SELECT count(*) n FROM captures WHERE meter_id=? AND artifact<>''", (ident,)

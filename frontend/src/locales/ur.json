@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "گھنٹے میں انتہائی استعمال",
   "Valid readings": "درست ریڈنگز",
   "Last valid reading": "آخری درست ریڈنگ",
+  "Current flow": "موجودہ بہاؤ",
+  "Average over {duration}": "اوسط دورانیہ: {duration}",
   "No valid reading yet": "ابھی تک کوئی درست ریڈنگ نہیں ہے",
   "Plausibility check failed.": "درستی کا جانچ گھڑ گیا۔",
   "The last photo could not be read.": "آخری فوٹو کو نہیں پڑھا جا سکتا۔",

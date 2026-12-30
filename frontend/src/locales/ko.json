@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "1시간 최대 소비량",
   "Valid readings": "유효 검침값",
   "Last valid reading": "최근 유효 검침값",
+  "Current flow": "현재 유량",
+  "Average over {duration}": "{duration} 평균",
   "No valid reading yet": "아직 유효한 검침값이 없습니다",
   "Plausibility check failed.": "타당성 검사가 실패했습니다.",
   "The last photo could not be read.": "최근 사진을 판독할 수 없습니다.",

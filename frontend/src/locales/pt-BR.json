@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Consumo máximo por hora",
   "Valid readings": "Leituras válidas",
   "Last valid reading": "Última leitura válida",
+  "Current flow": "Vazão atual",
+  "Average over {duration}": "Média de {duration}",
   "No valid reading yet": "Ainda não há leitura válida",
   "Plausibility check failed.": "A leitura não passou na verificação de plausibilidade.",
   "The last photo could not be read.": "A última foto não foi lida.",

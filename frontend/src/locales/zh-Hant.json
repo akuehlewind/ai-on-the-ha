@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "每小時最大耗用量",
   "Valid readings": "有效讀數",
   "Last valid reading": "最近一次有效讀數",
+  "Current flow": "目前流量",
+  "Average over {duration}": "{duration}平均值",
   "No valid reading yet": "尚無有效讀數",
   "Plausibility check failed.": "合理性檢查失敗。",
   "The last photo could not be read.": "最後一張照片無法讀取。",

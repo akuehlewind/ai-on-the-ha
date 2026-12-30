@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Maksimal forbrug pr. time",
   "Valid readings": "Gyldige aflæsninger",
   "Last valid reading": "Seneste gyldige aflæsning",
+  "Current flow": "Aktuelt flow",
+  "Average over {duration}": "Gennemsnit over {duration}",
   "No valid reading yet": "Ingen gyldig aflæsning endnu",
   "Plausibility check failed.": "Aflæsningen bestod ikke rimelighedskontrollen.",
   "The last photo could not be read.": "Billedet kunne ikke læses.",

@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Saatlik maksimum tüketim",
   "Valid readings": "Geçerli sayaç değerleri",
   "Last valid reading": "Son geçerli sayaç değeri",
+  "Current flow": "Anlık debi",
+  "Average over {duration}": "{duration} ortalaması",
   "No valid reading yet": "Hâlâ geçerli bir okuma yok",
   "Plausibility check failed.": "Okuma tutarlılık kontrolünden geçemedi.",
   "The last photo could not be read.": "Son fotoğraf okunamadı.",

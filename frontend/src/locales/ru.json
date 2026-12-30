@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Максимальное потребление в час",
   "Valid readings": "Достоверные показания",
   "Last valid reading": "Последнее достоверное показание",
+  "Current flow": "Текущий расход",
+  "Average over {duration}": "Среднее за период: {duration}",
   "No valid reading yet": "Достоверных показаний ещё нет",
   "Plausibility check failed.": "Проверка достоверности не пройдена.",
   "The last photo could not be read.": "Последняя фотография не была прочитана.",

@@ -74,6 +74,21 @@
   font-size: 0.55em;
   color: var(--muted);
 }
+.current-flow {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.current-flow h3 {
+  margin: 0;
+}
+.current-flow p {
+  color: var(--muted);
+}
+.current-reading .current-flow strong {
+  margin-top: 8px;
+  font-size: 24px;
+}
 .usage select,
 .head-actions select {
   font: inherit;

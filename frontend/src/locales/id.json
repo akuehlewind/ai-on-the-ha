@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Konsumsi maksimum per jam",
   "Valid readings": "Pembacaan valid",
   "Last valid reading": "Pembacaan valid terakhir",
+  "Current flow": "Aliran saat ini",
+  "Average over {duration}": "Rata-rata selama {duration}",
   "No valid reading yet": "Belum ada hasil pembacaan yang valid",
   "Plausibility check failed.": "Hasil pembacaan tidak lolos pemeriksaan kewajaran.",
   "The last photo could not be read.": "Foto terakhir tidak dapat dibaca.",

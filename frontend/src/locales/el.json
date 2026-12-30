@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Μέγιστη κατανάλωση ανά ώρα",
   "Valid readings": "Έγκυρες ενδείξεις",
   "Last valid reading": "Τελευταία έγκυρη ένδειξη",
+  "Current flow": "Τρέχουσα ροή",
+  "Average over {duration}": "Μέσος όρος: {duration}",
   "No valid reading yet": "Δεν υπάρχει ακόμη έγκυρη ένδειξη",
   "Plausibility check failed.": "Η ένδειξη απέτυχε στον έλεγχο ευλογοφάνειας.",
   "The last photo could not be read.": "Δεν ήταν δυνατή η ανάγνωση του μετρητή από την τελευταία φωτογραφία.",

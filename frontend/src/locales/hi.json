@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "घंटे में अधिकतम उपयोग",
   "Valid readings": "मान्य रीडिंग",
   "Last valid reading": "आखिरी मान्य रीडिंग",
+  "Current flow": "मौजूदा प्रवाह",
+  "Average over {duration}": "औसत अवधि: {duration}",
   "No valid reading yet": "अभी तक कोई मान्य रीडिंग नहीं है",
   "Plausibility check failed.": "संभावना जांच विफल रही।",
   "The last photo could not be read.": "आखिरी फोटो को पढ़ा नहीं लिया जा सकता था।",

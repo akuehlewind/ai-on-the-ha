@@ -381,6 +381,8 @@
   "Maximum consumption per hour": "Penggunaan maksimum sejam",
   "Valid readings": "Bacaan yang sah",
   "Last valid reading": "Bacaan sah terakhir",
+  "Current flow": "Aliran semasa",
+  "Average over {duration}": "Purata selama {duration}",
   "No valid reading yet": "Belum ada bacaan yang sah",
   "Plausibility check failed.": "Bacaan gagal dalam semakan kemunasabahan.",
   "The last photo could not be read.": "Bacaan meter tidak dapat diperoleh daripada foto terakhir.",

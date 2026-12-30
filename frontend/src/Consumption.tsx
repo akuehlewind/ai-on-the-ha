@@ -22,6 +22,20 @@ const stamp = (date: string) =>
     minute: "2-digit",
   });
 
+function spanText(seconds: number) {
+  const [value, unit] =
+    seconds < 90
+      ? [Math.round(seconds / 5) * 5, "second"]
+      : seconds < 5400
+        ? [Math.round(seconds / 60), "minute"]
+        : [Math.round(seconds / 3600), "hour"];
+  return new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit,
+    unitDisplay: "long",
+  }).format(value);
+}
+
 type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 function ReadingPhoto({
@@ -219,6 +233,19 @@ export function Consumption({
                 ? t("Set initial reading")
                 : t("Correct current reading")}
             </button>
+          )}
+          {meter.flow && (
+            <div className="current-flow">
+              <h3>{t("Current flow")}</h3>
+              <strong>
+                {reading(meter.flow.value)} <small>{meter.flow.unit}</small>
+              </strong>
+              <p>
+                {t("Average over {duration}", {
+                  duration: spanText(meter.flow.seconds),
+                })}
+              </p>
+            </div>
           )}
         </section>
         {meter.last_capture_id ? (

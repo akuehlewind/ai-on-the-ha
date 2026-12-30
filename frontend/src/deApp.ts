@@ -170,6 +170,8 @@ export const deApp: Record<string, string> = {
   "Maximum consumption per hour": "Maximaler Verbrauch pro Stunde",
   "Valid readings": "Gültige Zählerstände",
   "Last valid reading": "Letzter gültiger Zählerstand",
+  "Current flow": "Aktueller Durchfluss",
+  "Average over {duration}": "Durchschnitt über {duration}",
   "No valid reading yet": "Noch kein gültiger Zählerstand",
   "Plausibility check failed.": "Plausibilitätsprüfung fehlgeschlagen.",
   "The last photo could not be read.":
