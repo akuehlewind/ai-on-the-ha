@@ -147,10 +147,16 @@ def registration_transform(
     return matrix
 
 
-def upright_turn(matrix: Transform) -> int:
-    """Clockwise degrees that put the photo as upright as the reference."""
-    turn = -round(degrees(atan2(matrix[1, 0], matrix[0, 0])))
-    return turn if abs(turn) >= MIN_TURN else 0
+def upright_turn(matrix: Transform, previous: int = 0) -> int:
+    """Clockwise degrees that put the photo as upright as the reference.
+
+    Measured angles vary a little, so nearly the same angle counts as the previous one.
+    """
+    turn = -degrees(atan2(matrix[1, 0], matrix[0, 0]))
+    for steady in (previous, 0, 90, 180, -90):
+        if abs((turn - steady + 180) % 360 - 180) < MIN_TURN:
+            return steady
+    return round(turn)
 
 
 def turned(

@@ -299,6 +299,15 @@ class PhotoViewChoice(InputModel):
     photo_view: PhotoView | None
 
 
+class AutomaticView(PhotoView):
+    """The part of the photo that shows the whole meter, as it was found last."""
+
+    revision: int
+    # Size of the photo in the orientation in which it is shown.
+    width: int = Field(ge=1)
+    height: int = Field(ge=1)
+
+
 class MeterOutline(BaseModel):
     outline: PhotoSection | None
 
@@ -425,6 +434,7 @@ class MeterOut(BaseModel):
     latest_analysis_reason: str | None = None
     max_increase_per_hour: str
     photo_view: PhotoView | None = None
+    automatic_view: AutomaticView | None = None
     # Both ends of the scale of a gauge.
     scale: MeterScale | None = None
     id: str
@@ -2156,6 +2166,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         row["flow"] = flow and flow.model_dump()
         if known := gauges.scale(ident, row["profile_revision"]):
             row["scale"] = {"low": known[0].low, "high": known[0].high}
+        row["automatic_view"] = store.one(
+            "SELECT revision,width,height,zoom,x,y FROM automatic_views "
+            "WHERE meter_id=? AND revision=? AND zoom IS NOT NULL",
+            (ident, row["profile_revision"]),
+        )
         row["photo_view"] = store.one("SELECT zoom,x,y FROM photo_views WHERE meter_id=?", (ident,))
         row["capture_count"] = store.one(
             "SELECT count(*) n FROM captures WHERE meter_id=? AND artifact<>''", (ident,)
@@ -2268,6 +2283,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     (target_id, meter_id),
                 )
                 store.db.execute("DELETE FROM photo_views WHERE meter_id=?", (meter_id,))
+                store.db.execute("DELETE FROM automatic_views WHERE meter_id=?", (meter_id,))
                 store.db.execute(
                     "DELETE FROM autonomous_capture_state WHERE meter_id=?", (meter_id,)
                 )
@@ -2889,6 +2905,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "INSERT INTO photo_views VALUES(?,?,?,?)", (meter_id, view.zoom, view.x, view.y)
                 )
         return body
+
+    @app.put(
+        "/api/v1/meters/{meter_id}/automatic-view", status_code=204, dependencies=[Depends(auth)]
+    )
+    def keep_automatic_view(meter_id: str, body: AutomaticView):
+        """Remember the part of the photo that was found, so that it is known next time."""
+        with store.lock, store.db:
+            if item("meters", meter_id, "Meter")["profile_revision"] == body.revision:
+                store.db.execute(
+                    "INSERT INTO automatic_views(meter_id,revision,width,height,zoom,x,y) "
+                    "VALUES(?,?,?,?,?,?,?) ON CONFLICT(meter_id) DO UPDATE SET "
+                    "turn=CASE revision WHEN excluded.revision THEN turn ELSE 0 END,"
+                    "revision=excluded.revision,width=excluded.width,height=excluded.height,"
+                    "zoom=excluded.zoom,x=excluded.x,y=excluded.y",
+                    (meter_id, body.revision, body.width, body.height, body.zoom, body.x, body.y),
+                )
+        return Response(status_code=204)
 
     @app.post("/api/v1/meters/{meter_id}/outline", dependencies=[Depends(auth)])
     def meter_outline(meter_id: str, body: DraftPreview) -> MeterOutline:

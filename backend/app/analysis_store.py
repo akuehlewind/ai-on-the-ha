@@ -54,6 +54,8 @@ class Placement:
     saved_height: int
     matrix: tuple[tuple[float, float, float], tuple[float, float, float]]
     review: bool
+    # Readings and photos follow the camera without the help of a person.
+    automatic: bool
 
 
 class AnalysisStore:
@@ -72,7 +74,9 @@ class AnalysisStore:
         """
         # The photo and its areas are requested together and share one search.
         with self._placement_lock:
-            found = self._placements(meter_id, capture_id, revision, search)
+            found = self._placements(meter_id, capture_id, revision, False)
+            if search and (isinstance(found, str) or not found.automatic):
+                found = self._placements(meter_id, capture_id, revision, True)
         if isinstance(found, str):
             raise AlignmentError(found)
         return found
@@ -111,7 +115,17 @@ class AnalysisStore:
             "WHERE c.id=?",
             (meter_id, revision, capture_id),
         )
-        turn = upright_turn(matrix)
+        known = self.store.one(
+            "SELECT turn FROM automatic_views WHERE meter_id=? AND revision=?", (meter_id, revision)
+        )
+        turn = upright_turn(matrix, known["turn"] if known else 0)
+        if not known or known["turn"] != turn:
+            # The part of the photo that is shown stays as long as it still fits the meter.
+            self.store.execute(
+                "INSERT INTO automatic_views(meter_id,revision,turn) VALUES(?,?,?) "
+                "ON CONFLICT(meter_id) DO UPDATE SET revision=excluded.revision,turn=excluded.turn",
+                (meter_id, revision, turn),
+            )
         # A photo is turned first and then mirrored, which reverses the direction.
         rotation = saved["degrees"] + (-turn if saved["mirrored"] else turn)
         rotation = (rotation + 180) % 360 - 180
@@ -129,6 +143,7 @@ class AnalysisStore:
             saved_width=frame.image.width,
             saved_height=frame.image.height,
             matrix=(first, second),
+            automatic=frame.auto_register,
             review=search
             and bool(
                 (turn and not frame.auto_register) or (not follows and distance > smallest / 4)

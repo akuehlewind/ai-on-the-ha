@@ -3915,6 +3915,65 @@
         }
       }
     },
+    "/api/v1/meters/{meter_id}/automatic-view": {
+      "put": {
+        "summary": "Keep Automatic View",
+        "description": "Remember the part of the photo that was found, so that it is known next time.",
+        "operationId": "keep_automatic_view_api_v1_meters__meter_id__automatic_view_put",
+        "parameters": [
+          {
+            "name": "meter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meter Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomaticView"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/meters/{meter_id}/outline": {
       "post": {
         "summary": "Meter Outline",
@@ -4765,6 +4824,54 @@
           "uncertain_places"
         ],
         "title": "AreaSuggestions"
+      },
+      "AutomaticView": {
+        "properties": {
+          "zoom": {
+            "type": "number",
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Zoom"
+          },
+          "x": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": -10000.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": -10000.0,
+            "title": "Y"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Height"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zoom",
+          "x",
+          "y",
+          "revision",
+          "width",
+          "height"
+        ],
+        "title": "AutomaticView",
+        "description": "The part of the photo that shows the whole meter, as it was found last."
       },
       "BaselineEdit": {
         "properties": {
@@ -6761,6 +6868,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PhotoView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "automatic_view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomaticView"
               },
               {
                 "type": "null"

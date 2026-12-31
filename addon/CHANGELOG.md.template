@@ -13,6 +13,7 @@
 - In the overview, the label of a chart now appears at the selected bar instead of always in the middle.
 - The lines in the consumption charts now show their value, for example 50 L and 100 L.
 - Opening the settings of a counter now takes a new photo if the latest one is older than 30 seconds. This photo creates no reading.
+- The app remembers which part of the photo it shows for each meter. Photos appear in place right away and no longer turn or zoom when a page is opened or refreshed. The part changes only when the camera or the meter has really moved.
 - The preview and the button that saves the meter settings are now above the photo, next to the current camera. **Replace camera** is below the photo. During the first setup, the button says that it starts the automatic reading.
 - **Valid readings** shows the current reading only once, with the time of the latest photo that confirmed it.
 - The list of valid readings shows the 20 newest entries. "Show older" adds more below instead of switching pages.

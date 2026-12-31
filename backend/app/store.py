@@ -134,6 +134,11 @@ class Store:
                     baseline_value TEXT, baseline_at TEXT, last_capture_id TEXT,
                     last_capture_at TEXT
                 );
+                CREATE TABLE IF NOT EXISTS automatic_views(
+                    meter_id TEXT PRIMARY KEY REFERENCES meters(id) ON DELETE CASCADE,
+                    revision INTEGER NOT NULL, turn INTEGER NOT NULL DEFAULT 0,
+                    width INTEGER, height INTEGER, zoom REAL, x INTEGER, y INTEGER
+                );
                 CREATE TABLE IF NOT EXISTS photo_views(
                     meter_id TEXT PRIMARY KEY REFERENCES meters(id) ON DELETE CASCADE,
                     zoom REAL NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL

@@ -145,3 +145,30 @@ def test_another_picture_stays_as_it_is(client):
         assert placement(client, meter, taken["id"], search=search).status_code == 422
     image = client.get(f"/api/v1/captures/{taken['id']}/image").content
     assert Image.open(BytesIO(image)).size == (800, 600)
+
+
+def section(client):
+    return client.get("/api/v1/meters").json()["items"][0]["automatic_view"]
+
+
+def test_the_angle_and_the_section_survive_a_restart(tmp_path):
+    settings = Settings(data_dir=tmp_path, api_token="test", worker_enabled=False)
+    headers = {"Authorization": "Bearer test"}
+    regions, _ = suggest_regions(photo(0))
+    view = {"revision": 1, "width": 800, "height": 600, "zoom": 1.2, "x": 3, "y": -4}
+    with TestClient(create_app(settings), headers=headers) as client:
+        meter, path = set_up(client, METER, photo(0), regions, auto_register=True)
+        client.put(path + "/automatic-view", json={**view, "revision": 2}).raise_for_status()
+        assert section(client) is None
+        client.put(path + "/automatic-view", json=view).raise_for_status()
+        turned = upload(client, path, photo(25))
+        assert placement(client, meter, turned["id"]).json()["turn"] == -25
+    with TestClient(create_app(settings), headers=headers) as client:
+        assert section(client) == view
+        # Two degrees are within what a measurement can be off.
+        nearly = upload(client, path, photo(27))
+        assert placement(client, meter, nearly["id"]).json()["turn"] == -25
+        # Nearly upside down is shown as upside down, without dark corners.
+        moved = upload(client, path, photo(178))
+        place = placement(client, meter, moved["id"]).json()
+        assert (abs(place["turn"]), place["width"], place["height"]) == (180, 800, 600)

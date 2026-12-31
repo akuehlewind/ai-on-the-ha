@@ -491,9 +491,14 @@ def test_replace_meter_camera_preserves_history_and_requires_fresh_calibration(t
             store.execute(
                 "INSERT INTO autonomous_capture_state VALUES(?,?)", (meter_id, "old-frame")
             )
+            view = {"revision": 1, "width": 320, "height": 240, "zoom": 1.5, "x": 0, "y": 0}
+            client.put(path + "/automatic-view", json=view).raise_for_status()
+            assert client.get("/api/v1/meters").json()["items"][0]["automatic_view"] == view
             response = client.post(path + "/camera", json=request)
             assert response.status_code == 200, response.json()
             replaced = response.json()
+            assert replaced["automatic_view"] is None
+            assert not store.one("SELECT 1 FROM automatic_views")
             assert replaced["id"] == meter_id and replaced["device_id"] == target_id
             assert replaced["baseline_id"] == baseline["id"] and replaced["baseline_value"] == "123"
             assert replaced["interval_seconds"] == 60 and replaced["name"] == meter["name"]

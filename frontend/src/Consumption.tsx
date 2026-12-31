@@ -8,11 +8,15 @@ import { UsageChart, UsagePeriodControls, useUsagePeriod } from "./UsageChart";
 import { locale, t, reading } from "./i18n";
 import {
   followView,
+  knownView,
   limitView,
   stageRatio,
+  steadyTransform,
+  steadyView,
   surfaceStyle,
-  viewOfMeter,
   wholePhoto,
+  type KnownView,
+  type PhotoView,
 } from "./photoView";
 import type { components } from "./generated-api";
 type Schema = components["schemas"];
@@ -41,6 +45,7 @@ function spanText(seconds: number) {
 
 type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
 
+const lastTransforms = new Map<string, number[][]>();
 const clamp = (value: number, most: number) =>
   Math.round(Math.max(0, Math.min(most, value)));
 
@@ -120,7 +125,15 @@ function ReadingPhoto({
             };
           })
         : profile.regions;
-      setPlaced(place);
+      if (place?.turn) {
+        const key = [meter.id, profile.revision, place.turn].join("/");
+        const matrix = steadyTransform(place.matrix, lastTransforms.get(key), {
+          width: place.saved_width,
+          height: place.saved_height,
+        });
+        lastTransforms.set(key, matrix);
+        setPlaced({ ...place, matrix: matrix as typeof place.matrix });
+      } else setPlaced(undefined);
       if (!meter.photo_view)
         void api<Schema["MeterOutline"]>(`/meters/${meter.id}/outline`, {
           ...options,
@@ -157,6 +170,18 @@ function ReadingPhoto({
       });
     return () => controller.abort();
   }, [api, captureId, meter.id, revision]);
+  // The known part of the first photo is shown at once and checked in the background.
+  const known = size && !state ? knownView(meter, revision, size) : undefined;
+  const [found, setFound] = useState<PhotoView>();
+  useEffect(() => {
+    if (!size || !fit || meter.photo_view) return;
+    const keep = (body: KnownView) =>
+      void api(`/meters/${meter.id}/automatic-view`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      }).catch(() => undefined);
+    setFound(steadyView(meter, revision, fit.outline, fit.areas, size, keep));
+  }, [size, fit]);
   const view =
     size &&
     (meter.photo_view
@@ -168,10 +193,19 @@ function ReadingPhoto({
             size,
           )
         : limitView(meter.photo_view, size)
-      : fit && viewOfMeter(fit.outline, fit.areas, size));
+      : fit === undefined
+        ? known
+        : fit && found);
   // The camera may have been turned since the view was chosen.
-  const waiting = !!size && (meter.photo_view ? !areasDone : fit === undefined);
-  const ready = !!size && areasDone && !waiting;
+  // Nothing is shown before its place is known, so that the photo never jumps.
+  const waiting =
+    !size ||
+    (meter.photo_view
+      ? !areasDone
+      : fit === undefined
+        ? !known || !areasDone
+        : !!fit && !found);
+  const ready = areasDone && !waiting;
   useEffect(() => {
     if (ready) onReady?.();
   }, [ready]);

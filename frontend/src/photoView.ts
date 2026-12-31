@@ -137,3 +137,72 @@ export function inverse([[a, b, x], [c, d, y]]: Transform): Transform {
     [-c / area, a / area, (c * x - a * y) / area],
   ];
 }
+
+export type KnownView = PhotoView & PhotoSize & { revision: number };
+const knownViews = new Map<string, KnownView>();
+
+/** The automatic view of a meter as it was found last, if it fits the photo. */
+export function knownView(
+  meter: { id: string; automatic_view?: KnownView | null },
+  revision: number,
+  size: PhotoSize,
+): PhotoView | undefined {
+  const known = [knownViews.get(meter.id), meter.automatic_view].find(
+    (view) => view?.revision === revision,
+  );
+  return known?.width === size.width && known.height === size.height
+    ? { zoom: known.zoom, x: known.x, y: known.y }
+    : undefined;
+}
+
+/** Keep the known view. Only a meter that really lies elsewhere gets another one. */
+export function steadyView(
+  meter: { id: string; automatic_view?: KnownView | null },
+  revision: number,
+  outline: Box | null,
+  areas: Box[],
+  size: PhotoSize,
+  keep: (view: KnownView) => void,
+): PhotoView {
+  const known = knownView(meter, revision, size);
+  const found = viewOfMeter(outline, areas, size);
+  // A meter that was not recognized, for example in a blurred photo, says nothing new.
+  if (!outline) return known ?? found;
+  const visible = fittedHeight(size) / found.zoom;
+  if (
+    known &&
+    Math.abs(known.zoom / found.zoom - 1) < 0.06 &&
+    Math.hypot(known.x - found.x, known.y - found.y) < 0.04 * visible
+  )
+    return known;
+  const view = roundView(found);
+  const next = { ...view, revision, width: size.width, height: size.height };
+  knownViews.set(meter.id, next);
+  keep(next);
+  return view;
+}
+
+/** The same transform as before, unless the meter has really moved. */
+export function steadyTransform(
+  matrix: Transform,
+  last: Transform | undefined,
+  size: PhotoSize,
+): Transform {
+  const place = ([[a, b, x], [c, d, y]]: Transform, px: number, py: number) => [
+    a * px + b * py + x,
+    c * px + d * py + y,
+  ];
+  const near =
+    last &&
+    [
+      [0, 0],
+      [size.width, 0],
+      [0, size.height],
+      [size.width, size.height],
+    ].every(([px, py]) => {
+      const [x, y] = place(matrix, px, py);
+      const [u, v] = place(last, px, py);
+      return Math.hypot(x - u, y - v) < 0.02 * size.width;
+    });
+  return near ? last : matrix;
+}
