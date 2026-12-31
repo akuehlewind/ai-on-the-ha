@@ -12,7 +12,7 @@ from backend.recognition.gauge import face, labels, reader
 from backend.recognition.gauge.labels import CHARACTERS, LabelReader, Text
 from backend.recognition.gauge.needle import BINS, DISTANCES
 from backend.recognition.gauge.proposal import propose, upright
-from backend.recognition.gauge.scale import Mark, Scale
+from backend.recognition.gauge.scale import Mark, Scale, difference
 from backend.simulator.gauges import GAUGES, NEEDLE_HEIGHT, PRESSURE, Gauge, photograph, point
 from backend.simulator.photo import (
     CONDITIONS,
@@ -357,6 +357,32 @@ def test_a_low_axis_gives_values_in_later_photos():
         result = reader.read(later, photo, found.scales[0], found.needle)
         assert result.value is not None
         assert error(gauge, result.value, value) < 0.02
+
+
+@pytest.mark.parametrize("condition", ["clear", "seen from the side"])
+@pytest.mark.parametrize(
+    ("name", "values"),
+    [
+        ("ammeter", (25.2, 27.2, 34.8)),
+        ("pressure 0-360 bar", (108, 237.6)),
+        ("two scales", (4.2,)),
+        ("thermometer 0-120", (98.4,)),
+    ],
+)
+def test_letters_beside_the_needle_do_not_turn_it(name, values, condition):
+    gauge, shot = GAUGES[name], CONDITIONS[condition]
+    axis, height = (MIDDLE + gauge.pivot[0], MIDDLE + gauge.pivot[1], 1), NEEDLE_HEIGHT
+    for value in values:
+        photo = photograph(gauge, value, shot)
+        found = propose(photo, DrawnLabels(gauge, shot))
+        assert found.needle is not None
+        near, tip = (
+            view(shot, height) @ place
+            for place in (axis, (*point(gauge, gauge.angle(value), 300), 1))
+        )
+        across, down = tip[:2] / tip[2] - near[:2] / near[2]
+        true = np.degrees(np.arctan2(across, -down))
+        assert abs(difference(found.needle, true)) < 0.4
 
 
 def test_missing_numbers_and_signs_are_completed():

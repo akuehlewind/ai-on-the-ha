@@ -132,9 +132,44 @@ def straight(strip: Pixels, angle: float, usable: Pixels | None = None) -> float
         if used.sum() < 8:
             break
         slope, start = np.polyfit(DISTANCES[used], sideways[used], 1, w=np.sqrt(weight[used]))
+    if usable is None:
+        slope, start = beside_print(part, slope, start)
     correction = float(np.degrees(slope + start))
     base = middle * 360 / BINS
     return (base + max(-5.0, min(5.0, correction))) % 360
+
+
+def beside_print(part: Pixels, slope: float, start: float) -> tuple[float, float]:
+    """Follow the needle again without letters that stand close to it and pull the line aside."""
+    rings = np.arange(RINGS)
+    steps = np.arange(-REACH, REACH + 1)[:, None]
+    for _ in range(4):
+        line = np.degrees(slope + start / DISTANCES) * BINS / 360
+        # In each ring, take only the unbroken stroke that the line touches.
+        beside = np.abs(steps - line)
+        at = np.where(beside <= 2, part, 0).argmax(axis=0)
+        top = part[at, rings]
+        lit = part > 0.5 * top
+        apart = steps - steps[at, 0]
+        after = np.logical_and.accumulate(lit | (apart < 0), axis=0) & (apart >= 0)
+        before = np.logical_and.accumulate((lit | (apart > 0))[::-1], axis=0)[::-1] & (apart <= 0)
+        stroke = part * (after | before)
+        weight = stroke.sum(axis=0)
+        width = (stroke > 0).sum(axis=0) * DISTANCES
+        clear = (DISTANCES > 0.25) & (DISTANCES <= 1) & (top > 0)
+        if clear.sum() < 8:
+            break
+        # A letter that touches the needle makes it look wider there.
+        clear &= width <= 1.4 * np.median(width[clear]) + 0.5
+        clear &= top > 0.3 * np.median(top[clear])
+        if clear.sum() < 8:
+            break
+        offsets = (stroke * steps).sum(axis=0) / np.maximum(weight, 1e-6)
+        sideways = np.radians(offsets * 360 / BINS) * DISTANCES
+        away = np.abs(sideways - slope * DISTANCES - start)
+        clear &= away <= max(0.004, 2.5 * float(np.median(away[clear])))
+        slope, start = np.polyfit(DISTANCES[clear], sideways[clear], 1)
+    return float(slope), float(start)
 
 
 def search(strip: Pixels, near: float | None = None, within: float = 8) -> Direction | None:
