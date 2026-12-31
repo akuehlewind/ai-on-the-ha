@@ -6,7 +6,7 @@
 2. Choose **Set up a new camera over USB** for a new ESP32 camera. Check first that your board matches the picture. Installing erases the board. Connect it with a USB data cable to the computer that runs the browser. USB access needs Chrome or Edge and an HTTPS connection. Without it, download the firmware and follow the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#install-without-usb-access-in-the-browser).
 3. Enter your 2.4 GHz Wi-Fi details and build the firmware. The first build downloads its tools and can take a long time on a small system. Keep downloaded firmware private because it contains your Wi-Fi password.
 4. Wait for the test photo. Adjust the camera until the whole register is sharp and completely visible, including every dial, then choose **Use photo and mark reading areas**. If a dial is cut off at the edge of the photo, the decimal places of the reading can be wrong.
-5. The app turns the photo upright, finds the digits and dials and shows the detected values. Compare them and the decimal point with your meter, then choose **Save settings**. This starts automatic reading every five minutes. You can change the capture interval at any time.
+5. The app turns the photo upright, finds the digits and dials and shows the detected values. Compare them and the decimal point with your meter, then choose **Looks right, start reading**. This starts automatic reading every five minutes. You can change the capture interval at any time.
 
 Compare the readings with your meter during the first days. If a photo cannot be read, no reading is recorded from it.
 

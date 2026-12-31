@@ -96,6 +96,7 @@ export function GaugeSetup({
   trial,
   light,
   photoAction,
+  replaceCamera,
   photoWait,
   capturing,
   connected,
@@ -123,6 +124,7 @@ export function GaugeSetup({
   trial: { id?: string; url?: string; dirty: boolean; ready: boolean };
   light: ReactNode;
   photoAction: ReactNode;
+  replaceCamera: ReactNode;
   photoWait: string;
   /** While a new photo is taken, not a trial photo. */
   capturing: boolean;
@@ -405,313 +407,8 @@ export function GaugeSetup({
     </div>
   );
   return (
-    <div className="workspace-grid calibration-grid">
-      <section className="panel image-panel">
-        <div className="reference-head" data-capture-id={photo}>
-          <div className="reference-summary">
-            <strong>{t("Photo")}</strong>
-            {trial.url ? (
-              <span>{t("Trial photo, not saved yet")}</span>
-            ) : (
-              taken && <span>{new Date(taken).toLocaleString(locale)}</span>
-            )}
-          </div>
-          {photo && photoAction}
-        </div>
-        {photo ? (
-          <>
-            <Frame
-              width={size?.width ?? 1}
-              height={size?.height ?? 1}
-              drawing={false}
-              onDraw={() => undefined}
-              view={zoom}
-              onView={setZoom}
-              animated
-              overlay={progress}
-            >
-              {trial.url ? (
-                <img src={trial.url} alt={t("Trial photo")} draggable={false} />
-              ) : (
-                <Photo
-                  path={`/captures/${photo}/image?rotation=${rotation}`}
-                  load={api}
-                  showStatus={!wait}
-                  onFailed={onShown}
-                  onSize={(next) => {
-                    setSize(next);
-                    onShown();
-                  }}
-                />
-              )}
-              {draft && size && !searching && (
-                <GaugeOverlay
-                  scale={draft}
-                  needle={current ? result?.needle : undefined}
-                  {...size}
-                  disabled={busy || !!wait}
-                  change={edit}
-                />
-              )}
-            </Frame>
-            <div className="photo-adjustment-row">
-              <div
-                className="mirror-toggles"
-                role="group"
-                aria-label={t("Orientation")}
-              >
-                <RotatePhoto
-                  angle={rotation}
-                  disabled={busy || !!wait || !size}
-                  change={(angle) => {
-                    if (!size) return false;
-                    if (draft) {
-                      edit(turnScale(draft, 1, size));
-                      setAdjusted(adjusted);
-                    }
-                    if (found)
-                      setFound({
-                        ...found,
-                        scales: found.scales.map((option) =>
-                          turnScale(option, 1, size),
-                        ),
-                      });
-                    setSize({ width: size.height, height: size.width });
-                    setZoom(wholePhoto);
-                    turn(angle);
-                    onChange();
-                    return true;
-                  }}
-                />
-              </div>
-              {size && (
-                <PhotoZoom
-                  zoom={zoom.zoom}
-                  change={(next) =>
-                    setZoom(limitView({ ...zoom, zoom: next }, size))
-                  }
-                />
-              )}
-            </div>
-          </>
-        ) : (
-          <div className="image-placeholder">
-            {!photoWait && !revision && (
-              <>
-                <div className="placeholder-icon">
-                  <ImagePlus size="1.5rem" />
-                </div>
-                <b>
-                  {t(
-                    connected
-                      ? "No camera photo yet"
-                      : "Connect a camera first",
-                  )}
-                </b>
-              </>
-            )}
-            {progress}
-            {!photoWait && photoAction}
-          </div>
-        )}
-      </section>
-      <aside className="camera-inspector">
-        <div className="camera-tabs" role="group" aria-label={t("Switch view")}>
-          <h2>
-            <button
-              type="button"
-              aria-pressed={!lightMode}
-              onClick={() => setLightMode(false)}
-            >
-              {t("Scale")}
-            </button>
-          </h2>
-          <button
-            type="button"
-            aria-pressed={lightMode}
-            onClick={() => setLightMode(true)}
-          >
-            {t("Light and picture")}
-          </button>
-        </div>
-        <div hidden={!lightMode}>{light}</div>
-        <div hidden={lightMode} className="gauge-fields">
-          {!draft && !status && connected && (
-            <section className="area-detection-intro">
-              <p role={unreachable ? "status" : undefined}>
-                {t(
-                  unreachable ||
-                    "The app takes a photo, turns it upright and reads the meter. This takes a moment.",
-                )}
-              </p>
-            </section>
-          )}
-          {draft && (
-            <>
-              {search === "empty" || search === "failed" ? (
-                <p role="status" className="area-review-status warning">
-                  {t(
-                    "The numbers could not be read. In the photo, move the points to the center of the needle and to the start and end of the scale.",
-                  )}
-                </p>
-              ) : null}
-              {unitOpen && (found?.scales.length ?? 0) > 1 && (
-                <SelectField
-                  label={t("Which scale should be read?")}
-                  isDisabled={busy || !!wait}
-                  value={chosen}
-                  options={found!.scales.map((option, at) => ({
-                    id: String(at),
-                    label: range(option),
-                  }))}
-                  change={(at) => {
-                    setChosen(at);
-                    setValue("");
-                    // The other scale has another unit.
-                    ownUnit.current = true;
-                    setUnit(undefined);
-                    edit(toDraft(found!.scales[Number(at)]));
-                    setAdjusted(false);
-                  }}
-                />
-              )}
-              <div className="gauge-ends">
-                <InputField
-                  label={t("Start of the scale")}
-                  inputMode="text"
-                  dir="ltr"
-                  disabled={!!wait}
-                  value={draft.marks[0].text}
-                  onChange={(event) => setMark(0, event.target.value)}
-                />
-                <InputField
-                  label={t("End of the scale")}
-                  inputMode="text"
-                  dir="ltr"
-                  disabled={!!wait}
-                  value={draft.marks[last].text}
-                  onChange={(event) => setMark(last, event.target.value)}
-                />
-              </div>
-              {unitOpen && (
-                <SelectField
-                  label={t("Unit")}
-                  isDisabled={busy || !!wait}
-                  value={unit === undefined ? "" : unit || "unitless"}
-                  options={[
-                    { id: "unitless", label: t("No unit") },
-                    ...new Set([
-                      ...gaugeUnits,
-                      ...(meter.unit ? [meter.unit] : []),
-                    ]),
-                  ]}
-                  change={(next) => {
-                    ownUnit.current = true;
-                    setUnit(next === "unitless" ? "" : next);
-                    onChange();
-                  }}
-                />
-              )}
-              <section className="area-suggestion-review">
-                <h3>{t("Does this look right?")}</h3>
-                {wait || checking ? (
-                  <BusyStatus label={t(wait || "Recognizing…")} />
-                ) : (
-                  detected || (
-                    <p className="area-review-status warning">
-                      {t("Not readable")}
-                    </p>
-                  )
-                )}
-                <p>
-                  {t(
-                    "Compare the value with the photo. If it is wrong, enter the correct one.",
-                  )}
-                </p>
-                <InputField
-                  label={t("Value shown in the photo")}
-                  inputMode="text"
-                  dir="ltr"
-                  disabled={!!wait}
-                  value={value}
-                  onChange={(event) => {
-                    setValue(event.target.value);
-                    editedRef.current = true;
-                    onChange();
-                  }}
-                />
-              </section>
-              {(adjusted || search === "empty" || search === "failed") && (
-                <section className="gauge-marks">
-                  <h3>{t("More numbers on the scale")}</h3>
-                  <p>
-                    {t("Needed only if the numbers are not evenly spaced.")}
-                  </p>
-                  {draft.marks.map(
-                    (mark, at) =>
-                      at % last > 0 && (
-                        <div className="gauge-mark-row" key={at}>
-                          <InputField
-                            label={t("Position {value}", {
-                              value: at + 1,
-                            })}
-                            inputMode="text"
-                            dir="ltr"
-                            disabled={!!wait}
-                            value={mark.text}
-                            onChange={(event) =>
-                              setMark(at, event.target.value)
-                            }
-                          />
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            disabled={!!wait}
-                            aria-label={t("Remove {value}", {
-                              value: mark.text || "?",
-                            })}
-                            onClick={() =>
-                              edit({
-                                ...draft,
-                                marks: draft.marks.filter(
-                                  (_, index) => index !== at,
-                                ),
-                              })
-                            }
-                          >
-                            <X size="1.0625rem" aria-hidden="true" />
-                          </button>
-                        </div>
-                      ),
-                  )}
-                  <button
-                    type="button"
-                    className="button secondary small"
-                    disabled={!!wait || draft.marks.length >= 40}
-                    onClick={() => edit(addMark(draft))}
-                  >
-                    <Plus size="1rem" aria-hidden="true" />
-                    {t("Add number")}
-                  </button>
-                </section>
-              )}
-              <button
-                type="button"
-                className="button secondary small"
-                disabled={!!wait || !connected}
-                onClick={() => {
-                  editedRef.current = false;
-                  ownScale.current = false;
-                  setWanted(wanted + 1);
-                }}
-              >
-                {t("Detect the scale again")}
-              </button>
-            </>
-          )}
-        </div>
-      </aside>
-      <div className="calibration-footer">
+    <>
+      <section className="next-step">
         {saving || wait || checking ? (
           <BusyStatus
             label={t(saving ? "Saving settings…" : wait || "Recognizing…")}
@@ -751,9 +448,325 @@ export function GaugeSetup({
             setPhoto(saved.capture_id);
           }}
         >
-          {t("Save settings")}
+          {t(revision ? "Save settings" : "Looks right, start reading")}
         </button>
+      </section>
+      <div className="workspace-grid calibration-grid">
+        <section className="panel image-panel">
+          <div className="reference-head" data-capture-id={photo}>
+            <div className="reference-summary">
+              <strong>{t("Photo")}</strong>
+              {trial.url ? (
+                <span>{t("Trial photo, not saved yet")}</span>
+              ) : (
+                taken && <span>{new Date(taken).toLocaleString(locale)}</span>
+              )}
+            </div>
+            {photo && photoAction}
+          </div>
+          {photo ? (
+            <>
+              <Frame
+                width={size?.width ?? 1}
+                height={size?.height ?? 1}
+                drawing={false}
+                onDraw={() => undefined}
+                view={zoom}
+                onView={setZoom}
+                animated
+                overlay={progress}
+              >
+                {trial.url ? (
+                  <img
+                    src={trial.url}
+                    alt={t("Trial photo")}
+                    draggable={false}
+                  />
+                ) : (
+                  <Photo
+                    path={`/captures/${photo}/image?rotation=${rotation}`}
+                    load={api}
+                    showStatus={!wait}
+                    onFailed={onShown}
+                    onSize={(next) => {
+                      setSize(next);
+                      onShown();
+                    }}
+                  />
+                )}
+                {draft && size && !searching && (
+                  <GaugeOverlay
+                    scale={draft}
+                    needle={current ? result?.needle : undefined}
+                    {...size}
+                    disabled={busy || !!wait}
+                    change={edit}
+                  />
+                )}
+              </Frame>
+              <div className="photo-adjustment-row">
+                <div
+                  className="mirror-toggles"
+                  role="group"
+                  aria-label={t("Orientation")}
+                >
+                  <RotatePhoto
+                    angle={rotation}
+                    disabled={busy || !!wait || !size}
+                    change={(angle) => {
+                      if (!size) return false;
+                      if (draft) {
+                        edit(turnScale(draft, 1, size));
+                        setAdjusted(adjusted);
+                      }
+                      if (found)
+                        setFound({
+                          ...found,
+                          scales: found.scales.map((option) =>
+                            turnScale(option, 1, size),
+                          ),
+                        });
+                      setSize({ width: size.height, height: size.width });
+                      setZoom(wholePhoto);
+                      turn(angle);
+                      onChange();
+                      return true;
+                    }}
+                  />
+                </div>
+                {size && (
+                  <PhotoZoom
+                    zoom={zoom.zoom}
+                    change={(next) =>
+                      setZoom(limitView({ ...zoom, zoom: next }, size))
+                    }
+                  />
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="image-placeholder">
+              {!photoWait && !revision && (
+                <>
+                  <div className="placeholder-icon">
+                    <ImagePlus size="1.5rem" />
+                  </div>
+                  <b>
+                    {t(
+                      connected
+                        ? "No camera photo yet"
+                        : "Connect a camera first",
+                    )}
+                  </b>
+                </>
+              )}
+              {progress}
+              {!photoWait && photoAction}
+            </div>
+          )}
+          {connected && <div className="photo-caption">{replaceCamera}</div>}
+        </section>
+        <aside className="camera-inspector">
+          <div
+            className="camera-tabs"
+            role="group"
+            aria-label={t("Switch view")}
+          >
+            <h2>
+              <button
+                type="button"
+                aria-pressed={!lightMode}
+                onClick={() => setLightMode(false)}
+              >
+                {t("Scale")}
+              </button>
+            </h2>
+            <button
+              type="button"
+              aria-pressed={lightMode}
+              onClick={() => setLightMode(true)}
+            >
+              {t("Light and picture")}
+            </button>
+          </div>
+          <div hidden={!lightMode}>{light}</div>
+          <div hidden={lightMode} className="gauge-fields">
+            {!draft && !status && connected && (
+              <section className="area-detection-intro">
+                <p role={unreachable ? "status" : undefined}>
+                  {t(
+                    unreachable ||
+                      "The app takes a photo, turns it upright and reads the meter. This takes a moment.",
+                  )}
+                </p>
+              </section>
+            )}
+            {draft && (
+              <>
+                {search === "empty" || search === "failed" ? (
+                  <p role="status" className="area-review-status warning">
+                    {t(
+                      "The numbers could not be read. In the photo, move the points to the center of the needle and to the start and end of the scale.",
+                    )}
+                  </p>
+                ) : null}
+                {unitOpen && (found?.scales.length ?? 0) > 1 && (
+                  <SelectField
+                    label={t("Which scale should be read?")}
+                    isDisabled={busy || !!wait}
+                    value={chosen}
+                    options={found!.scales.map((option, at) => ({
+                      id: String(at),
+                      label: range(option),
+                    }))}
+                    change={(at) => {
+                      setChosen(at);
+                      setValue("");
+                      // The other scale has another unit.
+                      ownUnit.current = true;
+                      setUnit(undefined);
+                      edit(toDraft(found!.scales[Number(at)]));
+                      setAdjusted(false);
+                    }}
+                  />
+                )}
+                <div className="gauge-ends">
+                  <InputField
+                    label={t("Start of the scale")}
+                    inputMode="text"
+                    dir="ltr"
+                    disabled={!!wait}
+                    value={draft.marks[0].text}
+                    onChange={(event) => setMark(0, event.target.value)}
+                  />
+                  <InputField
+                    label={t("End of the scale")}
+                    inputMode="text"
+                    dir="ltr"
+                    disabled={!!wait}
+                    value={draft.marks[last].text}
+                    onChange={(event) => setMark(last, event.target.value)}
+                  />
+                </div>
+                {unitOpen && (
+                  <SelectField
+                    label={t("Unit")}
+                    isDisabled={busy || !!wait}
+                    value={unit === undefined ? "" : unit || "unitless"}
+                    options={[
+                      { id: "unitless", label: t("No unit") },
+                      ...new Set([
+                        ...gaugeUnits,
+                        ...(meter.unit ? [meter.unit] : []),
+                      ]),
+                    ]}
+                    change={(next) => {
+                      ownUnit.current = true;
+                      setUnit(next === "unitless" ? "" : next);
+                      onChange();
+                    }}
+                  />
+                )}
+                <section className="area-suggestion-review">
+                  <h3>{t("Does this look right?")}</h3>
+                  {wait || checking ? (
+                    <BusyStatus label={t(wait || "Recognizing…")} />
+                  ) : (
+                    detected || (
+                      <p className="area-review-status warning">
+                        {t("Not readable")}
+                      </p>
+                    )
+                  )}
+                  <p>
+                    {t(
+                      "Compare the value with the photo. If it is wrong, enter the correct one.",
+                    )}
+                  </p>
+                  <InputField
+                    label={t("Value shown in the photo")}
+                    inputMode="text"
+                    dir="ltr"
+                    disabled={!!wait}
+                    value={value}
+                    onChange={(event) => {
+                      setValue(event.target.value);
+                      editedRef.current = true;
+                      onChange();
+                    }}
+                  />
+                </section>
+                {(adjusted || search === "empty" || search === "failed") && (
+                  <section className="gauge-marks">
+                    <h3>{t("More numbers on the scale")}</h3>
+                    <p>
+                      {t("Needed only if the numbers are not evenly spaced.")}
+                    </p>
+                    {draft.marks.map(
+                      (mark, at) =>
+                        at % last > 0 && (
+                          <div className="gauge-mark-row" key={at}>
+                            <InputField
+                              label={t("Position {value}", {
+                                value: at + 1,
+                              })}
+                              inputMode="text"
+                              dir="ltr"
+                              disabled={!!wait}
+                              value={mark.text}
+                              onChange={(event) =>
+                                setMark(at, event.target.value)
+                              }
+                            />
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              disabled={!!wait}
+                              aria-label={t("Remove {value}", {
+                                value: mark.text || "?",
+                              })}
+                              onClick={() =>
+                                edit({
+                                  ...draft,
+                                  marks: draft.marks.filter(
+                                    (_, index) => index !== at,
+                                  ),
+                                })
+                              }
+                            >
+                              <X size="1.0625rem" aria-hidden="true" />
+                            </button>
+                          </div>
+                        ),
+                    )}
+                    <button
+                      type="button"
+                      className="button secondary small"
+                      disabled={!!wait || draft.marks.length >= 40}
+                      onClick={() => edit(addMark(draft))}
+                    >
+                      <Plus size="1rem" aria-hidden="true" />
+                      {t("Add number")}
+                    </button>
+                  </section>
+                )}
+                <button
+                  type="button"
+                  className="button secondary small"
+                  disabled={!!wait || !connected}
+                  onClick={() => {
+                    editedRef.current = false;
+                    ownScale.current = false;
+                    setWanted(wanted + 1);
+                  }}
+                >
+                  {t("Detect the scale again")}
+                </button>
+              </>
+            )}
+          </div>
+        </aside>
       </div>
-    </div>
+    </>
   );
 }

@@ -61,7 +61,7 @@ Choose **Gauge with a needle** for a round instrument with a scale whose value r
 2. The first photo is turned upright, and the app looks for the numbers, the unit and the needle. If a dial has two scales, choose the one you want to read and its unit.
 3. Compare the value with the photo. If it is wrong, check the start and the end of the scale, or drag their points and the center of the needle in the photo. You can also enter the value that the needle shows. The app then knows which end of the needle is the tip.
 4. If the numbers are not evenly spaced, enter the value that the needle shows or change the scale. **More numbers on the scale** then appears, and you can add the missing ones.
-5. Choose **Save settings**. Automatic reading starts, and the photo becomes the reference for all later ones.
+5. Choose **Looks right, start reading**. Automatic reading starts, and the photo becomes the reference for all later ones.
 
 The app reads about a hundredth of the scale. It compares every new photo with the reference, so small movements of the camera do not matter. If the dial or the needle is not clear, it stores no value. A change of more than a quarter of the scale counts only after a second scheduled photo confirms it, so a short interval suits values that change quickly. After a larger movement of the camera, set up the scale again on a new photo.
 
@@ -79,7 +79,7 @@ Set **Maximum increase per hour** in meter settings to suit the device. A decrea
 
 Keep every dial completely inside the photo. If a dial is cut off at the edge of the photo, the decimal places of the reading can be wrong.
 
-After pairing, open the settings of the meter. On first setup the app takes a photo, turns it upright and shows the detected value above each digit and dial. Digits have turquoise frames and dials have yellow ones. Compare the values and the decimal point with your meter, then choose **Save settings**. This also starts automatic reading. To correct a frame, choose **Adjust manually** or select the frame in the photo.
+After pairing, open the settings of the meter. On first setup the app takes a photo, turns it upright and shows the detected value above each digit and dial. Digits have turquoise frames and dials have yellow ones. Compare the values and the decimal point with your meter, then choose **Looks right, start reading**. This also starts automatic reading. To correct a frame, choose **Adjust manually** or select the frame in the photo.
 
 To change the light or the picture, open **Light and picture**. When you release a slider, the app takes a trial photo and reads the meter again. A trial photo creates no reading and is kept only if you save the settings. **Save settings** saves light, rotation and reading areas together, and is available only while the meter is readable in the current photo. The same settings apply to scheduled photos. Start with moderate intensity where available and reduce it if the glass reflects the LED.
 
@@ -92,6 +92,10 @@ Scheduled photos get the same help. A photo that is too dark is brightened befor
 The camera can sit at any angle. **Reading areas → Detect reading areas again** turns or mirrors the photo until the register is upright, also when the saved areas come from a different photo. Check the result and save or discard it. If you rotate the photo yourself, your rotation is used. Every dial must be completely visible. If one is cut off at the edge, the decimal places can be wrong.
 
 Once detected reading areas are saved, every new photo is aligned with the saved one. You don't have to set up the meter again if the camera is turned or removed and put back, as long as the whole register is visible. If a photo cannot be aligned, no reading is recorded from it.
+
+The app shows the photo of a turned camera upright and moves the frames along. With detected reading areas there is nothing to do or to save. If you placed the areas yourself, the settings show them at their new position above the photo that was turned upright. Check them and choose **Save settings**.
+
+When you open the settings and the latest photo is older than 30 seconds, the app takes a new one. It creates no reading. If the camera does not answer, the previous photo stays. The settings of a gauge keep the photo that belongs to the saved scale.
 
 New cameras with a managed light illuminate the meter at full power for the first test photo. Adjust or disable the light under **Light and picture**. Existing cameras retain their settings. Firmware 0.1.0-alpha.1 supports off or full power. Upgrade to 0.1.0-alpha.2 for adjustable intensity. The camera has a five-second shutoff. With firmware 0.1.0-alpha.3 the camera waits for a fresh frame after exposure settles. The server requires the first JPEG packet during illumination, switches off the LED, and allows the rest of the JPEG to arrive separately. Earlier firmware uses two frame requests within the original light window. The server sends an off command after an error. Verify actual illumination, exposure and shutoff on the board before unattended use.
 

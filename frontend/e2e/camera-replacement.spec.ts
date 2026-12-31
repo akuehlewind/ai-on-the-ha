@@ -139,10 +139,10 @@ test("registers a spare camera and replaces a meter camera with fresh calibratio
     camera_calibration_required: true,
   });
   await takeFixturePhoto(page, meter.id, jpeg);
-  await expect(button("Save settings")).toBeVisible();
+  await expect(button("Looks right, start reading")).toBeVisible();
   expect(suggestionCaptureId).not.toBe("");
   expect(suggestionCaptureId).not.toBe(oldCapture.id);
-  await button("Save settings").click();
+  await button("Looks right, start reading").click();
   await expect
     .poll(async () => (await readMeter()).camera_calibration_required)
     .toBe(false);

@@ -333,7 +333,7 @@ test("keeps saved reading areas until a replacement is explicitly accepted", asy
   // Two unclear digits cannot be confirmed, only one.
   await expect(button(page, "Save settings")).toBeDisabled();
   await expect(button(page, "Confirm position")).toHaveCount(0);
-  await expect(page.locator(".calibration-footer")).toContainText(
+  await expect(page.locator(".next-step")).toContainText(
     "The meter is not readable.",
   );
   await readEveryArea(page, [suggested[0].id]);
@@ -1019,7 +1019,7 @@ test("sets up a new meter with a single confirmation", async ({ page }) => {
     100,
   );
   await expect(page.locator(".area-suggestion-value")).toHaveText("25 m³");
-  await button(page, "Save settings").click();
+  await button(page, "Looks right, start reading").click();
   await expect(page.locator(".alert.success")).toHaveText(
     /^Setup complete\. .* Interval: 5 minutes\./,
   );

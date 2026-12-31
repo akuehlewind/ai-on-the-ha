@@ -2985,6 +2985,23 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       <BusyStatus label={t(photoWait)} />
     </div>
   );
+  const replaceCamera = camera && (
+    <button
+      type="button"
+      className="button secondary"
+      disabled={busy || capturing}
+      onClick={() =>
+        meter &&
+        setCameraRegistration({
+          meterId: meter.id,
+          deviceId: camera.id,
+          name: camera.name,
+        })
+      }
+    >
+      {t("Replace camera")}
+    </button>
+  );
   const photoAction = connectedCamera && (
     <button
       type="button"
@@ -3568,20 +3585,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                         {t("Connect camera")}
                       </button>
                     )}
-                    <button
-                      className="button secondary"
-                      disabled={busy || capturing}
-                      onClick={() =>
-                        meter &&
-                        setCameraRegistration({
-                          meterId: meter.id,
-                          deviceId: camera.id,
-                          name: camera.name,
-                        })
-                      }
-                    >
-                      {t("Replace camera")}
-                    </button>
+                    {!connectedCamera && replaceCamera}
                   </section>
                 )}
                 <fieldset
@@ -3611,6 +3615,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                         }}
                         light={lightControls}
                         photoAction={photoAction}
+                        replaceCamera={replaceCamera}
                         photoWait={photoWait}
                         capturing={capturing}
                         connected={connectedCamera}
@@ -3634,589 +3639,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                       />
                     )
                   ) : (
-                    <div className="workspace-grid calibration-grid">
-                      <section className="panel image-panel">
-                        <div
-                          className="reference-head"
-                          data-capture-id={activeCapture}
-                        >
-                          <div className="reference-summary">
-                            <strong>{t("Photo")}</strong>
-                            {selectedCapture && (
-                              <span>
-                                {shownTrial
-                                  ? t(
-                                      photoSettingsDirty
-                                        ? "Trial photo, not saved yet"
-                                        : "Trial photo",
-                                    )
-                                  : fmt(selectedCapture.created_at)}
-                              </span>
-                            )}
-                          </div>
-                          {selectedCapture && photoAction}
-                        </div>
-                        {selectedCapture && connectedCamera ? (
-                          <>
-                            <Frame
-                              key={activeCapture}
-                              {...imageBox}
-                              previewAngle={orientationPreview}
-                              overlay={photoProgress}
-                              view={photoView}
-                              onView={chooseView}
-                              animated={viewAnimated}
-                              dial={digitKind === "dial"}
-                              onDraw={addRegion}
-                              drawing={
-                                drawingLandmark ||
-                                (!lightMode &&
-                                  digitPlace !== null &&
-                                  digitKind !== null &&
-                                  orientationPreview === 0 &&
-                                  !readingAreas.some(
-                                    (a) => a.decimal_place === digitPlace,
-                                  ) &&
-                                  !alignedView &&
-                                  !regionDraft)
-                              }
-                              onBlank={() => {
-                                if (!lightMode) selectDigit(null);
-                              }}
-                            >
-                              {image ? (
-                                <>
-                                  <img
-                                    key={shownImage}
-                                    src={shownImage}
-                                    className={
-                                      turn && !turnPending
-                                        ? "photo-turning"
-                                        : undefined
-                                    }
-                                    style={
-                                      turn && !turnPending
-                                        ? ({
-                                            "--turn": turn.angle + "deg",
-                                          } as React.CSSProperties)
-                                        : undefined
-                                    }
-                                    onAnimationEnd={endTurn}
-                                    onLoad={(event) => {
-                                      setImageSize({
-                                        width: event.currentTarget.naturalWidth,
-                                        height:
-                                          event.currentTarget.naturalHeight,
-                                      });
-                                      if (shownImage !== image) return;
-                                      setLoadedImage(image);
-                                      setExpectedPhoto((id) =>
-                                        id === selectedCapture.id ? "" : id,
-                                      );
-                                    }}
-                                    alt={t("Meter photo taken {value}", {
-                                      value: fmt(selectedCapture.created_at),
-                                    })}
-                                    onError={() => {
-                                      setExpectedPhoto((id) =>
-                                        id === selectedCapture.id ? "" : id,
-                                      );
-                                      setError(
-                                        t(
-                                          "Could not load the new reference photo.",
-                                        ),
-                                      );
-                                    }}
-                                    draggable={false}
-                                  />
-                                  {showAreas &&
-                                    !turn &&
-                                    displayAreas.map((r) => (
-                                      <RegionFrame
-                                        key={r.id}
-                                        region={r}
-                                        unit={meter?.unit ?? ""}
-                                        width={imageBox.width}
-                                        height={imageBox.height}
-                                        dx={
-                                          useRegistration
-                                            ? 0
-                                            : (offset?.dx ?? 0)
-                                        }
-                                        dy={
-                                          useRegistration
-                                            ? 0
-                                            : (offset?.dy ?? 0)
-                                        }
-                                        current={
-                                          !lightMode &&
-                                          (regionDraft?.id === r.id ||
-                                            (digitPlace !== null &&
-                                              r.kind !== "anchor" &&
-                                              r.decimal_place === digitPlace))
-                                        }
-                                        readOnly={
-                                          lightMode || alignedView || showResult
-                                        }
-                                        result={
-                                          showResult
-                                            ? (draftDigits.find(
-                                                (d) => d.id === r.id,
-                                              )?.digit ??
-                                              (draftPreview || draftError
-                                                ? "unclear"
-                                                : "pending"))
-                                            : undefined
-                                        }
-                                        overview={lightMode}
-                                        disabled={
-                                          !!regionDraft ||
-                                          busy ||
-                                          orientationPreview !== 0
-                                        }
-                                        edit={() => activateRegion(r)}
-                                        change={(next) => {
-                                          setProfile(
-                                            profile.map((a) =>
-                                              a.id === next.id ? next : a,
-                                            ),
-                                          );
-                                          setProfileDirty(true);
-                                          setPreview(null);
-                                        }}
-                                      />
-                                    ))}
-                                </>
-                              ) : (
-                                !photoWait && (
-                                  <div className="photo-progress">
-                                    <BusyStatus
-                                      label={t("Loading secured image…")}
-                                    />
-                                  </div>
-                                )
-                              )}
-                            </Frame>
-                            <div className="photo-adjustment-row">
-                              {orientationControls}
-                              {!!image && !alignedView && (
-                                <PhotoOrientation
-                                  key={activeCapture + ":" + rotation}
-                                  angle={rotation}
-                                  preview={setOrientationPreview}
-                                  change={applyRotation}
-                                />
-                              )}
-                              {!!image && (
-                                <PhotoZoom
-                                  zoom={photoView.zoom}
-                                  change={(zoom) =>
-                                    chooseView(
-                                      limitView(
-                                        { ...photoView, zoom },
-                                        imageBox,
-                                      ),
-                                    )
-                                  }
-                                />
-                              )}
-                            </div>
-                            {!!image && !alignedView && (
-                              <div className="photo-caption">
-                                <span>
-                                  {lightMode
-                                    ? t("Test photo") +
-                                      " · " +
-                                      imageBox.width +
-                                      " × " +
-                                      imageBox.height +
-                                      " px"
-                                    : digitPlace !== null &&
-                                        readingAreas.some(
-                                          (a) => a.decimal_place === digitPlace,
-                                        )
-                                      ? t(
-                                          "Drag to move. Resize with the handle.",
-                                        )
-                                      : digitPlace !== null && digitKind
-                                        ? t("Draw the frame on the photo.") +
-                                          " · " +
-                                          placeValue(digitPlace) +
-                                          " " +
-                                          meter?.unit
-                                        : ""}
-                                </span>
-                                <button
-                                  type="button"
-                                  disabled={!!regionDraft}
-                                  onClick={() => {
-                                    if (applyRotation(0))
-                                      chooseView(wholePhoto);
-                                  }}
-                                >
-                                  {t("Reset")}
-                                </button>
-                              </div>
-                            )}
-                          </>
-                        ) : (
-                          <div className="image-placeholder">
-                            {!settingUp && (
-                              <>
-                                <div className="placeholder-icon">
-                                  <ImagePlus size="1.5rem" />
-                                </div>
-                                <b>
-                                  {t(
-                                    connectedCamera
-                                      ? "No camera photo yet"
-                                      : "Connect a camera first",
-                                  )}
-                                </b>
-                                <span>
-                                  {t(
-                                    "Take a photo with your camera, then mark the digits or dials.",
-                                  )}{" "}
-                                </span>
-                              </>
-                            )}
-                            {photoProgress}
-                            {!settingUp && photoAction}
-                          </div>
-                        )}
-                        {selectedCapture &&
-                          !photoWait &&
-                          (proposalStatus ||
-                            (proposal &&
-                              !lightMode &&
-                              !readingValues &&
-                              !saveProblem)) && (
-                            <p
-                              role="status"
-                              className={
-                                "area-detection-status " +
-                                (proposalStatus ? "warning" : "ready")
-                              }
-                            >
-                              {t(
-                                proposalStatus === "empty"
-                                  ? "No reading areas found. Try a new photo or mark areas manually."
-                                  : proposalStatus
-                                    ? "Reading area detection failed. Try a new photo or mark areas manually."
-                                    : "Reading areas detected. Compare the values with your meter.",
-                              )}
-                            </p>
-                          )}
-                        {((projectedCurrent &&
-                          projectedPhoto?.warning &&
-                          !detecting &&
-                          !proposal) ||
-                          landmarkCount === 1 ||
-                          drawingLandmark) &&
-                          !regionDraft && (
-                            <div className="photo-alignment-hint">
-                              <p
-                                role="status"
-                                hidden={
-                                  !drawingLandmark &&
-                                  landmarkCount !== 1 &&
-                                  !!proposalStatus &&
-                                  redetectedCapture === activeCapture
-                                }
-                              >
-                                {t(
-                                  drawingLandmark
-                                    ? "Draw a frame around a fixed mark on the meter face, such as a logo or unit symbol. Place the two marks far apart."
-                                    : landmarkCount === 1
-                                      ? "Add a second fixed landmark before saving."
-                                      : incompatiblePhoto
-                                        ? "This photo has different dimensions. Check the reading areas."
-                                        : "This photo could not be aligned. Check the reading areas.",
-                                )}
-                              </p>
-                              <button
-                                type="button"
-                                className="button secondary small"
-                                disabled={
-                                  !image ||
-                                  alignedView ||
-                                  (landmarkCount < 2 && profile.length >= 16)
-                                }
-                                onClick={() => {
-                                  setLightMode(false);
-                                  selectDigit(null);
-                                  cancelAreaRequest();
-                                  if (drawingLandmark) setMarkingCapture("");
-                                  else if (landmarkCount === 2)
-                                    setRegionDraft(
-                                      profile.find((r) => r.kind === "anchor")!,
-                                    );
-                                  else setMarkingCapture(activeCapture);
-                                }}
-                              >
-                                {t(
-                                  drawingLandmark
-                                    ? "Cancel"
-                                    : landmarkCount === 2
-                                      ? "Check alignment marks"
-                                      : "Add fixed landmark",
-                                )}
-                              </button>
-                            </div>
-                          )}
-                      </section>
-                      <aside
-                        className="camera-inspector"
-                        onClick={(e) => {
-                          if (
-                            e.target instanceof Element &&
-                            e.target.closest(
-                              "button,input,label,select,summary,option,[role=button]",
-                            )
-                          )
-                            return;
-                          selectDigit(null);
-                        }}
-                      >
-                        <div
-                          className="camera-tabs"
-                          role="group"
-                          aria-label={t("Switch view")}
-                        >
-                          <h2>
-                            <button
-                              aria-pressed={!lightMode}
-                              onClick={() => setLightMode(false)}
-                            >
-                              {t("Reading areas")}
-                            </button>
-                          </h2>
-                          <button
-                            aria-pressed={lightMode}
-                            disabled={!!regionDraft}
-                            onClick={() => setLightMode(true)}
-                          >
-                            {t("Light and picture")}
-                          </button>
-                        </div>
-                        <div hidden={!lightMode}>
-                          {lightMode && !!readingAreas.length && (
-                            <section className="area-suggestion-review light-review">
-                              <h3>{t("Detected value")}</h3>
-                              {detectedValue}
-                            </section>
-                          )}
-                          {lightControls}
-                        </div>
-                        <div hidden={lightMode}>
-                          {settingUp && (
-                            <section className="area-detection-intro">
-                              <h3>{t("Setting up your meter…")}</h3>
-                              <p>
-                                {t(
-                                  "The app takes a photo, turns it upright and reads the meter. This takes a moment.",
-                                )}
-                              </p>
-                            </section>
-                          )}
-                          {selectedCapture &&
-                            !readingAreas.length &&
-                            !settingUp &&
-                            loadedProfile === meter?.id && (
-                              <section className="area-detection-intro">
-                                <p>
-                                  {t(
-                                    "The app finds the digits and dials in the photo by itself.",
-                                  )}
-                                </p>
-                                {detectButton(true)}
-                                <p>{t("Or mark the positions yourself:")}</p>
-                              </section>
-                            )}
-                          <div hidden={settingUp}>
-                            <DigitLayout
-                              headerAction={
-                                selectedCapture &&
-                                !!readingAreas.length &&
-                                !proposal &&
-                                detectButton(false)
-                              }
-                              review={
-                                proposal ? (
-                                  <section className="area-suggestion-review">
-                                    <h3>{t("Does this look right?")}</h3>
-                                    {detectedValue}
-                                    <p>
-                                      {t(
-                                        showResult
-                                          ? "Compare the digits and the decimal point with your meter."
-                                          : "Move the frames in the photo or the digits above.",
-                                      )}
-                                    </p>
-                                    <div className="proposal-actions">
-                                      {viewToggle}
-                                      <button
-                                        type="button"
-                                        className="button secondary small"
-                                        onClick={discardProposal}
-                                      >
-                                        {t("Discard suggestions")}
-                                      </button>
-                                    </div>
-                                  </section>
-                                ) : (
-                                  !!readingAreas.length &&
-                                  viewToggle && (
-                                    <div className="area-view-toggle">
-                                      {viewToggle}
-                                    </div>
-                                  )
-                                )
-                              }
-                              result={
-                                selectedRegion &&
-                                showAreas &&
-                                image && (
-                                  <div
-                                    className="digit-result"
-                                    aria-live="polite"
-                                  >
-                                    <strong>
-                                      {draftError
-                                        ? t("Recognition unavailable")
-                                        : resultDigit != null
-                                          ? t("Detected · {value}", {
-                                              value: resultDigit,
-                                            })
-                                          : !draftPreview
-                                            ? t("Recognizing…")
-                                            : t("Unclear · adjust the frame")}
-                                    </strong>
-                                    <svg
-                                      width={Math.min(
-                                        112,
-                                        (74 * selectedRegion.width) /
-                                          selectedRegion.height,
-                                      )}
-                                      height={Math.min(
-                                        74,
-                                        (112 * selectedRegion.height) /
-                                          selectedRegion.width,
-                                      )}
-                                      aria-label={t("Selected crop")}
-                                      role="img"
-                                      viewBox={[
-                                        selectedRegion.x +
-                                          (alignedView && !useRegistration
-                                            ? (offset?.dx ?? 0)
-                                            : 0),
-                                        selectedRegion.y +
-                                          (alignedView && !useRegistration
-                                            ? (offset?.dy ?? 0)
-                                            : 0),
-                                        selectedRegion.width,
-                                        selectedRegion.height,
-                                      ].join(" ")}
-                                    >
-                                      <image
-                                        href={shownImage}
-                                        width={imageBox.width}
-                                        height={imageBox.height}
-                                      />
-                                    </svg>
-                                  </div>
-                                )
-                              }
-                              readingValue={draftPreview?.candidate_value}
-                              regionDigits={draftDigits}
-                              key={meter?.id}
-                              areas={readingAreas}
-                              place={digitPlace}
-                              select={(position) => {
-                                const area = readingAreas.find(
-                                  (r) => r.decimal_place === position,
-                                );
-                                if (alignedView && area) activateRegion(area);
-                                else selectDigit(position);
-                              }}
-                              selectReadOnly={
-                                alignedView && showAreas && !regionDraft
-                              }
-                              move={moveDigit}
-                              remove={removeDigit}
-                              clear={clearDigit}
-                              whole={wholeDigits}
-                              setWhole={(count) => {
-                                setWholeDigits(count);
-                                if (count > wholeDigits) setRemovedDigits(null);
-                              }}
-                              undo={undoDigitRemoval}
-                              canUndo={
-                                !!removedDigits &&
-                                profile === removedDigits.after
-                              }
-                              kind={digitKind}
-                              chooseKind={chooseDigitKind}
-                              disabled={!!regionDraft || alignedView}
-                              canDraw={!!image && !alignedView}
-                            />
-                          </div>
-                          <section className="camera-extras">
-                            {selectedRegion && !regionDraft && (
-                              <button
-                                className="button secondary"
-                                disabled={alignedView}
-                                onClick={() => setRegionDraft(selectedRegion)}
-                              >
-                                {t("Adjust the frame")}
-                              </button>
-                            )}
-                            {regionDraft && (
-                              <RegionEditor
-                                draft={regionDraft}
-                                remove={
-                                  regionDraft.kind === "anchor" &&
-                                  profile.some((r) => r.id === regionDraft.id)
-                                    ? () => {
-                                        setProfile(
-                                          profile.filter(
-                                            (r) => r.id !== regionDraft.id,
-                                          ),
-                                        );
-                                        setProfileDirty(true);
-                                        setRegionDraft(null);
-                                        setPreview(null);
-                                      }
-                                    : undefined
-                                }
-                                profile={profile}
-                                change={setRegionDraft}
-                                cancel={() => setRegionDraft(null)}
-                                unit={meter?.unit ?? ""}
-                                {...imageBox}
-                                apply={() => {
-                                  const next = squareRegion(
-                                    regionDraft,
-                                    imageBox.width,
-                                    imageBox.height,
-                                  );
-                                  setProfile(
-                                    profile.some((r) => r.id === regionDraft.id)
-                                      ? profile.map((r) =>
-                                          r.id === regionDraft.id ? next : r,
-                                        )
-                                      : [...profile, next],
-                                  );
-                                  setProfileDirty(true);
-                                  setPreview(null);
-                                  setRegionDraft(null);
-                                }}
-                              />
-                            )}
-                          </section>
-                        </div>
-                      </aside>
-                      <div className="calibration-footer">
+                    <>
+                      <section className="next-step">
                         {savingSettings ||
                         photoWait ||
                         recognizing ||
@@ -4284,8 +3708,606 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                           </>
                         )}
                         {saveButton}
+                      </section>
+                      <div className="workspace-grid calibration-grid">
+                        <section className="panel image-panel">
+                          <div
+                            className="reference-head"
+                            data-capture-id={activeCapture}
+                          >
+                            <div className="reference-summary">
+                              <strong>{t("Photo")}</strong>
+                              {selectedCapture && (
+                                <span>
+                                  {shownTrial
+                                    ? t(
+                                        photoSettingsDirty
+                                          ? "Trial photo, not saved yet"
+                                          : "Trial photo",
+                                      )
+                                    : fmt(selectedCapture.created_at)}
+                                </span>
+                              )}
+                            </div>
+                            {selectedCapture && photoAction}
+                          </div>
+                          {selectedCapture && connectedCamera ? (
+                            <>
+                              <Frame
+                                key={activeCapture}
+                                {...imageBox}
+                                previewAngle={orientationPreview}
+                                overlay={photoProgress}
+                                view={photoView}
+                                onView={chooseView}
+                                animated={viewAnimated}
+                                dial={digitKind === "dial"}
+                                onDraw={addRegion}
+                                drawing={
+                                  drawingLandmark ||
+                                  (!lightMode &&
+                                    digitPlace !== null &&
+                                    digitKind !== null &&
+                                    orientationPreview === 0 &&
+                                    !readingAreas.some(
+                                      (a) => a.decimal_place === digitPlace,
+                                    ) &&
+                                    !alignedView &&
+                                    !regionDraft)
+                                }
+                                onBlank={() => {
+                                  if (!lightMode) selectDigit(null);
+                                }}
+                              >
+                                {image ? (
+                                  <>
+                                    <img
+                                      key={shownImage}
+                                      src={shownImage}
+                                      className={
+                                        turn && !turnPending
+                                          ? "photo-turning"
+                                          : undefined
+                                      }
+                                      style={
+                                        turn && !turnPending
+                                          ? ({
+                                              "--turn": turn.angle + "deg",
+                                            } as React.CSSProperties)
+                                          : undefined
+                                      }
+                                      onAnimationEnd={endTurn}
+                                      onLoad={(event) => {
+                                        setImageSize({
+                                          width:
+                                            event.currentTarget.naturalWidth,
+                                          height:
+                                            event.currentTarget.naturalHeight,
+                                        });
+                                        if (shownImage !== image) return;
+                                        setLoadedImage(image);
+                                        setExpectedPhoto((id) =>
+                                          id === selectedCapture.id ? "" : id,
+                                        );
+                                      }}
+                                      alt={t("Meter photo taken {value}", {
+                                        value: fmt(selectedCapture.created_at),
+                                      })}
+                                      onError={() => {
+                                        setExpectedPhoto((id) =>
+                                          id === selectedCapture.id ? "" : id,
+                                        );
+                                        setError(
+                                          t(
+                                            "Could not load the new reference photo.",
+                                          ),
+                                        );
+                                      }}
+                                      draggable={false}
+                                    />
+                                    {showAreas &&
+                                      !turn &&
+                                      displayAreas.map((r) => (
+                                        <RegionFrame
+                                          key={r.id}
+                                          region={r}
+                                          unit={meter?.unit ?? ""}
+                                          width={imageBox.width}
+                                          height={imageBox.height}
+                                          dx={
+                                            useRegistration
+                                              ? 0
+                                              : (offset?.dx ?? 0)
+                                          }
+                                          dy={
+                                            useRegistration
+                                              ? 0
+                                              : (offset?.dy ?? 0)
+                                          }
+                                          current={
+                                            !lightMode &&
+                                            (regionDraft?.id === r.id ||
+                                              (digitPlace !== null &&
+                                                r.kind !== "anchor" &&
+                                                r.decimal_place === digitPlace))
+                                          }
+                                          readOnly={
+                                            lightMode ||
+                                            alignedView ||
+                                            showResult
+                                          }
+                                          result={
+                                            showResult
+                                              ? (draftDigits.find(
+                                                  (d) => d.id === r.id,
+                                                )?.digit ??
+                                                (draftPreview || draftError
+                                                  ? "unclear"
+                                                  : "pending"))
+                                              : undefined
+                                          }
+                                          overview={lightMode}
+                                          disabled={
+                                            !!regionDraft ||
+                                            busy ||
+                                            orientationPreview !== 0
+                                          }
+                                          edit={() => activateRegion(r)}
+                                          change={(next) => {
+                                            setProfile(
+                                              profile.map((a) =>
+                                                a.id === next.id ? next : a,
+                                              ),
+                                            );
+                                            setProfileDirty(true);
+                                            setPreview(null);
+                                          }}
+                                        />
+                                      ))}
+                                  </>
+                                ) : (
+                                  !photoWait && (
+                                    <div className="photo-progress">
+                                      <BusyStatus
+                                        label={t("Loading secured image…")}
+                                      />
+                                    </div>
+                                  )
+                                )}
+                              </Frame>
+                              <div className="photo-adjustment-row">
+                                {orientationControls}
+                                {!!image && !alignedView && (
+                                  <PhotoOrientation
+                                    key={activeCapture + ":" + rotation}
+                                    angle={rotation}
+                                    preview={setOrientationPreview}
+                                    change={applyRotation}
+                                  />
+                                )}
+                                {!!image && (
+                                  <PhotoZoom
+                                    zoom={photoView.zoom}
+                                    change={(zoom) =>
+                                      chooseView(
+                                        limitView(
+                                          { ...photoView, zoom },
+                                          imageBox,
+                                        ),
+                                      )
+                                    }
+                                  />
+                                )}
+                              </div>
+                            </>
+                          ) : (
+                            <div className="image-placeholder">
+                              {!settingUp && (
+                                <>
+                                  <div className="placeholder-icon">
+                                    <ImagePlus size="1.5rem" />
+                                  </div>
+                                  <b>
+                                    {t(
+                                      connectedCamera
+                                        ? "No camera photo yet"
+                                        : "Connect a camera first",
+                                    )}
+                                  </b>
+                                  <span>
+                                    {t(
+                                      "Take a photo with your camera, then mark the digits or dials.",
+                                    )}{" "}
+                                  </span>
+                                </>
+                              )}
+                              {photoProgress}
+                              {!settingUp && photoAction}
+                            </div>
+                          )}
+                          {connectedCamera && (
+                            <div className="photo-caption">
+                              {replaceCamera}
+                              {selectedCapture && !!image && !alignedView && (
+                                <>
+                                  <span>
+                                    {lightMode
+                                      ? t("Test photo") +
+                                        " · " +
+                                        imageBox.width +
+                                        " × " +
+                                        imageBox.height +
+                                        " px"
+                                      : digitPlace !== null &&
+                                          readingAreas.some(
+                                            (a) =>
+                                              a.decimal_place === digitPlace,
+                                          )
+                                        ? t(
+                                            "Drag to move. Resize with the handle.",
+                                          )
+                                        : digitPlace !== null && digitKind
+                                          ? t("Draw the frame on the photo.") +
+                                            " · " +
+                                            placeValue(digitPlace) +
+                                            " " +
+                                            meter?.unit
+                                          : ""}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="button secondary"
+                                    disabled={!!regionDraft}
+                                    onClick={() => {
+                                      if (applyRotation(0))
+                                        chooseView(wholePhoto);
+                                    }}
+                                  >
+                                    {t("Reset")}
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          )}
+                          {selectedCapture &&
+                            !photoWait &&
+                            (proposalStatus ||
+                              (proposal &&
+                                !lightMode &&
+                                !readingValues &&
+                                !saveProblem)) && (
+                              <p
+                                role="status"
+                                className={
+                                  "area-detection-status " +
+                                  (proposalStatus ? "warning" : "ready")
+                                }
+                              >
+                                {t(
+                                  proposalStatus === "empty"
+                                    ? "No reading areas found. Try a new photo or mark areas manually."
+                                    : proposalStatus
+                                      ? "Reading area detection failed. Try a new photo or mark areas manually."
+                                      : "Reading areas detected. Compare the values with your meter.",
+                                )}
+                              </p>
+                            )}
+                          {((projectedCurrent &&
+                            projectedPhoto?.warning &&
+                            !detecting &&
+                            !proposal) ||
+                            landmarkCount === 1 ||
+                            drawingLandmark) &&
+                            !regionDraft && (
+                              <div className="photo-alignment-hint">
+                                <p
+                                  role="status"
+                                  hidden={
+                                    !drawingLandmark &&
+                                    landmarkCount !== 1 &&
+                                    !!proposalStatus &&
+                                    redetectedCapture === activeCapture
+                                  }
+                                >
+                                  {t(
+                                    drawingLandmark
+                                      ? "Draw a frame around a fixed mark on the meter face, such as a logo or unit symbol. Place the two marks far apart."
+                                      : landmarkCount === 1
+                                        ? "Add a second fixed landmark before saving."
+                                        : incompatiblePhoto
+                                          ? "This photo has different dimensions. Check the reading areas."
+                                          : "This photo could not be aligned. Check the reading areas.",
+                                  )}
+                                </p>
+                                <button
+                                  type="button"
+                                  className="button secondary small"
+                                  disabled={
+                                    !image ||
+                                    alignedView ||
+                                    (landmarkCount < 2 && profile.length >= 16)
+                                  }
+                                  onClick={() => {
+                                    setLightMode(false);
+                                    selectDigit(null);
+                                    cancelAreaRequest();
+                                    if (drawingLandmark) setMarkingCapture("");
+                                    else if (landmarkCount === 2)
+                                      setRegionDraft(
+                                        profile.find(
+                                          (r) => r.kind === "anchor",
+                                        )!,
+                                      );
+                                    else setMarkingCapture(activeCapture);
+                                  }}
+                                >
+                                  {t(
+                                    drawingLandmark
+                                      ? "Cancel"
+                                      : landmarkCount === 2
+                                        ? "Check alignment marks"
+                                        : "Add fixed landmark",
+                                  )}
+                                </button>
+                              </div>
+                            )}
+                        </section>
+                        <aside
+                          className="camera-inspector"
+                          onClick={(e) => {
+                            if (
+                              e.target instanceof Element &&
+                              e.target.closest(
+                                "button,input,label,select,summary,option,[role=button]",
+                              )
+                            )
+                              return;
+                            selectDigit(null);
+                          }}
+                        >
+                          <div
+                            className="camera-tabs"
+                            role="group"
+                            aria-label={t("Switch view")}
+                          >
+                            <h2>
+                              <button
+                                aria-pressed={!lightMode}
+                                onClick={() => setLightMode(false)}
+                              >
+                                {t("Reading areas")}
+                              </button>
+                            </h2>
+                            <button
+                              aria-pressed={lightMode}
+                              disabled={!!regionDraft}
+                              onClick={() => setLightMode(true)}
+                            >
+                              {t("Light and picture")}
+                            </button>
+                          </div>
+                          <div hidden={!lightMode}>
+                            {lightMode && !!readingAreas.length && (
+                              <section className="area-suggestion-review light-review">
+                                <h3>{t("Detected value")}</h3>
+                                {detectedValue}
+                              </section>
+                            )}
+                            {lightControls}
+                          </div>
+                          <div hidden={lightMode}>
+                            {settingUp && (
+                              <section className="area-detection-intro">
+                                <h3>{t("Setting up your meter…")}</h3>
+                                <p>
+                                  {t(
+                                    "The app takes a photo, turns it upright and reads the meter. This takes a moment.",
+                                  )}
+                                </p>
+                              </section>
+                            )}
+                            {selectedCapture &&
+                              !readingAreas.length &&
+                              !settingUp &&
+                              loadedProfile === meter?.id && (
+                                <section className="area-detection-intro">
+                                  <p>
+                                    {t(
+                                      "The app finds the digits and dials in the photo by itself.",
+                                    )}
+                                  </p>
+                                  {detectButton(true)}
+                                  <p>{t("Or mark the positions yourself:")}</p>
+                                </section>
+                              )}
+                            <div hidden={settingUp}>
+                              <DigitLayout
+                                headerAction={
+                                  selectedCapture &&
+                                  !!readingAreas.length &&
+                                  !proposal &&
+                                  detectButton(false)
+                                }
+                                review={
+                                  proposal ? (
+                                    <section className="area-suggestion-review">
+                                      <h3>{t("Does this look right?")}</h3>
+                                      {detectedValue}
+                                      <p>
+                                        {t(
+                                          showResult
+                                            ? "Compare the digits and the decimal point with your meter."
+                                            : "Move the frames in the photo or the digits above.",
+                                        )}
+                                      </p>
+                                      <div className="proposal-actions">
+                                        {viewToggle}
+                                        <button
+                                          type="button"
+                                          className="button secondary small"
+                                          onClick={discardProposal}
+                                        >
+                                          {t("Discard suggestions")}
+                                        </button>
+                                      </div>
+                                    </section>
+                                  ) : (
+                                    !!readingAreas.length &&
+                                    viewToggle && (
+                                      <div className="area-view-toggle">
+                                        {viewToggle}
+                                      </div>
+                                    )
+                                  )
+                                }
+                                result={
+                                  selectedRegion &&
+                                  showAreas &&
+                                  image && (
+                                    <div
+                                      className="digit-result"
+                                      aria-live="polite"
+                                    >
+                                      <strong>
+                                        {draftError
+                                          ? t("Recognition unavailable")
+                                          : resultDigit != null
+                                            ? t("Detected · {value}", {
+                                                value: resultDigit,
+                                              })
+                                            : !draftPreview
+                                              ? t("Recognizing…")
+                                              : t("Unclear · adjust the frame")}
+                                      </strong>
+                                      <svg
+                                        width={Math.min(
+                                          112,
+                                          (74 * selectedRegion.width) /
+                                            selectedRegion.height,
+                                        )}
+                                        height={Math.min(
+                                          74,
+                                          (112 * selectedRegion.height) /
+                                            selectedRegion.width,
+                                        )}
+                                        aria-label={t("Selected crop")}
+                                        role="img"
+                                        viewBox={[
+                                          selectedRegion.x +
+                                            (alignedView && !useRegistration
+                                              ? (offset?.dx ?? 0)
+                                              : 0),
+                                          selectedRegion.y +
+                                            (alignedView && !useRegistration
+                                              ? (offset?.dy ?? 0)
+                                              : 0),
+                                          selectedRegion.width,
+                                          selectedRegion.height,
+                                        ].join(" ")}
+                                      >
+                                        <image
+                                          href={shownImage}
+                                          width={imageBox.width}
+                                          height={imageBox.height}
+                                        />
+                                      </svg>
+                                    </div>
+                                  )
+                                }
+                                readingValue={draftPreview?.candidate_value}
+                                regionDigits={draftDigits}
+                                key={meter?.id}
+                                areas={readingAreas}
+                                place={digitPlace}
+                                select={(position) => {
+                                  const area = readingAreas.find(
+                                    (r) => r.decimal_place === position,
+                                  );
+                                  if (alignedView && area) activateRegion(area);
+                                  else selectDigit(position);
+                                }}
+                                selectReadOnly={
+                                  alignedView && showAreas && !regionDraft
+                                }
+                                move={moveDigit}
+                                remove={removeDigit}
+                                clear={clearDigit}
+                                whole={wholeDigits}
+                                setWhole={(count) => {
+                                  setWholeDigits(count);
+                                  if (count > wholeDigits)
+                                    setRemovedDigits(null);
+                                }}
+                                undo={undoDigitRemoval}
+                                canUndo={
+                                  !!removedDigits &&
+                                  profile === removedDigits.after
+                                }
+                                kind={digitKind}
+                                chooseKind={chooseDigitKind}
+                                disabled={!!regionDraft || alignedView}
+                                canDraw={!!image && !alignedView}
+                              />
+                            </div>
+                            <section className="camera-extras">
+                              {selectedRegion && !regionDraft && (
+                                <button
+                                  className="button secondary"
+                                  disabled={alignedView}
+                                  onClick={() => setRegionDraft(selectedRegion)}
+                                >
+                                  {t("Adjust the frame")}
+                                </button>
+                              )}
+                              {regionDraft && (
+                                <RegionEditor
+                                  draft={regionDraft}
+                                  remove={
+                                    regionDraft.kind === "anchor" &&
+                                    profile.some((r) => r.id === regionDraft.id)
+                                      ? () => {
+                                          setProfile(
+                                            profile.filter(
+                                              (r) => r.id !== regionDraft.id,
+                                            ),
+                                          );
+                                          setProfileDirty(true);
+                                          setRegionDraft(null);
+                                          setPreview(null);
+                                        }
+                                      : undefined
+                                  }
+                                  profile={profile}
+                                  change={setRegionDraft}
+                                  cancel={() => setRegionDraft(null)}
+                                  unit={meter?.unit ?? ""}
+                                  {...imageBox}
+                                  apply={() => {
+                                    const next = squareRegion(
+                                      regionDraft,
+                                      imageBox.width,
+                                      imageBox.height,
+                                    );
+                                    setProfile(
+                                      profile.some(
+                                        (r) => r.id === regionDraft.id,
+                                      )
+                                        ? profile.map((r) =>
+                                            r.id === regionDraft.id ? next : r,
+                                          )
+                                        : [...profile, next],
+                                    );
+                                    setProfileDirty(true);
+                                    setPreview(null);
+                                    setRegionDraft(null);
+                                  }}
+                                />
+                              )}
+                            </section>
+                          </div>
+                        </aside>
                       </div>
-                    </div>
+                    </>
                   )}
                 </fieldset>
                 {meter && (

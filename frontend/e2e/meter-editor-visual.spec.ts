@@ -270,7 +270,7 @@ for (const viewport of [
       await expect(photoPanel.locator(".roi-box.dial-frame")).toHaveCount(1);
       await expect(photoPanel.locator(".roi-resize, .roi-zero")).toHaveCount(0);
       await expect(
-        grid.getByRole("button", {
+        page.getByRole("button", {
           name: "Einstellungen speichern",
           exact: true,
         }),

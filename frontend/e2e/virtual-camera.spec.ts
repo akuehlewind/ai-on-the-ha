@@ -69,9 +69,16 @@ test("without hardware from the first click to a reading", async ({ page }) => {
   ).toHaveCount(0);
   await page.getByRole("button", { name: "Take new photo" }).click();
   await expect(start(page)).toBeEnabled({ timeout: 30_000 });
-  // The button stays in view although the settings are taller than the window.
+  // The next step belongs to the camera and stands above the photo.
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(start(page)).toBeInViewport({ ratio: 1 });
+  const box = async (part: string) => (await page.locator(part).boundingBox())!;
+  const camera = await box(".meter-camera-assignment");
+  const step = await box(".next-step");
+  expect(Math.abs(step.y - camera.y - camera.height)).toBeLessThan(2);
+  expect((await box(".calibration-grid")).y).toBeGreaterThan(
+    step.y + step.height,
+  );
   // Another value before the first save needs another photo. The old one is outdated.
   const settings = page.url();
   await page.goto("/#/cameras");
@@ -109,15 +116,17 @@ test("the meter settings are the same as with a real camera", async ({
   const meter = await create(page, "Same controls");
   await open(page, `#/meters/${meter.id}/settings/reading-setup`);
   await expect(start(page)).toBeEnabled({ timeout: 30_000 });
-  // On a phone, the next step stays above the tab bar.
+  // On a phone, the next step is visible without scrolling, too.
   const full = page.viewportSize()!;
   await page.setViewportSize({ width: 375, height: 740 });
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(start(page)).toBeInViewport({ ratio: 1 });
   await start(page).click({ trial: true });
   await page.setViewportSize(full);
-  await expect(page.locator(".meter-camera-assignment button")).toHaveText([
+  await expect(page.locator(".meter-camera-assignment button")).toHaveCount(0);
+  await expect(page.locator(".photo-caption button")).toHaveText([
     "Replace camera",
+    "Reset",
   ]);
   await expect(page.getByText("Adjust virtual camera")).toHaveCount(0);
   await page.getByRole("button", { name: "Light and picture" }).click();
@@ -356,6 +365,8 @@ test("a test meter only gets another virtual camera of its kind", async ({
     },
   });
   await open(page, `#/meters/${meter.id}/settings/reading-setup`);
+  // Opening the settings takes the first photo, which blocks the other actions.
+  await expect(start(page)).toBeEnabled({ timeout: 10_000 });
   await page.getByRole("button", { name: "Replace camera" }).click();
   const form = page.getByRole("dialog", { name: "Replace camera" });
   await expect(form).not.toContainText("Wrong kind");

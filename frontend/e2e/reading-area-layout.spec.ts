@@ -230,7 +230,7 @@ for (const viewport of [
       const discard = actions.getByRole("button", {
         name: "Vorschläge verwerfen",
       });
-      const footer = page.locator(".calibration-footer");
+      const footer = page.locator(".next-step");
       const save = footer.getByRole("button", {
         name: "Einstellungen speichern",
       });

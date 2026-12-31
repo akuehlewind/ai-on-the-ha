@@ -124,4 +124,5 @@ export const deSetup: Record<string, string> = {
   "Settings saved. The next photo shows them.":
     "Einstellungen gespeichert. Das nächste Foto zeigt sie.",
   Blur: "Unschärfe",
+  "Looks right, start reading": "Passt, Ablesung starten",
 };

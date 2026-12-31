@@ -102,10 +102,11 @@ async function openGauge(
   return meter;
 }
 
-const status = (page: Page) =>
-  page.locator(".calibration-footer [role=status]");
+const status = (page: Page) => page.locator(".next-step [role=status]");
 const save = (page: Page) =>
-  page.getByRole("button", { name: "Save settings", exact: true });
+  page.getByRole("button", {
+    name: /^(Save settings|Looks right, start reading)$/,
+  });
 
 test("a gauge is one of the choices for a new meter", async ({ page }) => {
   await openGauge(page, "Choices", 4);

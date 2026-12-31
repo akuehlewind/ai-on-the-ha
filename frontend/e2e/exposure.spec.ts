@@ -284,7 +284,7 @@ test("shows the effect of light settings before they are saved", async ({
   const save = page.getByRole("button", { name: "Save settings", exact: true });
   const take = page.getByRole("button", { name: "Take new photo" });
   const summary = page.locator(".reference-summary");
-  const status = page.locator(".calibration-footer");
+  const status = page.locator(".next-step");
   const value = page.locator(".light-review .area-suggestion-value");
   await expect(value).toHaveText("1 m³");
   await expect(slider).toBeEnabled();
@@ -421,7 +421,7 @@ test("locks saving while the light hides the meter", async ({ page }) => {
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const save = button("Save settings");
-  const status = page.locator(".calibration-footer .digit-status");
+  const status = page.locator(".next-step .digit-status");
   const slider = page.getByRole("slider", { name: "Light intensity" });
   await button("Light and picture").click();
   await expect(page.locator(".area-suggestion-value")).toHaveText("1 m³");

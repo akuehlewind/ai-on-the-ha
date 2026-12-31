@@ -103,6 +103,8 @@ for (const width of [1280, 390]) {
     });
 
     // The whole meter fills the height, and it stays inside the frame.
+    await stage.scrollIntoViewIfNeeded();
+    await zoom.focus();
     const frameBox = await box(stage);
     let scale = (await box(photo)).width / 640;
     expect(220 * scale).toBeGreaterThan(frameBox.height * 0.85);

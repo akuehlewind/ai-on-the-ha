@@ -140,7 +140,7 @@ test("keeps independent digits when a changed frame is pending or unavailable", 
   }
   phase = "failure";
   await moveFrame();
-  await expect(page.locator(".calibration-footer .busy-status")).toHaveText(
+  await expect(page.locator(".next-step .busy-status")).toHaveText(
     "Recognizing…",
   );
   await expect(cells[0]).toHaveText("1");
@@ -165,7 +165,7 @@ test("keeps independent digits when a changed frame is pending or unavailable", 
   // but its pixels have changed and the earlier digit cannot be reused.
   phase = "orientation";
   await button("Mirror vertically").click();
-  await expect(page.locator(".calibration-footer .busy-status")).toHaveText(
+  await expect(page.locator(".next-step .busy-status")).toHaveText(
     "Recognizing…",
   );
   for (const cell of cells) await expect(cell).toHaveText("–");

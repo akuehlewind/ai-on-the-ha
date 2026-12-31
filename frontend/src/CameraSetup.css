@@ -273,21 +273,13 @@
   font-weight: 500;
 }
 .photo-caption {
-  margin-top: 10px;
-  min-height: 32px;
+  margin-top: 16px;
   color: #5f636c;
   font-size: 13px;
 }
-.photo-caption button {
-  font-size: 13px;
-  padding: 5px 0;
-  font-weight: 500;
-  color: #005dbf;
-  background: transparent;
-  border: 0;
-}
-.photo-caption button:hover {
-  text-decoration: underline;
+.photo-caption > span {
+  flex: 1;
+  text-align: center;
 }
 .camera-tabs {
   display: grid;
@@ -482,7 +474,7 @@
 .area-view-toggle {
   margin-top: 14px;
 }
-.calibration-footer[hidden] {
+.next-step[hidden] {
   display: none;
 }
 .meter-editor .area-suggestion-review .proposal-actions {
@@ -846,15 +838,39 @@
   top: 100%;
   bottom: auto;
 }
-.calibration-footer {
+/* The result and the next step stand above the photo, so nobody has to look for them. */
+.next-step {
   display: flex;
-  grid-column: 1 / -1;
   justify-content: flex-end;
   align-items: center;
   gap: 16px;
   padding: 17px 24px;
-  border-top: 1px solid #e8e9ed;
+  margin-bottom: var(--section-gap);
+  border-radius: 24px;
+  background: white;
+  box-shadow: 0 6px 26px #1a284407;
   font-size: 14px;
+}
+/* The camera and its result are one card. */
+.meter-camera-assignment:has(+ .calibration-lock .next-step) {
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  padding: 24px 24px 12px;
+}
+.meter-camera-assignment + .calibration-lock .next-step {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  /* The overlap hides a gap when the edge is between two pixels. */
+  margin-top: -1px;
+  padding-top: 9px;
+  /* Without this, its shadow draws a line across the card. */
+  clip-path: inset(0 -40px -40px);
+}
+/* As high as a status, so that the photo below does not move while waiting. */
+.next-step > .busy-status {
+  flex: 1;
+  min-height: 44px;
 }
 :is(.digit-status, .area-detection-status, .area-review-status) {
   display: flex;
@@ -892,7 +908,7 @@
 :is(.digit-status, .area-detection-status, .area-review-status).ready::before {
   content: "✓";
 }
-.camera-setup .calibration-footer .button.primary {
+.camera-setup .next-step .button.primary {
   border: 0;
   border-radius: 22px;
   padding: 11px 17px;
@@ -903,7 +919,7 @@
   font-weight: 650;
   flex: none;
 }
-.camera-setup .calibration-footer .button.primary:disabled {
+.camera-setup .next-step .button.primary:disabled {
   background: #e8e8ed;
   color: #676770;
   opacity: 1;
@@ -1003,8 +1019,11 @@
     padding: 7px;
     font-size: 12px;
   }
-  .calibration-footer {
+  .next-step {
     padding: 14px;
+  }
+  .meter-camera-assignment:has(+ .calibration-lock .next-step) {
+    padding: 14px 14px 6px;
   }
   .photo-caption {
     font-size: 12px;
@@ -1021,7 +1040,19 @@
   }
 }
 @media (max-width: 640px) {
-  .calibration-footer {
+  /* The hint gets its own line above both buttons. */
+  .photo-caption {
+    flex-wrap: wrap;
+  }
+  .photo-caption > span {
+    order: -1;
+    flex-basis: 100%;
+    text-align: start;
+  }
+  .photo-caption > span:empty {
+    display: none;
+  }
+  .next-step {
     flex-direction: column;
     align-items: stretch;
     gap: 12px;

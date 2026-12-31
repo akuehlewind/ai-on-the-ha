@@ -98,7 +98,7 @@ Open [AI on the HA](http://127.0.0.1:8099), select **Choose key file**, and open
 
 1. **Add a meter.** Choose **Water**, **Gas**, **Energy**, **Gauge with a needle** or **Generic meter**, then set the name and unit. Set up a new camera over USB, or connect a network camera that delivers single JPEG pictures over HTTP at a local IP address. Video streams, HTTPS addresses and cameras that require a login are not supported.
 2. **Get a sharp photo.** Adjust the mount until the whole register is sharp and completely visible, including every dial. If a dial is cut off at the edge of the photo, the decimal places of the reading can be wrong. The camera can sit at any angle. The app turns the photo upright and evens out the light.
-3. **Compare the values.** The app shows the detected value above each digit and dial. Check the values and the decimal point against your meter. Correct a frame if needed, then choose **Save settings**.
+3. **Compare the values.** The app shows the detected value above each digit and dial. Check the values and the decimal point against your meter. Correct a frame if needed, then choose **Looks right, start reading**.
 4. **Let it run.** Saving starts automatic reading every five minutes. You can change the capture interval at any time. If a photo cannot be read, no reading is recorded from it.
 5. **Check the first days.** Compare the readings with your meter from time to time, and use the history to review readings and consumption.
 
