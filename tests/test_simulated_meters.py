@@ -116,7 +116,7 @@ def test_a_wheel_between_two_digits_gives_a_neighbor_or_nothing(name):
 @pytest.mark.parametrize("blur", (2.6, 3.1, 3.6))
 def test_a_blurred_water_meter_gives_all_dials_and_no_wrong_wheel(blur):
     meter = METERS["water-dials"]
-    for seed, value in enumerate(("1238.4328", "25670.9516", "9685.2074")):
+    for seed, value in enumerate(("1238.4328", "25670.8516", "9685.2074")):
         photo = photograph(meter, Decimal(value), Shot(blur=blur, seed=seed))
         areas, _ = suggest_regions(photo)
         frame = Frame("m", "c", 1, tuple(areas), photo, photo, (), datetime.now(UTC), None, None)

@@ -51,30 +51,38 @@ def glyph_tile(ink: np.ndarray) -> np.ndarray:
 
 
 @lru_cache(maxsize=1)
-def digit_templates() -> np.ndarray:
-    """Return one row per template, with equally many templates for each digit in order."""
+def drawn_digits() -> tuple[tuple[np.ndarray, ...], ...]:
+    """Return the ink of every digit in the same order of styles."""
     font = ImageFont.load_default(size=64)
-    templates = []
+    digits = []
     for digit in "0123456789":
+        styles = []
         for stroke in (0, 2):
             tile = Image.new("L", (128, 128))
             ImageDraw.Draw(tile).text(
                 (64, 64), digit, font=font, fill=255, anchor="mm", stroke_width=stroke
             )
-            templates.append(glyph_tile(np.asarray(tile.crop(tile.getbbox()))))
+            styles.append(np.asarray(tile.crop(tile.getbbox())))
         for thickness in (3, 7):
             drawn = np.zeros((128, 128), np.uint8)
             cv2.putText(drawn, digit, (40, 90), cv2.FONT_HERSHEY_SIMPLEX, 2, 255, thickness)
             x, y, w, h = cv2.boundingRect(drawn)
-            templates.append(glyph_tile(drawn[y : y + h, x : x + w]))
+            styles.append(drawn[y : y + h, x : x + w])
         for unit, thickness in ((9, 13), (9, 19), (11, 15)):
             drawn = np.zeros((160, 128), np.uint8)
             for stroke_line in _WHEEL_STROKES[int(digit)]:
                 points = np.array([(24 + unit * px, 24 + 11 * py) for px, py in stroke_line])
                 cv2.polylines(drawn, [points.astype(np.int32)], False, 255, thickness)
             x, y, w, h = cv2.boundingRect(drawn)
-            templates.append(glyph_tile(drawn[y : y + h, x : x + w]))
-    return np.array([t.ravel() for t in templates])
+            styles.append(drawn[y : y + h, x : x + w])
+        digits.append(tuple(styles))
+    return tuple(digits)
+
+
+@lru_cache(maxsize=1)
+def digit_templates() -> np.ndarray:
+    """Return one row per template, with equally many templates for each digit in order."""
+    return np.array([glyph_tile(ink).ravel() for styles in drawn_digits() for ink in styles])
 
 
 def _holes(glyph: np.ndarray) -> frozenset[int]:

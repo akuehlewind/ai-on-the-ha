@@ -80,7 +80,9 @@ class Pen:
 WHEEL = 58, 84, 74  # Width, height and distance of the windows.
 
 
-def draw_wheels(pen: Pen, digits: str, red: int, y: float, rolling: bool, unit: str) -> None:
+def draw_wheels(
+    pen: Pen, digits: str, red: int, y: float, rolling: bool, unit: str, carry: float = 0
+) -> None:
     width, height, step = WHEEL
     gap = 18 if red else 0  # Room for the decimal point.
     left = MIDDLE - (step * (len(digits) - 1) + gap) / 2
@@ -95,6 +97,9 @@ def draw_wheels(pen: Pen, digits: str, red: int, y: float, rolling: bool, unit: 
         # A strip with this digit and the next one is seen through the window.
         window = Image.new("RGB", (width * SUPERSAMPLE, height * SUPERSAMPLE), paper)
         shift = 0.5 if rolling and i == len(digits) - 1 else 0.0
+        # A wheel moves together with the last one when all wheels between them go from 9 to 0.
+        if not digits[i + 1 :].strip("9"):
+            shift = max(shift, carry)
         font = ImageFont.load_default(size=62 * SUPERSAMPLE)
         for row, shown in enumerate((digit, str((int(digit) + 1) % 10))):
             middle = width * SUPERSAMPLE / 2, height * SUPERSAMPLE * (0.5 + row - shift)
@@ -122,7 +127,15 @@ def draw_dial(pen: Pen, x: float, y: float, place: int, phase: float) -> None:
 DIAL_PLACES = ((640, 470), (560, 620), (400, 660), (265, 560))
 
 
-def draw(meter: Meter, value: Decimal, rolling: bool = False) -> Image.Image:
+def draw(
+    meter: Meter, value: Decimal, rolling: bool = False, carry: float | None = None
+) -> Image.Image:
+    """Draw the front. `carry` is how far the wheels have already moved to the next number.
+
+    By default, they move while the first dial goes from 9 to 0, as on a real meter.
+    """
+    if carry is None:
+        carry = max(0.0, float(value % 1) * 10 - 9) if meter.dials else 0.0
     pen = Pen()
     if meter.round:
         pen.disc(MIDDLE, MIDDLE, 425, (74, 96, 128))
@@ -133,7 +146,7 @@ def draw(meter: Meter, value: Decimal, rolling: bool = False) -> Image.Image:
     digits = meter.shown(value)
     front = digits[: meter.wheels + meter.red]
     y = 290 if meter.round else 330
-    draw_wheels(pen, front, meter.red, y, rolling, meter.unit)
+    draw_wheels(pen, front, meter.red, y, rolling, meter.unit, carry)
     pen.text(MIDDLE, y - 105, meter.label, 28)
     exact = value % 1 * 10**meter.red
     for place in range(1, meter.dials + 1):
@@ -152,6 +165,10 @@ METERS = {
 
 
 def photograph(
-    meter: Meter, value: Decimal, shot: Shot = NORMAL, rolling: bool = False
+    meter: Meter,
+    value: Decimal,
+    shot: Shot = NORMAL,
+    rolling: bool = False,
+    carry: float | None = None,
 ) -> Image.Image:
-    return photo.photograph([(draw(meter, value, rolling), 0.0)], shot)
+    return photo.photograph([(draw(meter, value, rolling, carry), 0.0)], shot)

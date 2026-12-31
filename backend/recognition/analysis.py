@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image, ImageStat
 
 from .alignment import AlignmentError, Area, align, registered_photo
+from .carry import settle_wheels
 from .dial import dial_digit, pointer_angle
 from .exposure import brightened
 from .glyphs import read_wheel
@@ -22,6 +23,7 @@ from .templates import (
     split_wheel,
     wheel_samples,
 )
+from .turning import Turn, read_turn
 from .validation import Position, assemble
 
 
@@ -129,6 +131,39 @@ def light_may_help(estimate: Estimate) -> bool:
     )
 
 
+def settle(
+    frame: Frame, regions: list[Reading], turns: dict[str, Turn]
+) -> tuple[list[Reading], list[Position]]:
+    """Let the wheels show the number that belongs to the dials."""
+    areas = {area.id: area for area in frame.areas}
+    wheels: dict[int, int | Turn] = {}
+    dials: dict[int, int] = {}
+    for region in regions:
+        area = areas[region.id]
+        digit = turns.get(region.id, region.digit)
+        if digit is None or area.kind == "segments":
+            break
+        if isinstance(digit, int) and area.kind == "dial":
+            dials[area.decimal_place] = digit
+        else:
+            wheels[area.decimal_place] = digit
+    if wheels and len(wheels) + len(dials) == len(regions):
+        # An older photo says nothing about the values after it.
+        newer = frame.baseline_at is not None and frame.captured_at > frame.baseline_at
+        settled = settle_wheels(wheels, dials, frame.baseline if newer else None)
+        for i, region in enumerate(regions):
+            place = areas[region.id].decimal_place
+            if settled is not None and place in settled:
+                regions[i] = replace(region, digit=settled[place], guidance="")
+            elif settled is None and place == min(wheels):
+                regions[i] = replace(region, digit=None, guidance=WHEEL_MOVING)
+    return regions, [
+        Position(region.digit, areas[region.id].decimal_place)
+        for region in regions
+        if region.digit is not None
+    ]
+
+
 def analyze(frame: Frame) -> Estimate:
     image = brightened(frame.image)
     same = frame.reference is frame.image
@@ -181,7 +216,7 @@ def analyze(frame: Frame) -> Estimate:
                     reference_digits[a.id] = (known, crop)
                     reference_samples.extend(wheel_samples(crop, known))
     regions = []
-    positions = []
+    turns: dict[str, Turn] = {}
     for area in frame.areas:
         if area.kind == "anchor":
             continue
@@ -213,8 +248,12 @@ def analyze(frame: Frame) -> Estimate:
             )
         else:
             raise ValueError("Unsupported area kind.")
-        if digit is not None:
-            positions.append(Position(digit, area.decimal_place))
+        # Next to a dial that is about to pass zero, a digit can be readable but cut off.
+        passing = dial_digits.get(area.decimal_place - 1) in (9, 0)
+        if area.kind == "digit" and (digit is None or passing):
+            turn = read_turn(upright)
+            if turn is not None and digit not in (turn.digit, (turn.digit + 1) % 10):
+                turns[area.id] = turn
         regions.append(
             Reading(
                 area.id,
@@ -228,6 +267,7 @@ def analyze(frame: Frame) -> Estimate:
                 guidance if digit is None else "",
             )
         )
+    regions, positions = settle(frame, regions, turns)
     value = None
     warnings: tuple[str, ...] = ()
     reason = "Check the areas marked with a question mark."

@@ -143,6 +143,9 @@ def test_pointers_near_a_digit_are_settled_by_the_finer_dials(monkeypatch, fract
     turned = [int(fraction) / 10 ** (3 - i) % 10 * 36 for i in range(4)]
     pointers = [a + b for a, b in zip(turned, (-8, 6, -5, 0), strict=True)]
     monkeypatch.setitem(globals(), "POINTERS", tuple(pointers))
+    if fraction == "9998":
+        # The last wheel turns before the first pointer reaches zero.
+        monkeypatch.setitem(globals(), "READING", str(int(READING) + 1).zfill(len(READING)))
     assert read(camera_photo(meter_face())) == f"482.{fraction}"
 
 
