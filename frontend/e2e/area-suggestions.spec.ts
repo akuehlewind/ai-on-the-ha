@@ -234,13 +234,15 @@ test("keeps saved reading areas until a replacement is explicitly accepted", asy
     },
   });
   expect(saved.ok()).toBe(true);
+  // The open page has no saved areas yet and may look for some. Only count what the next one does.
+  await page.goto("about:blank");
   const requests = await mockSuggestions(
     page,
     path,
     [suggested],
     [suggested[0].id],
   );
-  await page.reload();
+  await openSettings(page, meter.id);
   await button(page, "Reading areas").click();
   const frame = page.locator(".roi-box");
   await expect(frame).toHaveCount(1);
