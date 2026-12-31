@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Đã lưu cài đặt. Ảnh tiếp theo sẽ thể hiện.",
   "Blur": "Độ mờ",
   "Looks right, start reading": "Đúng rồi, bắt đầu đọc",
-  "To use a real camera, add a new meter.": "Để dùng camera thật, hãy thêm đồng hồ mới."
+  "To use a real camera, add a new meter.": "Để dùng camera thật, hãy thêm đồng hồ mới.",
+  "Reconnecting to Home Assistant…": "Đang kết nối lại với Home Assistant…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Kết nối với Home Assistant đã hết hạn. Hãy tải lại trang để tiếp tục.",
+  "Unsaved changes will be lost.": "Các thay đổi chưa lưu sẽ bị mất."
 }

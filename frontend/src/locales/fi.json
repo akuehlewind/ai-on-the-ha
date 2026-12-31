@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Asetukset tallennettu. Ne näkyvät seuraavassa kuvassa.",
   "Blur": "Epätarkkuus",
   "Looks right, start reading": "Oikein, aloita luenta",
-  "To use a real camera, add a new meter.": "Jos haluat käyttää oikeaa kameraa, lisää uusi mittari."
+  "To use a real camera, add a new meter.": "Jos haluat käyttää oikeaa kameraa, lisää uusi mittari.",
+  "Reconnecting to Home Assistant…": "Yhdistetään uudelleen Home Assistantiin…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Yhteys Home Assistantiin on vanhentunut. Jatka lataamalla sivu uudelleen.",
+  "Unsaved changes will be lost.": "Tallentamattomat muutokset menetetään."
 }

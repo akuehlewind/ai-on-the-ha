@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Beállítások mentve. A következő fotón látszanak.",
   "Blur": "Életlenség",
   "Looks right, start reading": "Rendben, leolvasás indítása",
-  "To use a real camera, add a new meter.": "Valódi kamera használatához adjon hozzá egy új mérőt."
+  "To use a real camera, add a new meter.": "Valódi kamera használatához adjon hozzá egy új mérőt.",
+  "Reconnecting to Home Assistant…": "Újracsatlakozás a Home Assistanthoz…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "A Home Assistant-kapcsolat lejárt. A folytatáshoz töltse újra az oldalt.",
+  "Unsaved changes will be lost.": "A nem mentett módosítások elvesznek."
 }

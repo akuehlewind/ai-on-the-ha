@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Ayarlar kaydedildi. Sonraki fotoğrafta görünür.",
   "Blur": "Bulanıklık",
   "Looks right, start reading": "Doğru, okumayı başlat",
-  "To use a real camera, add a new meter.": "Gerçek bir kamera kullanmak için yeni bir sayaç ekleyin."
+  "To use a real camera, add a new meter.": "Gerçek bir kamera kullanmak için yeni bir sayaç ekleyin.",
+  "Reconnecting to Home Assistant…": "Home Assistant'a yeniden bağlanılıyor…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Home Assistant bağlantısının süresi doldu. Devam etmek için sayfayı yeniden yükleyin.",
+  "Unsaved changes will be lost.": "Kaydedilmemiş değişiklikler kaybolacak."
 }

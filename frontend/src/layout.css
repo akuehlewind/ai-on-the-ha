@@ -2040,3 +2040,45 @@ img.brand-mark {
     animation: none;
   }
 }
+.session-notice {
+  position: fixed;
+  inset-block-start: 16px;
+  inset-inline: 16px;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.session-notice > * {
+  pointer-events: auto;
+  margin: 0;
+  box-shadow: 0 6px 24px rgb(20 24 28 / 18%);
+}
+.session-notice > .busy-status {
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: white;
+  /* Most sessions are back before anyone notices. */
+  animation: session-notice-in 0s 1s backwards;
+}
+.session-expired {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px 18px;
+  max-width: 560px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: white;
+  line-height: 1.45;
+}
+.session-expired p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+@keyframes session-notice-in {
+  from {
+    visibility: hidden;
+  }
+}

@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "ترتیبات محفوظ ہو گئیں۔ اگلی تصویر میں نظر آئیں گی۔",
   "Blur": "دھندلاہٹ",
   "Looks right, start reading": "درست ہے، ریڈنگ شروع کریں",
-  "To use a real camera, add a new meter.": "اصلی کیمرا استعمال کرنے کے لیے نیا میٹر شامل کریں۔"
+  "To use a real camera, add a new meter.": "اصلی کیمرا استعمال کرنے کے لیے نیا میٹر شامل کریں۔",
+  "Reconnecting to Home Assistant…": "Home Assistant سے دوبارہ رابطہ ہو رہا ہے…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Home Assistant سے رابطے کی میعاد ختم ہو گئی ہے۔ جاری رکھنے کے لیے صفحہ دوبارہ لوڈ کریں۔",
+  "Unsaved changes will be lost.": "غیر محفوظ شدہ تبدیلیاں ضائع ہو جائیں گی۔"
 }

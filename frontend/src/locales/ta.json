@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "அமைப்புகள் சேமிக்கப்பட்டன. அடுத்த படத்தில் தெரியும்.",
   "Blur": "மங்கல் அளவு",
   "Looks right, start reading": "சரி, வாசிப்பைத் தொடங்கு",
-  "To use a real camera, add a new meter.": "உண்மையான கேமராவைப் பயன்படுத்த, புதிய மானியைச் சேர்க்கவும்."
+  "To use a real camera, add a new meter.": "உண்மையான கேமராவைப் பயன்படுத்த, புதிய மானியைச் சேர்க்கவும்.",
+  "Reconnecting to Home Assistant…": "Home Assistant உடன் மீண்டும் இணைக்கிறது…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Home Assistant உடனான இணைப்பு காலாவதியானது. தொடர, பக்கத்தை மீண்டும் ஏற்றவும்.",
+  "Unsaved changes will be lost.": "சேமிக்காத மாற்றங்கள் இழக்கப்படும்."
 }

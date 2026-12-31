@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Οι ρυθμίσεις αποθηκεύτηκαν. Θα φανούν στην επόμενη φωτογραφία.",
   "Blur": "Θόλωμα",
   "Looks right, start reading": "Σωστό, έναρξη ανάγνωσης",
-  "To use a real camera, add a new meter.": "Για να χρησιμοποιήσετε πραγματική κάμερα, προσθέστε νέο μετρητή."
+  "To use a real camera, add a new meter.": "Για να χρησιμοποιήσετε πραγματική κάμερα, προσθέστε νέο μετρητή.",
+  "Reconnecting to Home Assistant…": "Επανασύνδεση με το Home Assistant…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Η σύνδεση με το Home Assistant έληξε. Επαναφορτώστε τη σελίδα για να συνεχίσετε.",
+  "Unsaved changes will be lost.": "Οι μη αποθηκευμένες αλλαγές θα χαθούν."
 }

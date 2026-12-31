@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "সেটিংস সংরক্ষিত হয়েছে। পরের ছবিতে দেখা যাবে।",
   "Blur": "ঝাপসা ভাব",
   "Looks right, start reading": "ঠিক আছে, রিডিং শুরু করুন",
-  "To use a real camera, add a new meter.": "আসল ক্যামেরা ব্যবহার করতে একটি নতুন মিটার যোগ করুন।"
+  "To use a real camera, add a new meter.": "আসল ক্যামেরা ব্যবহার করতে একটি নতুন মিটার যোগ করুন।",
+  "Reconnecting to Home Assistant…": "Home Assistant-এর সাথে আবার সংযোগ করা হচ্ছে…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Home Assistant-এর সাথে সংযোগের মেয়াদ শেষ হয়েছে। চালিয়ে যেতে পৃষ্ঠাটি আবার লোড করুন।",
+  "Unsaved changes will be lost.": "অসংরক্ষিত পরিবর্তনগুলি হারিয়ে যাবে।"
 }

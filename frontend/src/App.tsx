@@ -12,6 +12,14 @@ import metersArt from "./assets/meters.svg";
 import cameraArt from "./assets/camera.svg";
 import logo from "./assets/logo.png";
 import { AlertBanner } from "./AlertBanner";
+import { SessionNotice } from "./SessionNotice";
+import {
+  inHomeAssistant,
+  isSessionError,
+  reloadOnce,
+  sessionRenewed,
+  useSession,
+} from "./session";
 import { AllowCamera } from "./AllowCamera";
 import { MeterTitle } from "./MeterTitle";
 import { usePhoneLayout } from "./usePhoneLayout";
@@ -271,6 +279,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   );
   const [access, setAccess] = useState<Access>("checking");
   const connected = access === "ready";
+  const session = useSession();
   const accessRequest = useRef(0);
   const [system, setSystem] = useState<System | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
@@ -646,7 +655,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       serial.removeEventListener("disconnect", readPorts);
     };
   }, [usbDevices]);
-  const api = useCallback(
+  const request = useCallback(
     async <T,>(path: string, init: RequestInit = {}) => {
       const h = new Headers(init.headers);
       h.set("X-Meter-UI", "1");
@@ -701,6 +710,23 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     },
     [token],
   );
+  const unsent = useRef(false);
+  const api = useCallback(
+    async <T,>(path: string, init?: RequestInit) => {
+      try {
+        return await request<T>(path, init);
+      } catch (e) {
+        if (!isSessionError(e)) throw e;
+        // Home Assistant refused the request before it reached the app, so
+        // sending it again cannot do anything twice.
+        if (init?.method && init.method !== "GET") unsent.current = true;
+        await sessionRenewed(`${apiBase}/system`);
+        unsent.current = false;
+        return await request<T>(path, init);
+      }
+    },
+    [request],
+  );
   const reachability = useCameraReachability(
     connected && devices.length > 0,
     statusRefresh,
@@ -734,7 +760,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     } catch (e) {
       if (request !== accessRequest.current) return;
       const status = (e as { status?: number }).status;
-      if (status === 401) {
+      if (inHomeAssistant && status === 401) {
+        // There is no key to enter here. An open page keeps its contents.
+        setAccess((shown) => (shown === "ready" ? shown : "expired"));
+      } else if (status === 401) {
         sessionStorage.removeItem("meter-token");
         setAccess(token ? "invalid" : "locked");
       } else setAccess(status === 403 ? "forbidden" : "offline");
@@ -746,6 +775,25 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       accessRequest.current++;
     };
   }, [refresh]);
+  const previousSession = useRef(session);
+  useEffect(() => {
+    const returned =
+      previousSession.current !== "active" && session === "active";
+    previousSession.current = session;
+    if (returned) {
+      unsent.current = false;
+      void refresh();
+    }
+    if (session !== "expired") return;
+    const inUse =
+      unsent.current ||
+      settings ||
+      tab === "settings" ||
+      usbDevices.size > 0 ||
+      editingRef.current() ||
+      !!document.querySelector("form, [role=progressbar]");
+    if (!inUse) reloadOnce();
+  }, [session, refresh]);
   useEffect(() => {
     // The server is away for a while during an app update.
     if (access !== "offline") return;
@@ -854,7 +902,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           } else if ((e as { status?: number }).status !== 404) throw e;
         }
       } catch (e) {
-        if (current()) setError((e as Error).message);
+        if (current() && !isSessionError(e)) setError((e as Error).message);
       }
     },
     [api],
@@ -1622,9 +1670,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       meter?.publication !== "pending"
     )
       return;
-    const timer = window.setInterval(() => {
+    const update = () => {
       if (
         document.hidden ||
+        session !== "active" ||
         busy ||
         showBaseline ||
         profileDirty ||
@@ -1635,10 +1684,17 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         return;
       void refresh();
       if (meter) void loadMeter(meter.id, !!editingMeterId);
-    }, 15000);
-    return () => window.clearInterval(timer);
+    };
+    const timer = window.setInterval(update, 15000);
+    // Do not show old values to someone who comes back to this page.
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
   }, [
     connected,
+    session,
     tab,
     api,
     meter?.enabled,
@@ -2791,7 +2847,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     return (
       <LocalAccess
         language={language}
-        access={access}
+        access={session === "reloading" ? "checking" : access}
         unlock={(key = token) => {
           setAccess("checking");
           if (key === token) void refresh();
@@ -3384,6 +3440,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const stage = (settling && heldStage.current?.stage) || currentStage;
   return (
     <div className="app-shell">
+      <SessionNotice
+        editing={() => settings || unsent.current || editingRef.current()}
+      />
       {
         <aside className="sidebar">
           <div className="brand">

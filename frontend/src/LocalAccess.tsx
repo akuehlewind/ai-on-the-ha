@@ -3,6 +3,7 @@ import logo from "./assets/logo.png";
 import { useRef, useState, type ReactNode } from "react";
 import { FileKey2 } from "lucide-react";
 import { t } from "./i18n";
+import { reloadHomeAssistant } from "./session";
 
 export type Access =
   | "checking"
@@ -10,7 +11,8 @@ export type Access =
   | "locked"
   | "invalid"
   | "offline"
-  | "forbidden";
+  | "forbidden"
+  | "expired";
 
 export function LocalAccess({
   access,
@@ -45,6 +47,17 @@ export function LocalAccess({
           <p>
             <BusyStatus label={t("Checking access…")} />
           </p>
+        ) : access === "expired" ? (
+          <>
+            <p role="alert">
+              {t(
+                "The connection to Home Assistant has expired. Reload the page to continue.",
+              )}
+            </p>
+            <button className="button primary" onClick={reloadHomeAssistant}>
+              {t("Reload page")}
+            </button>
+          </>
         ) : access === "offline" || access === "forbidden" ? (
           <>
             <p role="alert">

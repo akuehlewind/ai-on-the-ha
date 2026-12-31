@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "设置已保存。下一张照片会显示效果。",
   "Blur": "模糊程度",
   "Looks right, start reading": "正确，开始读数",
-  "To use a real camera, add a new meter.": "要使用真实摄像头，请添加新的计量表。"
+  "To use a real camera, add a new meter.": "要使用真实摄像头，请添加新的计量表。",
+  "Reconnecting to Home Assistant…": "正在重新连接 Home Assistant…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "与 Home Assistant 的连接已过期。请重新加载页面以继续。",
+  "Unsaved changes will be lost.": "未保存的更改将会丢失。"
 }

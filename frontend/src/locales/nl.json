@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Instellingen opgeslagen. De volgende foto laat ze zien.",
   "Blur": "Onscherpte",
   "Looks right, start reading": "Klopt, start met aflezen",
-  "To use a real camera, add a new meter.": "Voeg een nieuwe meter toe om een echte camera te gebruiken."
+  "To use a real camera, add a new meter.": "Voeg een nieuwe meter toe om een echte camera te gebruiken.",
+  "Reconnecting to Home Assistant…": "Opnieuw verbinden met Home Assistant…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "De verbinding met Home Assistant is verlopen. Laad de pagina opnieuw om door te gaan.",
+  "Unsaved changes will be lost.": "Niet-opgeslagen wijzigingen gaan verloren."
 }

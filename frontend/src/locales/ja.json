@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "設定を保存しました。次の写真に反映されます。",
   "Blur": "ぼかし",
   "Looks right, start reading": "正しいので読み取りを開始",
-  "To use a real camera, add a new meter.": "実際のカメラを使うには、新しいメーターを追加してください。"
+  "To use a real camera, add a new meter.": "実際のカメラを使うには、新しいメーターを追加してください。",
+  "Reconnecting to Home Assistant…": "Home Assistant に再接続しています…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Home Assistant との接続の有効期限が切れました。続けるにはページを再読み込みしてください。",
+  "Unsaved changes will be lost.": "保存していない変更は失われます。"
 }

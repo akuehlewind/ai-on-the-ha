@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Na-save ang mga setting. Makikita ang mga ito sa susunod na larawan.",
   "Blur": "Pagkalabo",
   "Looks right, start reading": "Tama ito, simulan ang pagbasa",
-  "To use a real camera, add a new meter.": "Para gumamit ng totoong kamera, magdagdag ng bagong metro."
+  "To use a real camera, add a new meter.": "Para gumamit ng totoong kamera, magdagdag ng bagong metro.",
+  "Reconnecting to Home Assistant…": "Muling kumokonekta sa Home Assistant…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Nag-expire na ang koneksyon sa Home Assistant. I-load muli ang page para magpatuloy.",
+  "Unsaved changes will be lost.": "Mawawala ang mga pagbabagong hindi pa na-save."
 }

@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Configurações salvas. Elas aparecerão na próxima foto.",
   "Blur": "Desfoque",
   "Looks right, start reading": "Está certo, iniciar leitura",
-  "To use a real camera, add a new meter.": "Para usar uma câmera real, adicione um novo medidor."
+  "To use a real camera, add a new meter.": "Para usar uma câmera real, adicione um novo medidor.",
+  "Reconnecting to Home Assistant…": "Reconectando ao Home Assistant…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "A conexão com o Home Assistant expirou. Recarregue a página para continuar.",
+  "Unsaved changes will be lost.": "As alterações não salvas serão perdidas."
 }

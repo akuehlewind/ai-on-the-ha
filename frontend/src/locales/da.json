@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Indstillinger gemt. Det næste billede viser dem.",
   "Blur": "Uskarphed",
   "Looks right, start reading": "Det passer, start aflæsning",
-  "To use a real camera, add a new meter.": "Tilføj en ny måler for at bruge et rigtigt kamera."
+  "To use a real camera, add a new meter.": "Tilføj en ny måler for at bruge et rigtigt kamera.",
+  "Reconnecting to Home Assistant…": "Opretter forbindelse til Home Assistant igen…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Forbindelsen til Home Assistant er udløbet. Genindlæs siden for at fortsætte.",
+  "Unsaved changes will be lost.": "Ændringer, der ikke er gemt, går tabt."
 }

@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Setări salvate. Se vor vedea în următoarea fotografie.",
   "Blur": "Neclaritate",
   "Looks right, start reading": "Corect, pornește citirea",
-  "To use a real camera, add a new meter.": "Pentru a folosi o cameră reală, adaugă un contor nou."
+  "To use a real camera, add a new meter.": "Pentru a folosi o cameră reală, adaugă un contor nou.",
+  "Reconnecting to Home Assistant…": "Se reconectează la Home Assistant…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Conexiunea la Home Assistant a expirat. Reîncărcați pagina pentru a continua.",
+  "Unsaved changes will be lost.": "Modificările nesalvate se vor pierde."
 }

@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "تم حفظ الإعدادات. ستظهر في الصورة التالية.",
   "Blur": "الضبابية",
   "Looks right, start reading": "صحيح، ابدأ القراءة",
-  "To use a real camera, add a new meter.": "لاستخدام كاميرا حقيقية، أضف عدّادًا جديدًا."
+  "To use a real camera, add a new meter.": "لاستخدام كاميرا حقيقية، أضف عدّادًا جديدًا.",
+  "Reconnecting to Home Assistant…": "جارٍ إعادة الاتصال بـ Home Assistant…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "انتهت صلاحية الاتصال بـ Home Assistant. أعد تحميل الصفحة للمتابعة.",
+  "Unsaved changes will be lost.": "ستفقد التغييرات غير المحفوظة."
 }

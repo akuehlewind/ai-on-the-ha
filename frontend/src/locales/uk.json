@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Налаштування збережено. Їх буде видно на наступному фото.",
   "Blur": "Розмиття",
   "Looks right, start reading": "Правильно, почати зчитування",
-  "To use a real camera, add a new meter.": "Щоб використати справжню камеру, додайте новий лічильник."
+  "To use a real camera, add a new meter.": "Щоб використати справжню камеру, додайте новий лічильник.",
+  "Reconnecting to Home Assistant…": "Повторне підключення до Home Assistant…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Термін дії підключення до Home Assistant минув. Перезавантажте сторінку, щоб продовжити.",
+  "Unsaved changes will be lost.": "Незбережені зміни буде втрачено."
 }

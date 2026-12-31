@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Innstillinger lagret. De vises på neste bilde.",
   "Blur": "Uskarphet",
   "Looks right, start reading": "Stemmer, start avlesning",
-  "To use a real camera, add a new meter.": "Legg til en ny måler for å bruke et ekte kamera."
+  "To use a real camera, add a new meter.": "Legg til en ny måler for å bruke et ekte kamera.",
+  "Reconnecting to Home Assistant…": "Kobler til Home Assistant igjen…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Tilkoblingen til Home Assistant er utløpt. Last inn siden på nytt for å fortsette.",
+  "Unsaved changes will be lost.": "Endringer som ikke er lagret, går tapt."
 }

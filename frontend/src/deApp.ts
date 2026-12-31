@@ -565,4 +565,10 @@ export const deApp: Record<string, string> = {
   "Choose the unit of this scale.": "Wähle die Einheit dieser Skala.",
   "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.":
     "Die Kamera ist gerade nicht erreichbar. Prüfe ihre Stromversorgung und die WLAN-Verbindung. Sobald sie antwortet, macht die App das Foto.",
+  "Reconnecting to Home Assistant…":
+    "Verbindung zu Home Assistant wird wiederhergestellt…",
+  "The connection to Home Assistant has expired. Reload the page to continue.":
+    "Die Verbindung zu Home Assistant ist abgelaufen. Lade die Seite neu, um fortzufahren.",
+  "Unsaved changes will be lost.":
+    "Nicht gespeicherte Änderungen gehen verloren.",
 };

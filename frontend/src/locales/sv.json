@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Inställningarna sparades. De syns i nästa foto.",
   "Blur": "Oskärpa",
   "Looks right, start reading": "Stämmer, starta avläsning",
-  "To use a real camera, add a new meter.": "Lägg till en ny mätare för att använda en riktig kamera."
+  "To use a real camera, add a new meter.": "Lägg till en ny mätare för att använda en riktig kamera.",
+  "Reconnecting to Home Assistant…": "Återansluter till Home Assistant…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Anslutningen till Home Assistant har upphört att gälla. Läs in sidan igen för att fortsätta.",
+  "Unsaved changes will be lost.": "Ändringar som inte har sparats går förlorade."
 }

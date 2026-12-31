@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Mipangilio imehifadhiwa. Itaonekana kwenye picha inayofuata.",
   "Blur": "Kiwango cha ukungu",
   "Looks right, start reading": "Ni sahihi, anza kusoma",
-  "To use a real camera, add a new meter.": "Ili kutumia kamera halisi, ongeza mita mpya."
+  "To use a real camera, add a new meter.": "Ili kutumia kamera halisi, ongeza mita mpya.",
+  "Reconnecting to Home Assistant…": "Inaunganisha tena na Home Assistant…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Muda wa muunganisho na Home Assistant umeisha. Pakia ukurasa upya ili kuendelea.",
+  "Unsaved changes will be lost.": "Mabadiliko ambayo hayajahifadhiwa yatapotea."
 }

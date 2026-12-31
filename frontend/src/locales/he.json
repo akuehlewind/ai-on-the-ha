@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "ההגדרות נשמרו. הן ייראו בתמונה הבאה.",
   "Blur": "טשטוש",
   "Looks right, start reading": "נכון, להתחיל בקריאה",
-  "To use a real camera, add a new meter.": "כדי להשתמש במצלמה אמיתית, יש להוסיף מונה חדש."
+  "To use a real camera, add a new meter.": "כדי להשתמש במצלמה אמיתית, יש להוסיף מונה חדש.",
+  "Reconnecting to Home Assistant…": "מתבצע חיבור מחדש ל-Home Assistant…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "תוקף החיבור ל-Home Assistant פג. יש לטעון את הדף מחדש כדי להמשיך.",
+  "Unsaved changes will be lost.": "שינויים שלא נשמרו יאבדו."
 }

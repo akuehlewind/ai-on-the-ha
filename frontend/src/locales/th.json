@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "บันทึกการตั้งค่าแล้ว จะเห็นผลในภาพถัดไป",
   "Blur": "ความเบลอ",
   "Looks right, start reading": "ถูกต้อง เริ่มอ่านค่า",
-  "To use a real camera, add a new meter.": "หากต้องการใช้กล้องจริง ให้เพิ่มมิเตอร์ใหม่"
+  "To use a real camera, add a new meter.": "หากต้องการใช้กล้องจริง ให้เพิ่มมิเตอร์ใหม่",
+  "Reconnecting to Home Assistant…": "กำลังเชื่อมต่อกับ Home Assistant อีกครั้ง…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "การเชื่อมต่อกับ Home Assistant หมดอายุแล้ว โหลดหน้าใหม่เพื่อดำเนินการต่อ",
+  "Unsaved changes will be lost.": "การเปลี่ยนแปลงที่ยังไม่ได้บันทึกจะหายไป"
 }

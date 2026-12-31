@@ -751,5 +751,8 @@
   "Settings saved. The next photo shows them.": "Pengaturan disimpan. Akan terlihat pada foto berikutnya.",
   "Blur": "Keburaman",
   "Looks right, start reading": "Sudah benar, mulai pembacaan",
-  "To use a real camera, add a new meter.": "Untuk memakai kamera asli, tambahkan meter baru."
+  "To use a real camera, add a new meter.": "Untuk memakai kamera asli, tambahkan meter baru.",
+  "Reconnecting to Home Assistant…": "Menghubungkan kembali ke Home Assistant…",
+  "The connection to Home Assistant has expired. Reload the page to continue.": "Koneksi ke Home Assistant telah kedaluwarsa. Muat ulang halaman untuk melanjutkan.",
+  "Unsaved changes will be lost.": "Perubahan yang belum disimpan akan hilang."
 }
