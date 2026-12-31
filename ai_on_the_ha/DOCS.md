@@ -3,34 +3,40 @@
 ## First reading
 
 1. Open the app through Home Assistant and choose **Add meter**. Select the type, name and unit.
-2. Choose **Set up a new camera over USB** for a new ESP32 camera. Check first that your board matches the picture. Installing erases the board. Connect it with a USB data cable to the computer that runs the browser. USB access needs Chrome or Edge and an HTTPS connection. Without it, download the firmware and follow the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#install-without-usb-access-in-the-browser).
+2. Choose **Set up a new camera over USB** for a new ESP32 camera. Check first that your board matches the picture. Installing erases the board. Connect it with a USB data cable to the computer that runs the browser. USB access needs Chrome, Edge or Firefox 151 or newer and an HTTPS connection. Without it, download the firmware and follow the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#install-without-usb-access-in-the-browser).
 3. Enter your 2.4 GHz Wi-Fi details and build the firmware. The first build downloads its tools and can take a long time on a small system. Keep downloaded firmware private because it contains your Wi-Fi password.
-4. Wait for the test photo. Adjust the camera until the whole register is sharp and completely visible, then choose **Use photo and mark reading areas**.
-5. The app turns the photo upright, finds the digits and dials and shows the detected values. Compare them and the decimal point with your meter, then choose **Save settings**. This starts automatic reading every five minutes. You can change the capture interval at any time.
+4. Wait for the test photo. Adjust the camera until the whole register is sharp and completely visible, including every dial, then choose **Use photo and mark reading areas**. If a dial is cut off at the edge of the photo, the decimal places of the reading can be wrong.
+5. The app turns the photo upright, finds the digits and dials and shows the detected values. Compare them and the decimal point with your meter, then choose **Looks right, start reading**. This starts automatic reading every five minutes. You can change the capture interval at any time.
 
 Compare the readings with your meter during the first days. If a photo cannot be read, no reading is recorded from it.
 
 If the camera is turned or moved later, the app aligns new photos with the saved one as long as the whole register is visible. If this fails, choose **Take new photo** and **Detect reading areas again** in **Meter settings**. Your saved areas stay in use until you save new ones.
 
+## Try it without a camera
+
+Choose **Add meter → Virtual camera for trying out**. The app then draws a meter and takes photos of it. Everything about it is marked with **Test**, and Home Assistant receives nothing from it unless you allow it. See the [virtual camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/virtual-camera.md).
+
 ## Camera in another network
 
 The app contacts cameras only in the home networks your Home Assistant is connected to. It detects these by itself, so you usually don't need to set anything. For this, the app has read access to system information of Home Assistant and only requests the network settings and the MQTT broker.
 
-If your camera is in another network, or the app asks you to allow the camera network, open the **Configuration** tab and show the unused optional settings. Enter the network in `camera_networks`. If the address of the camera starts with `192.168.20.`, for example, enter `192.168.20.0/24`. To allow a single camera with a reserved address, enter that address followed by `/32`. Separate several networks with commas. Save and restart the app.
+If your camera is in another network, the app shows its address and asks **Allow this camera?** when you connect it. Choose **Allow and connect**. This allows only this one address. The app asks again if the address changes, so a DHCP reservation helps. Deleting the camera also removes the permission.
 
-Your entry replaces the detected networks. If you also use cameras in your home network, include it. Clear the entry to return to automatic detection.
+To allow a whole network instead, open the **Configuration** tab and show the unused optional settings. Enter the network in `camera_networks`. If the address of the camera starts with `192.168.20.`, for example, enter `192.168.20.0/24`. Separate several networks with commas. Save and restart the app. Your entry replaces the detected networks. If you also use cameras in your home network, include it. Clear the entry to return to automatic detection.
 
 ## Sensors in Home Assistant
 
 Readings are sent through MQTT. With the Mosquitto broker app and Home Assistant's MQTT integration, leave `mqtt_host`, `mqtt_user` and `mqtt_password` empty. The app then uses the broker registered with Home Assistant. The sensor appears after the first valid reading and can be used in the **Energy** dashboard for water, gas and electricity.
 
-Water and gas meters also get a sensor for the current flow, in L/min for water and m³/h for gas. It is the average between the last photos, so a capture interval of 30 seconds or one minute follows changes faster than the usual five minutes. A shorter interval turns on the camera light more often. You can add this sensor to the water or gas meter in the **Energy** dashboard as its flow rate. If several photos in a row are missing, the sensor becomes unknown until the flow can be measured again.
+Water and gas meters also get a sensor for the current flow, in L/min for water and m³/h for gas. It is the average between the last photos, so a capture interval of 30 seconds or one minute follows changes faster than the usual five minutes. A shorter interval turns on the camera light more often. You can add this sensor to the water or gas meter in the **Energy** dashboard as its flow rate. If several photos in a row are missing, the sensor becomes unknown until the flow can be measured again. On the meter page, the day view also shows the flow over the day. A tap that runs all the time stands out there more clearly than in the consumption per hour.
 
 For another broker, set `mqtt_host`, `mqtt_port`, `mqtt_user` and `mqtt_password`, and enable `mqtt_tls` for a TLS connection. Use plain MQTT only in a trusted private network. If the broker is unavailable, the app tries again with increasing delays of up to five minutes. MQTT is optional. The app also works without it.
 
 ## Photos and storage
 
-`keep_per_meter` sets how many photos are kept per meter: 1, 3 (default) or 10. The reference photo and the latest photo that was read successfully are kept as well. Older photos are deleted, and all readings stay.
+`keep_per_meter` sets how many photos are kept per meter: 1, 3 (default) or 10. The reference photo and the latest photo that was read successfully are kept as well. Older photos are deleted, but their readings stay.
+
+Single readings are kept for 30 days and can be corrected during this time. The current reading, the consumption, the highest flow and the course of a gauge stay for longer periods. A paused meter keeps its last 30 days.
 
 The app stores photos, readings and camera keys in its data directory. Home Assistant backups include them, so protect your backups.
 
