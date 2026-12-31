@@ -11,7 +11,7 @@ from backend.recognition.analysis import Frame, analyze
 from backend.recognition.proposals import suggest_regions
 from backend.simulator.instruments import INSTRUMENTS, small
 from backend.simulator.meters import METERS, draw, photograph
-from backend.simulator.photo import CONDITIONS, HARSH, NORMAL, moved
+from backend.simulator.photo import CONDITIONS, HARSH, NORMAL, Shot, moved
 
 VALUES = {
     "water-dials": "4162.7385",
@@ -111,3 +111,16 @@ def test_a_wheel_between_two_digits_gives_a_neighbor_or_nothing(name):
     value = Decimal(VALUES[name])
     found = read(name, value, NORMAL, rolling=True)
     assert found is None or 0 <= found - value <= Decimal(1).scaleb(-METERS[name].places)
+
+
+@pytest.mark.parametrize("blur", (2.6, 3.1, 3.6))
+def test_a_blurred_water_meter_gives_all_dials_and_no_wrong_wheel(blur):
+    meter = METERS["water-dials"]
+    for seed, value in enumerate(("1238.4328", "25670.9516", "9685.2074")):
+        photo = photograph(meter, Decimal(value), Shot(blur=blur, seed=seed))
+        areas, _ = suggest_regions(photo)
+        frame = Frame("m", "c", 1, tuple(areas), photo, photo, (), datetime.now(UTC), None, None)
+        places = {area.id: area.decimal_place for area in areas}
+        found = {places[region.id]: region.digit for region in analyze(frame).regions}
+        for place, digit in zip(range(4, -5, -1), meter.shown(Decimal(value)), strict=True):
+            assert found[place] == int(digit) or (place >= 0 and found[place] is None)
