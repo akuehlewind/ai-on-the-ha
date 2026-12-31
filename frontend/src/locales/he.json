@@ -335,6 +335,8 @@
   "Discard suggestions": "דחיית ההצעות",
   "Adjust manually": "התאמה ידנית",
   "Show detected values": "הצגת הערכים שזוהו",
+  "The camera was turned. The app shows the photo upright.": "המצלמה סובבה. האפליקציה מציגה את התמונה ישרה.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "המצלמה זזה. התמונה והמסגרות יושרו מחדש. בדקו אותן ושמרו.",
   "Reading areas detected. Compare the values with your meter.": "אזורי הקריאה זוהו. השוו את הערכים למונה שלכם.",
   "Photo": "תמונה",
   "Settings": "הגדרות",

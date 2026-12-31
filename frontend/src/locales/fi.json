@@ -335,6 +335,8 @@
   "Discard suggestions": "Hylkää ehdotukset",
   "Adjust manually": "Säädä käsin",
   "Show detected values": "Näytä tunnistetut arvot",
+  "The camera was turned. The app shows the photo upright.": "Kameraa on käännetty. Sovellus näyttää kuvan oikein päin.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "Kamera on liikkunut. Kuva ja kehykset kohdistettiin uudelleen. Tarkista ne ja tallenna.",
   "Reading areas detected. Compare the values with your meter.": "Lukualueet tunnistettu. Vertaa arvoja mittariisi.",
   "Photo": "Kuva",
   "Settings": "Asetukset",

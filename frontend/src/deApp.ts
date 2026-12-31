@@ -113,6 +113,10 @@ export const deApp: Record<string, string> = {
     "Verschiebe die Rahmen im Foto oder die Stellen oben.",
   "Adjust manually": "Manuell anpassen",
   "Show detected values": "Erkannte Werte anzeigen",
+  "The camera was turned. The app shows the photo upright.":
+    "Die Kamera wurde gedreht. Die App zeigt das Foto aufrecht.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.":
+    "Die Kamera hat sich bewegt. Foto und Rahmen wurden neu ausgerichtet. Prüfe sie und speichere.",
   "Reading areas detected. Compare the values with your meter.":
     "Bereiche erkannt. Vergleiche die Werte mit deinem Zähler.",
   Photo: "Foto",

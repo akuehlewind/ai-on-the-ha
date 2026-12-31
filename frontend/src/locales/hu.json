@@ -335,6 +335,8 @@
   "Discard suggestions": "Javaslatok elvetése",
   "Adjust manually": "Kézi beállítás",
   "Show detected values": "Felismert értékek megjelenítése",
+  "The camera was turned. The app shows the photo upright.": "A kamerát elforgatták. Az alkalmazás egyenesen mutatja a fotót.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "A kamera elmozdult. A fotó és a keretek újra igazítva lettek. Ellenőrizze őket, majd mentse.",
   "Reading areas detected. Compare the values with your meter.": "A leolvasási területek felismerve. Hasonlítsa össze az értékeket a mérőórájával.",
   "Photo": "Fénykép",
   "Settings": "Beállítások",

@@ -335,6 +335,8 @@
   "Discard suggestions": "取消建议",
   "Adjust manually": "手动调整",
   "Show detected values": "显示识别值",
+  "The camera was turned. The app shows the photo upright.": "相机被转动了。应用会将照片摆正显示。",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "相机移动了。照片和框已重新对齐。请检查后保存。",
   "Reading areas detected. Compare the values with your meter.": "已识别读数区域。请将数值与您的仪表进行比较。",
   "Photo": "相片",
   "Settings": "设置",

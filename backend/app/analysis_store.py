@@ -1,14 +1,24 @@
 """SQLite and local image adapter for meter analysis."""
 
 import json
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
+from functools import lru_cache
 from pathlib import Path
+from threading import Lock
 
+import numpy as np
 from PIL import Image
 
-from backend.recognition.alignment import Area
+from backend.recognition.alignment import (
+    AlignmentError,
+    Area,
+    align,
+    registration_transform,
+    turned,
+    upright_turn,
+)
 from backend.recognition.analysis import Estimate, Frame, analyze
 from backend.recognition.validation import exceeds_rate
 
@@ -32,10 +42,98 @@ class AnalysisError(Exception):
         self.code = code
 
 
+@dataclass(frozen=True)
+class Placement:
+    """How the saved areas lie in a photo that is shown as upright as the reference."""
+
+    rotation: int
+    turn: int
+    width: int
+    height: int
+    saved_width: int
+    saved_height: int
+    matrix: tuple[tuple[float, float, float], tuple[float, float, float]]
+    review: bool
+
+
 class AnalysisStore:
     def __init__(self, store: Store, artifacts: Path):
         self.store = store
         self.artifacts = artifacts
+        self._placement_lock = Lock()
+        self._placements = lru_cache(maxsize=64)(self._find_placement)
+
+    def placement(
+        self, meter_id: str, capture_id: str, revision: int, *, search: bool = False
+    ) -> Placement:
+        """Follow a moved or turned camera.
+
+        `search` also looks for the meter where readings do not follow it by themselves.
+        """
+        # The photo and its areas are requested together and share one search.
+        with self._placement_lock:
+            found = self._placements(meter_id, capture_id, revision, search)
+        if isinstance(found, str):
+            raise AlignmentError(found)
+        return found
+
+    def _find_placement(
+        self, meter_id: str, capture_id: str, revision: int, search: bool
+    ) -> Placement | str:
+        frame = self.load(meter_id, capture_id, with_reference=search)
+        if frame.revision != revision:
+            raise AnalysisError(409, "revision_conflict", "Refresh to see the new reading areas.")
+        areas = frame.areas
+        follows = frame.auto_register or any(
+            a.kind == "anchor" or a.kind == "dial" and a.width >= 40 for a in areas
+        )
+        try:
+            try:
+                dx, dy = align(frame.reference, frame.image, areas)
+            except AlignmentError:
+                if not search:
+                    raise
+                # Fixed landmarks cannot follow a turned camera, but the meter face can.
+                areas = tuple(replace(a, kind="digit") if a.kind == "anchor" else a for a in areas)
+                dx, dy = 0, 0
+                follows = False
+            matrix = registration_transform(
+                frame.reference, frame.image, areas, force=search or frame.auto_register
+            )
+        except AlignmentError as exc:
+            return str(exc)
+        if matrix is None:
+            matrix = np.array([[1, 0, dx], [0, 1, dy]], dtype=float)
+        saved = self.store.one(
+            "SELECT c.width,c.height,coalesce(o.degrees,0) AS degrees,"
+            "coalesce(o.flip_horizontal,0)<>coalesce(o.flip_vertical,0) AS mirrored "
+            "FROM captures c LEFT JOIN profile_orientation o ON o.meter_id=? AND o.revision=? "
+            "WHERE c.id=?",
+            (meter_id, revision, capture_id),
+        )
+        turn = upright_turn(matrix)
+        # A photo is turned first and then mirrored, which reverses the direction.
+        rotation = saved["degrees"] + (-turn if saved["mirrored"] else turn)
+        rotation = (rotation + 180) % 360 - 180
+        size = orient(Image.new("1", (saved["width"], saved["height"])), rotation).size
+        matrix = turned(matrix, turn, frame.image.size, size)
+        centers = np.array([[a.x + a.width / 2, a.y + a.height / 2, 1] for a in areas])
+        distance = np.abs(centers @ matrix.T - centers[:, :2]).max()
+        smallest = min(min(a.width, a.height) for a in areas)
+        first, second = ((float(a), float(b), float(c)) for a, b, c in matrix)
+        return Placement(
+            rotation=rotation,
+            turn=turn,
+            width=size[0],
+            height=size[1],
+            saved_width=frame.image.width,
+            saved_height=frame.image.height,
+            matrix=(first, second),
+            review=search
+            and bool(
+                (turn and not frame.auto_register) or (not follows and distance > smallest / 4)
+            ),
+        )
 
     def examples(self, meter_id: str, revision: int) -> tuple[tuple[str, str, int, bytes], ...]:
         rows = self.store.rows(
@@ -45,7 +143,14 @@ class AnalysisStore:
         )
         return tuple((r["capture_id"], r["region_id"], r["digit"], r["feature"]) for r in rows)
 
-    def load(self, meter_id: str, capture_id: str, other_photo: Image.Image | None = None) -> Frame:
+    def load(
+        self,
+        meter_id: str,
+        capture_id: str,
+        other_photo: Image.Image | None = None,
+        *,
+        with_reference: bool = False,
+    ) -> Frame:
         """Load a saved photo, or another one of the same meter that is not saved yet."""
         with self.store.lock:
             meter = self.store.one("SELECT * FROM meters WHERE id=?", (meter_id,))
@@ -83,7 +188,8 @@ class AnalysisStore:
                 )
             areas = tuple(Area(**row) for row in json.loads(profile["regions"]))
             needs_ref = (
-                profile["auto_register"]
+                with_reference
+                or profile["auto_register"]
                 or any(a.kind == "anchor" for a in areas)
                 or any(a.kind == "dial" and a.width >= 40 for a in areas)
             ) and (other_photo is not None or cap["artifact"] != profile["artifact"])

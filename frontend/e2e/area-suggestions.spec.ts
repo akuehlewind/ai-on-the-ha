@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   declineCameras,
+  placement,
   readEveryArea,
   saveWithoutCheck,
   takeFixturePhoto,
@@ -701,12 +702,14 @@ test("suggests areas for a new photo that saved areas no longer fit", async ({
   await page.route("**/alignment-transform?*", (route) =>
     aligned
       ? route.fulfill({
-          json: {
-            matrix: [
+          json: placement(
+            [
               [1, 0, 0],
               [0, 1, 0],
             ],
-          },
+            160,
+            100,
+          ),
         })
       : route.fulfill({
           status: 422,

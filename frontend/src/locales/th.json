@@ -335,6 +335,8 @@
   "Discard suggestions": "ทิ้งข้อเสนอแนะ",
   "Adjust manually": "ปรับด้วยตนเอง",
   "Show detected values": "แสดงค่าที่ตรวจพบ",
+  "The camera was turned. The app shows the photo upright.": "กล้องถูกหมุน แอปแสดงภาพถ่ายในแนวตั้งตรง",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "กล้องขยับ ภาพถ่ายและกรอบได้รับการจัดแนวใหม่ ตรวจสอบแล้วบันทึก",
   "Reading areas detected. Compare the values with your meter.": "ตรวจพบพื้นที่อ่านค่าแล้ว เปรียบเทียบค่ากับมิเตอร์ของคุณ",
   "Photo": "รูปภาพ",
   "Settings": "การตั้งค่า",

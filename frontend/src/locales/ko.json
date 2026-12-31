@@ -335,6 +335,8 @@
   "Discard suggestions": "제안 버리기",
   "Adjust manually": "수동으로 조정",
   "Show detected values": "감지된 값 표시",
+  "The camera was turned. The app shows the photo upright.": "카메라가 회전되었습니다. 앱이 사진을 똑바로 표시합니다.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "카메라가 움직였습니다. 사진과 프레임을 다시 맞췄습니다. 확인하고 저장하세요.",
   "Reading areas detected. Compare the values with your meter.": "판독 영역을 감지했습니다. 값을 계량기와 비교하세요.",
   "Photo": "사진",
   "Settings": "설정",

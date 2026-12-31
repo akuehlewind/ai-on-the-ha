@@ -104,3 +104,36 @@ export function turnView(
     after,
   );
 }
+
+export type Transform = number[][];
+
+/** Show the same part of the meter in another photo, in which it lies elsewhere. */
+export function followView(
+  view: PhotoView,
+  [[a, b, x], [c, d, y]]: Transform,
+  before: PhotoSize,
+  after: PhotoSize,
+): PhotoView {
+  if (view.zoom === 1) return wholePhoto;
+  const centerX = before.width / 2 + view.x;
+  const centerY = before.height / 2 + view.y;
+  return limitView(
+    {
+      zoom:
+        (view.zoom * fittedHeight(after)) /
+        fittedHeight(before) /
+        Math.hypot(a, c),
+      x: a * centerX + b * centerY + x - after.width / 2,
+      y: c * centerX + d * centerY + y - after.height / 2,
+    },
+    after,
+  );
+}
+
+export function inverse([[a, b, x], [c, d, y]]: Transform): Transform {
+  const area = a * d - b * c;
+  return [
+    [d / area, -b / area, (b * y - d * x) / area],
+    [-c / area, a / area, (c * x - a * y) / area],
+  ];
+}

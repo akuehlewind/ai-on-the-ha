@@ -335,6 +335,8 @@
   "Discard suggestions": "Απόρριψη προτάσεων",
   "Adjust manually": "Χειροκίνητη προσαρμογή",
   "Show detected values": "Εμφάνιση αναγνωρισμένων τιμών",
+  "The camera was turned. The app shows the photo upright.": "Η κάμερα περιστράφηκε. Η εφαρμογή δείχνει τη φωτογραφία όρθια.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "Η κάμερα μετακινήθηκε. Η φωτογραφία και τα πλαίσια ευθυγραμμίστηκαν ξανά. Ελέγξτε τα και αποθηκεύστε.",
   "Reading areas detected. Compare the values with your meter.": "Οι περιοχές ανάγνωσης εντοπίστηκαν. Συγκρίνετε τις τιμές με τον μετρητή σας.",
   "Photo": "Φωτογραφία",
   "Settings": "Ρυθμίσεις",

@@ -335,6 +335,8 @@
   "Discard suggestions": "丟棄建議",
   "Adjust manually": "手動調整",
   "Show detected values": "顯示辨識值",
+  "The camera was turned. The app shows the photo upright.": "相機被轉動了。應用程式會將照片擺正顯示。",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "相機移動了。照片和框已重新對齊。請檢查後儲存。",
   "Reading areas detected. Compare the values with your meter.": "已辨識讀數區域。請將數值與您的儀表比對。",
   "Photo": "相機",
   "Settings": "計量表設定",

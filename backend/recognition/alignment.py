@@ -1,12 +1,19 @@
 """Register reading areas using fixed landmarks on the meter face."""
 
 from dataclasses import dataclass
+from math import atan2, cos, degrees, radians, sin
+from typing import Any
 
 import cv2
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image, ImageChops, ImageStat
 
 RADIUS = 12
+# Smaller turns are hardly visible, and turning the photo would add dark corners.
+MIN_TURN = 3
+
+Transform = NDArray[Any]
 
 
 class AlignmentError(ValueError):
@@ -138,6 +145,23 @@ def registration_transform(
         if np.any(corners < 0) or np.any(corners > photo.size):
             raise AlignmentError("A reading area moved outside the photo.")
     return matrix
+
+
+def upright_turn(matrix: Transform) -> int:
+    """Clockwise degrees that put the photo as upright as the reference."""
+    turn = -round(degrees(atan2(matrix[1, 0], matrix[0, 0])))
+    return turn if abs(turn) >= MIN_TURN else 0
+
+
+def turned(
+    matrix: Transform, turn: int, before: tuple[int, int], after: tuple[int, int]
+) -> Transform:
+    """The transform into a photo that was turned around its center onto another canvas."""
+    angle = radians(turn)
+    rotation = np.array([[cos(angle), -sin(angle)], [sin(angle), cos(angle)]])
+    result: Transform = rotation @ matrix
+    result[:, 2] += np.array(after) / 2 - rotation @ (np.array(before) / 2)
+    return result
 
 
 def registered_photo(

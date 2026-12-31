@@ -908,6 +908,10 @@
 :is(.digit-status, .area-detection-status, .area-review-status).ready::before {
   content: "✓";
 }
+.digit-status small {
+  display: block;
+  font-size: 13px;
+}
 .camera-setup .next-step .button.primary {
   border: 0;
   border-radius: 22px;

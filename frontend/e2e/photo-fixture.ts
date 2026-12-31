@@ -1,6 +1,22 @@
 import { expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
+/** The answer for areas that a camera only shifted. */
+export const placement = (
+  matrix: number[][],
+  width: number,
+  height: number,
+) => ({
+  matrix,
+  width,
+  height,
+  rotation: 0,
+  turn: 0,
+  saved_width: width,
+  saved_height: height,
+  review: false,
+});
+
 export async function takeFixturePhoto(
   page: Page,
   meterId: string,

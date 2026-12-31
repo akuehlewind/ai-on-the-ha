@@ -335,6 +335,8 @@
   "Discard suggestions": "Respinge sugestiile",
   "Adjust manually": "Ajustează manual",
   "Show detected values": "Afișează valorile detectate",
+  "The camera was turned. The app shows the photo upright.": "Camera a fost rotită. Aplicația afișează fotografia drept.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "Camera s-a mișcat. Fotografia și cadrele au fost realiniate. Verificați-le și salvați.",
   "Reading areas detected. Compare the values with your meter.": "Zonele de citire au fost detectate. Compară valorile cu contorul tău.",
   "Photo": "Fotografie",
   "Settings": "Setări",

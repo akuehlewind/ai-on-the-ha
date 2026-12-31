@@ -129,7 +129,16 @@ def test_uploaded_photo_preview_teaching_and_crops_share_alignment(tmp_path):
         transform_path = image_path.replace("aligned-image", "alignment-transform")
         transform = client.get(transform_path, params=params)
         transform.raise_for_status()
-        assert transform.json() == {"matrix": [[1, 0, 10], [0, 1, -7]]}
+        assert transform.json() == {
+            "rotation": 0,
+            "turn": 0,
+            "width": 180,
+            "height": 110,
+            "saved_width": 180,
+            "saved_height": 110,
+            "matrix": [[1, 0, 10], [0, 1, -7]],
+            "review": False,
+        }
         assert client.get(transform_path, params={**params, "revision": 2}).status_code == 409
         result = client.get(image_path, params=params)
         result.raise_for_status()

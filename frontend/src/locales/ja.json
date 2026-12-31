@@ -335,6 +335,8 @@
   "Discard suggestions": "建議を削除",
   "Adjust manually": "手動で調整",
   "Show detected values": "検出された値を表示",
+  "The camera was turned. The app shows the photo upright.": "カメラの向きが変わりました。アプリは写真を正しい向きで表示しています。",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "カメラが動きました。写真と枠の位置を合わせ直しました。確認して保存してください。",
   "Reading areas detected. Compare the values with your meter.": "読み取り領域を検出しました。値をメーターと比較してください。",
   "Photo": "写真",
   "Settings": "設定",

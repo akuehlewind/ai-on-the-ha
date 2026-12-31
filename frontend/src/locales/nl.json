@@ -335,6 +335,8 @@
   "Discard suggestions": "Voorstellen verwerpen",
   "Adjust manually": "Handmatig aanpassen",
   "Show detected values": "Herkende waarden tonen",
+  "The camera was turned. The app shows the photo upright.": "De camera is gedraaid. De app toont de foto rechtop.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "De camera is verschoven. De foto en de kaders zijn opnieuw uitgelijnd. Controleer ze en sla op.",
   "Reading areas detected. Compare the values with your meter.": "Afleesgebieden herkend. Vergelijk de waarden met je meter.",
   "Photo": "Foto",
   "Settings": "Instellingen",

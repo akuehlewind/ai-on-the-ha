@@ -335,6 +335,8 @@
   "Discard suggestions": "सुझाव छोड़ दें",
   "Adjust manually": "मैन्युअल रूप से समायोजित करें",
   "Show detected values": "पहचाने गए मान दिखाएँ",
+  "The camera was turned. The app shows the photo upright.": "कैमरा घुमाया गया है। ऐप फ़ोटो को सीधा दिखाता है।",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "कैमरा हिल गया है। फ़ोटो और फ़्रेम फिर से संरेखित किए गए। उन्हें जाँचें और सहेजें।",
   "Reading areas detected. Compare the values with your meter.": "रीडिंग क्षेत्र पहचाने गए। मानों का अपने मीटर से मिलान करें।",
   "Photo": "फोटो",
   "Settings": "सेटिंग्स",

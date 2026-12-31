@@ -33,7 +33,6 @@ from backend.recognition.alignment import (
     Area,
     align,
     registered_photo,
-    registration_transform,
 )
 from backend.recognition.analysis import Frame, analyze, evaluate, light_may_help
 from backend.recognition.layout import detect_orientation
@@ -477,6 +476,25 @@ class JobOut(BaseModel):
 
 class RegionOut(Region):
     kind: Literal["digit", "dial", "segments", "anchor", "gauge"]
+
+
+class PhotoPlacement(BaseModel):
+    """Where the saved areas lie in a photo."""
+
+    # The orientation that shows the meter as upright as in the reference photo.
+    rotation: int
+    # Degrees between this and the saved orientation, clockwise as seen in the photo.
+    turn: int
+    # Size of the photo in this orientation.
+    width: int
+    height: int
+    # Its size in the saved orientation.
+    saved_width: int
+    saved_height: int
+    # From coordinates of the reference photo to coordinates of this photo.
+    matrix: tuple[tuple[float, float, float], tuple[float, float, float]]
+    # A person placed the areas and should save where they belong after the camera moved.
+    review: bool
 
 
 class ProfileOut(BaseModel):
@@ -2406,10 +2424,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return (row["degrees"], row["flip_horizontal"], row["flip_vertical"]) if row else (0, 0, 0)
 
+    def shown_orientation(cap):
+        """Show a photo upright, also after the camera was turned."""
+        rotation, *flips = saved_orientation(cap["meter_id"])
+        try:
+            meter = item("meters", cap["meter_id"], "Meter")
+            place = analysis.placement(meter["id"], cap["id"], meter["profile_revision"])
+        except (AnalysisError, AlignmentError):
+            return rotation, *flips
+        return place.rotation, *flips
+
     @app.get("/api/v1/captures/{capture_id}/thumbnail", dependencies=[Depends(auth)])
     def capture_thumbnail(capture_id: str):
         cap, image = cap_image(capture_id)
-        image = orient(image, *saved_orientation(cap["meter_id"]))
+        image = orient(image, *shown_orientation(cap))
         image.thumbnail((600, 300))
         return Response(
             encode_jpeg(image),
@@ -2426,7 +2454,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         cap, data = cap_bytes(capture_id)
         orientation = (
-            saved_orientation(cap["meter_id"])
+            shown_orientation(cap)
             if rotation is None and not flip_horizontal and not flip_vertical
             else (rotation or 0, flip_horizontal, flip_vertical)
         )
@@ -2679,19 +2707,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         image, offset = aligned_frame(meter_id, capture_id, revision)
         return image.crop(Area(**area).box(*offset))
 
-    @app.get("/api/v1/captures/{capture_id}/alignment-transform", dependencies=[Depends(auth)])
-    def alignment_transform(capture_id: str, meter_id: str, revision: int):
-        frame = analysis.load(meter_id, capture_id)
-        if frame.revision != revision:
-            raise AnalysisError(409, "revision_conflict", "Refresh to see the new reading areas.")
+    @app.get(
+        "/api/v1/captures/{capture_id}/alignment-transform",
+        response_model=PhotoPlacement,
+        dependencies=[Depends(auth)],
+    )
+    def alignment_transform(capture_id: str, meter_id: str, revision: int, search: bool = False):
         try:
-            dx, dy = align(frame.reference, frame.image, frame.areas)
-            matrix = registration_transform(
-                frame.reference, frame.image, frame.areas, force=frame.auto_register
-            )
+            return asdict(analysis.placement(meter_id, capture_id, revision, search=search))
         except AlignmentError as exc:
             raise AnalysisError(422, "alignment_failed", str(exc)) from exc
-        return {"matrix": matrix.tolist() if matrix is not None else [[1, 0, dx], [0, 1, dy]]}
 
     @app.get("/api/v1/captures/{capture_id}/aligned-image", dependencies=[Depends(auth)])
     def aligned_image(capture_id: str, meter_id: str, revision: int):

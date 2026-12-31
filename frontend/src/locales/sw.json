@@ -335,6 +335,8 @@
   "Discard suggestions": "Tupilia mbali mapendekezo",
   "Adjust manually": "Rekebisha mwenyewe",
   "Show detected values": "Onyesha thamani zilizotambuliwa",
+  "The camera was turned. The app shows the photo upright.": "Kamera imegeuzwa. Programu inaonyesha picha ikiwa wima.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "Kamera imesogea. Picha na fremu zimepangwa upya. Zikague kisha uhifadhi.",
   "Reading areas detected. Compare the values with your meter.": "Maeneo ya usomaji yametambuliwa. Linganisha thamani na mita yako.",
   "Photo": "Picha",
   "Settings": "Mipangilio",

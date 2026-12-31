@@ -2838,6 +2838,16 @@
             }
           },
           {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Search"
+            }
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -2859,7 +2869,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoPlacement"
+                }
               }
             }
           },
@@ -6858,6 +6870,91 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PhotoOrientation"
+      },
+      "PhotoPlacement": {
+        "properties": {
+          "rotation": {
+            "type": "integer",
+            "title": "Rotation"
+          },
+          "turn": {
+            "type": "integer",
+            "title": "Turn"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "saved_width": {
+            "type": "integer",
+            "title": "Saved Width"
+          },
+          "saved_height": {
+            "type": "integer",
+            "title": "Saved Height"
+          },
+          "matrix": {
+            "prefixItems": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 3
+              },
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 3
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Matrix"
+          },
+          "review": {
+            "type": "boolean",
+            "title": "Review"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rotation",
+          "turn",
+          "width",
+          "height",
+          "saved_width",
+          "saved_height",
+          "matrix",
+          "review"
+        ],
+        "title": "PhotoPlacement",
+        "description": "Where the saved areas lie in a photo."
       },
       "PhotoSection": {
         "properties": {

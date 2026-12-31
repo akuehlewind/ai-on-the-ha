@@ -335,6 +335,8 @@
   "Discard suggestions": "کنار گذاشتن پیشنهادها",
   "Adjust manually": "تنظیم دستی",
   "Show detected values": "نمایش مقادیر شناسایی‌شده",
+  "The camera was turned. The app shows the photo upright.": "دوربین چرخانده شده است. برنامه عکس را صاف نشان می‌دهد.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "دوربین جابه‌جا شده است. عکس و کادرها دوباره تراز شدند. آن‌ها را بررسی و ذخیره کنید.",
   "Reading areas detected. Compare the values with your meter.": "نواحی خواندن شناسایی شدند. مقادیر را با کنتور خود مقایسه کنید.",
   "Photo": "عکس",
   "Settings": "تنظیمات",

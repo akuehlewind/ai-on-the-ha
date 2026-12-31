@@ -1862,6 +1862,39 @@ export interface components {
              */
             flip_vertical: boolean;
         };
+        /**
+         * PhotoPlacement
+         * @description Where the saved areas lie in a photo.
+         */
+        PhotoPlacement: {
+            /** Rotation */
+            rotation: number;
+            /** Turn */
+            turn: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Saved Width */
+            saved_width: number;
+            /** Saved Height */
+            saved_height: number;
+            /** Matrix */
+            matrix: [
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ]
+            ];
+            /** Review */
+            review: boolean;
+        };
         /** PhotoSection */
         PhotoSection: {
             /** X */
@@ -4067,6 +4100,7 @@ export interface operations {
             query: {
                 meter_id: string;
                 revision: number;
+                search?: boolean;
             };
             header?: {
                 authorization?: string | null;
@@ -4084,7 +4118,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PhotoPlacement"];
                 };
             };
             /** @description Validation Error */

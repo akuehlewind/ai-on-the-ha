@@ -335,6 +335,8 @@
   "Discard suggestions": "பரிந்துரைகளை நிராகரி",
   "Adjust manually": "கைமுறையாகச் சரிசெய்",
   "Show detected values": "கண்டறியப்பட்ட மதிப்புகளைக் காட்டு",
+  "The camera was turned. The app shows the photo upright.": "கேமரா திருப்பப்பட்டுள்ளது. ஆப்ஸ் புகைப்படத்தை நேராகக் காட்டுகிறது.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "கேமரா நகர்ந்துள்ளது. புகைப்படமும் சட்டங்களும் மீண்டும் சீரமைக்கப்பட்டன. சரிபார்த்து சேமிக்கவும்.",
   "Reading areas detected. Compare the values with your meter.": "அளவீட்டுப் பகுதிகள் கண்டறியப்பட்டன. மதிப்புகளை உங்கள் மீட்டருடன் ஒப்பிடவும்.",
   "Photo": "படம்",
   "Settings": "அமைப்புகள்",

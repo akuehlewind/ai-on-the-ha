@@ -335,6 +335,8 @@
   "Discard suggestions": "Отменить предложение",
   "Adjust manually": "Настроить вручную",
   "Show detected values": "Показать распознанные значения",
+  "The camera was turned. The app shows the photo upright.": "Камера была повёрнута. Приложение показывает фото ровно.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "Камера сместилась. Фото и рамки выровнены заново. Проверьте их и сохраните.",
   "Reading areas detected. Compare the values with your meter.": "Области считывания распознаны. Сравните значения со своим счётчиком.",
   "Photo": "Фото",
   "Settings": "Настройки",

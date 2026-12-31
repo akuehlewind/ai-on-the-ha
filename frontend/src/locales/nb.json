@@ -335,6 +335,8 @@
   "Discard suggestions": "Forkast forslag",
   "Adjust manually": "Juster manuelt",
   "Show detected values": "Vis gjenkjente verdier",
+  "The camera was turned. The app shows the photo upright.": "Kameraet er dreid. Appen viser bildet rett vei.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "Kameraet har flyttet seg. Bildet og rammene er justert på nytt. Kontroller dem og lagre.",
   "Reading areas detected. Compare the values with your meter.": "Avlesningsområder funnet. Sammenlign verdiene med måleren din.",
   "Photo": "Bilde",
   "Settings": "Innstillinger",

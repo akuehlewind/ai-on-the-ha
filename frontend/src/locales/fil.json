@@ -335,6 +335,8 @@
   "Discard suggestions": "Huwag gamitin ang mga mungkahi",
   "Adjust manually": "Manu-manong ayusin",
   "Show detected values": "Ipakita ang mga natukoy na halaga",
+  "The camera was turned. The app shows the photo upright.": "Naikot ang camera. Ipinapakita ng app nang patayo ang larawan.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "Gumalaw ang camera. Muling inihanay ang larawan at mga frame. Suriin ang mga ito at i-save.",
   "Reading areas detected. Compare the values with your meter.": "Natukoy ang mga bahagi ng pagbasa. Ihambing ang mga halaga sa iyong metro.",
   "Photo": "Larawan",
   "Settings": "Mga setting",

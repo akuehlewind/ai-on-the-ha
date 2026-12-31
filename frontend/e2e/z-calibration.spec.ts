@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   declineCameras,
+  placement,
   readEveryArea,
   readLater,
   takeFixturePhoto,
@@ -622,12 +623,14 @@ test("uses a registered dial photo and hides reading areas when alignment fails"
     return fail
       ? route.fulfill({ status: 422, json: {} })
       : route.fulfill({
-          json: {
-            matrix: [
+          json: placement(
+            [
               [1, 0, 0],
               [0, 1, 0],
             ],
-          },
+            120,
+            120,
+          ),
         });
   });
 

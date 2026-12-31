@@ -335,6 +335,8 @@
   "Discard suggestions": "Bỏ các đề xuất",
   "Adjust manually": "Điều chỉnh thủ công",
   "Show detected values": "Hiển thị giá trị đã phát hiện",
+  "The camera was turned. The app shows the photo upright.": "Camera đã bị xoay. Ứng dụng hiển thị ảnh thẳng đứng.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "Camera đã dịch chuyển. Ảnh và các khung đã được căn chỉnh lại. Hãy kiểm tra rồi lưu.",
   "Reading areas detected. Compare the values with your meter.": "Đã phát hiện vùng đọc. Hãy so sánh các giá trị với đồng hồ của bạn.",
   "Photo": "Ảnh",
   "Settings": "Cài đặt",

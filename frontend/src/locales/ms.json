@@ -335,6 +335,8 @@
   "Discard suggestions": "Tolak cadangan",
   "Adjust manually": "Laraskan secara manual",
   "Show detected values": "Tunjukkan nilai yang dikesan",
+  "The camera was turned. The app shows the photo upright.": "Kamera telah diputar. Aplikasi memaparkan foto secara tegak.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "Kamera telah beralih. Foto dan bingkai telah dijajarkan semula. Semak dan simpan.",
   "Reading areas detected. Compare the values with your meter.": "Kawasan bacaan dikesan. Bandingkan nilai dengan meter anda.",
   "Photo": "Foto",
   "Settings": "Tetapan",

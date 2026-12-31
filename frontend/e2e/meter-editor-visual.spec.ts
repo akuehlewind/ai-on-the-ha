@@ -121,6 +121,8 @@ async function seedLightEditor(page: Page) {
     data: { expected_revision: 0, reference_capture_id: capture.id, regions },
   });
   expect(saved.ok()).toBe(true);
+  // The photo is recent, so the settings do not take another one.
+  await page.clock.setFixedTime(new Date(photoDate));
   await page.route(`**${path}/captures?*`, async (route) => {
     const response = await route.fetch();
     expect(response.ok()).toBe(true);

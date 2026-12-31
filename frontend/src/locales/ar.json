@@ -335,6 +335,8 @@
   "Discard suggestions": "إلغاء التسويات",
   "Adjust manually": "ضبط يدوي",
   "Show detected values": "عرض القيم المكتشفة",
+  "The camera was turned. The app shows the photo upright.": "تم تدوير الكاميرا. يعرض التطبيق الصورة في وضعها الصحيح.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "تحركت الكاميرا. تمت إعادة محاذاة الصورة والإطارات. تحقق منها ثم احفظ.",
   "Reading areas detected. Compare the values with your meter.": "تم اكتشاف مناطق القراءة. قارن القيم بعدّادك.",
   "Photo": "الصورة",
   "Settings": "الإعدادات",

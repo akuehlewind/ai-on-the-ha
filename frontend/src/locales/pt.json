@@ -335,6 +335,8 @@
   "Discard suggestions": "Descartar sugestões",
   "Adjust manually": "Ajustar manualmente",
   "Show detected values": "Mostrar valores detetados",
+  "The camera was turned. The app shows the photo upright.": "A câmara foi rodada. A aplicação mostra a fotografia direita.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "A câmara moveu-se. A fotografia e as molduras foram realinhadas. Verifique-as e guarde.",
   "Reading areas detected. Compare the values with your meter.": "Áreas de leitura detetadas. Compare os valores com o seu contador.",
   "Photo": "Foto",
   "Settings": "Definições",

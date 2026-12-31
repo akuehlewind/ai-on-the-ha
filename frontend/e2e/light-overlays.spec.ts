@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { readEveryArea } from "./photo-fixture";
+import { placement, readEveryArea } from "./photo-fixture";
 
 test("opens the selected area from the light photo without changing it", async ({
   page,
@@ -76,12 +76,14 @@ test("opens the selected area from the light photo without changing it", async (
   await page.route("**/alignment-transform?*", (route) =>
     aligned
       ? route.fulfill({
-          json: {
-            matrix: [
+          json: placement(
+            [
               [1, 0, 4],
               [0, 1, 2],
             ],
-          },
+            160,
+            100,
+          ),
         })
       : route.fulfill({ status: 422, json: {} }),
   );

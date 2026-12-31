@@ -6,6 +6,7 @@ import { Photo } from "./Frame";
 import { UsageChart, UsagePeriodControls, useUsagePeriod } from "./UsageChart";
 import { locale, t, reading } from "./i18n";
 import {
+  followView,
   limitView,
   stageRatio,
   surfaceStyle,
@@ -39,6 +40,9 @@ function spanText(seconds: number) {
 
 type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
 
+const clamp = (value: number, most: number) =>
+  Math.round(Math.max(0, Math.min(most, value)));
+
 function ReadingPhoto({
   meter,
   captureId,
@@ -59,6 +63,7 @@ function ReadingPhoto({
 }) {
   const [areasDone, setAreasDone] = useState(false);
   const [size, setSize] = useState<{ width: number; height: number }>();
+  const [placed, setPlaced] = useState<Schema["PhotoPlacement"]>();
   const [overlay, setOverlay] = useState<{
     regions: Schema["ProfileOut"]["regions"];
     transform?: string;
@@ -89,14 +94,40 @@ function ReadingPhoto({
         setFit({ areas: profile.regions, outline: null });
         return;
       }
+      let place: Schema["PhotoPlacement"] | undefined;
+      if (profile.reference_capture_id !== captureId)
+        place = await api<Schema["PhotoPlacement"]>(
+          `/captures/${captureId}/alignment-transform?meter_id=${meter.id}&revision=${profile.revision}`,
+          options,
+        );
+      if (controller.signal.aborted) return;
+      const [[a, b, x], [c, d, y]] = place?.matrix ?? [
+        [1, 0, 0],
+        [0, 1, 0],
+      ];
+      // The photo of a turned camera is shown upright, so search in the same photo.
+      const regions = place?.turn
+        ? profile.regions.map((area) => {
+            const middleX = area.x + area.width / 2;
+            const middleY = area.y + area.height / 2;
+            const left = a * middleX + b * middleY + x - area.width / 2;
+            const top = c * middleX + d * middleY + y - area.height / 2;
+            return {
+              ...area,
+              x: clamp(left, place.width - area.width),
+              y: clamp(top, place.height - area.height),
+            };
+          })
+        : profile.regions;
+      setPlaced(place);
       if (!meter.photo_view)
         void api<Schema["MeterOutline"]>(`/meters/${meter.id}/outline`, {
           ...options,
           method: "POST",
           body: JSON.stringify({
             capture_id: captureId,
-            regions: profile.regions,
-            rotation: profile.rotation,
+            regions,
+            rotation: place?.rotation ?? profile.rotation,
             flip_horizontal: profile.flip_horizontal,
             flip_vertical: profile.flip_vertical,
           }),
@@ -105,20 +136,11 @@ function ReadingPhoto({
           .then(({ outline }) => {
             if (!controller.signal.aborted)
               setFit({
-                areas: profile.regions.filter((r) => r.kind !== "anchor"),
+                areas: regions.filter((r) => r.kind !== "anchor"),
                 outline,
               });
           });
-      let transform: string | undefined;
-      if (profile.reference_capture_id !== captureId) {
-        const {
-          matrix: [[a, b, x], [c, d, y]],
-        } = await api<{ matrix: number[][] }>(
-          `/captures/${captureId}/alignment-transform?meter_id=${meter.id}&revision=${profile.revision}`,
-          options,
-        );
-        transform = `matrix(${a} ${c} ${b} ${d} ${x} ${y})`;
-      }
+      const transform = place && `matrix(${a} ${c} ${b} ${d} ${x} ${y})`;
       if (!controller.signal.aborted)
         setOverlay({ regions: profile.regions, transform });
     }
@@ -137,9 +159,17 @@ function ReadingPhoto({
   const view =
     size &&
     (meter.photo_view
-      ? limitView(meter.photo_view, size)
+      ? placed?.turn
+        ? followView(
+            meter.photo_view,
+            placed.matrix,
+            { width: placed.saved_width, height: placed.saved_height },
+            size,
+          )
+        : limitView(meter.photo_view, size)
       : fit && viewOfMeter(fit.outline, fit.areas, size));
-  const waiting = !!size && !meter.photo_view && fit === undefined;
+  // The camera may have been turned since the view was chosen.
+  const waiting = !!size && (meter.photo_view ? !areasDone : fit === undefined);
   const ready = !!size && areasDone && !waiting;
   useEffect(() => {
     if (ready) onReady?.();

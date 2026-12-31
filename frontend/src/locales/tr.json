@@ -335,6 +335,8 @@
   "Discard suggestions": "Önerileri reddet",
   "Adjust manually": "Elle ayarla",
   "Show detected values": "Algılanan değerleri göster",
+  "The camera was turned. The app shows the photo upright.": "Kamera döndürüldü. Uygulama fotoğrafı düz gösteriyor.",
+  "The camera has moved. The photo and the frames were realigned. Check them and save.": "Kamera hareket etti. Fotoğraf ve çerçeveler yeniden hizalandı. Kontrol edip kaydedin.",
   "Reading areas detected. Compare the values with your meter.": "Okuma alanları algılandı. Değerleri sayacınızla karşılaştırın.",
   "Photo": "Fotoğraf",
   "Settings": "Ayarlar",

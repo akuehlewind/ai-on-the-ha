@@ -71,7 +71,10 @@ import {
 import { reloadInterface } from "./reload";
 import { BusyStatus } from "./BusyStatus";
 import {
+  followView,
+  inverse,
   limitView,
+  type PhotoSize,
   roundView,
   sameView,
   turnView,
@@ -278,11 +281,19 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     revision: number;
     original: Region[];
     warning: boolean;
+    /** Degrees by which the photo was turned upright, with the canvas before and after. */
+    turn: number;
+    matrix: number[][];
+    before: PhotoSize;
+    after: PhotoSize;
   } | null>(null);
   const projectedPhotoRef = useRef(projectedPhoto);
   projectedPhotoRef.current = projectedPhoto;
   const [revision, setRevision] = useState(0);
   const [autoRegister, setAutoRegister] = useState(false);
+  const savedRotation = useRef(0);
+  // The photo in which areas placed by a person were moved after the camera.
+  const [realigned, setRealigned] = useState("");
   const [loadedProfile, setLoadedProfile] = useState("");
   const [proposal, setProposal] = useState<{
     /** The areas as they were found, to notice manual changes. */
@@ -781,11 +792,12 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
               projectedPhotoRef.current = null;
               setProjectedPhoto(null);
               setProfile(p.regions.filter(isReadingArea));
+              setRotation(p.rotation ?? 0);
             }
+            savedRotation.current = p.rotation ?? 0;
             setRevision(p.revision);
             setSavedHasRegions(!!p.regions.length);
             setAutoRegister(p.auto_register ?? false);
-            setRotation(p.rotation ?? 0);
             setFlipHorizontal(p.flip_horizontal ?? false);
             setFlipVertical(p.flip_vertical ?? false);
             setReference(p.reference);
@@ -843,6 +855,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     setProfileDirty(false);
     setReference(null);
     setProfileReference("");
+    savedRotation.current = 0;
+    setRealigned("");
     setRevision(0);
     setSavedHasRegions(false);
     setAutoRegister(false);
@@ -1108,6 +1122,44 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     proposalStatus,
     selectedCapture,
     captures,
+    profileDirty,
+    photoSettingsDirty,
+    regionDraft,
+  ]);
+  const refreshedSettings = useRef("");
+  const automaticPhoto = useRef("");
+  useEffect(() => {
+    if (!editingMeterId) refreshedSettings.current = "";
+    if (
+      !editingMeterId ||
+      refreshedSettings.current === editingMeterId ||
+      !revision ||
+      loadedProfile !== editingMeterId ||
+      !cameraState ||
+      cameraUnavailable ||
+      !connectedCamera ||
+      busy ||
+      capturing ||
+      pendingPhoto.current
+    )
+      return;
+    // Only once for each visit, and never while something is being changed.
+    refreshedSettings.current = editingMeterId;
+    const age = selectedCapture
+      ? Date.now() - Date.parse(selectedCapture.created_at)
+      : Infinity;
+    if (age <= 30_000 || profileDirty || photoSettingsDirty || regionDraft)
+      return;
+    void capture(true, true);
+  }, [
+    editingMeterId,
+    revision,
+    loadedProfile,
+    cameraState,
+    connectedCamera,
+    busy,
+    capturing,
+    selectedCapture,
     profileDirty,
     photoSettingsDirty,
     regionDraft,
@@ -1414,7 +1466,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           setJob(j);
           setNotice("");
           setError(captureFailure(j.error_code));
-          if (j.error_code === "camera_network_denied")
+          // Nobody asked for this photo, so do not open a dialog.
+          if (
+            j.error_code === "camera_network_denied" &&
+            automaticPhoto.current !== j.id
+          )
             setBlockedMeter(meterId);
           return;
         }
@@ -1820,7 +1876,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     }
     await capture();
   };
-  const capture = async (keepNotice = false) => {
+  const capture = async (keepNotice = false, automatic = false) => {
     if (!meter || busy || capturing || cameraUnavailable) return;
     cancelAreaRequest();
     const discarded = proposal && !proposal.manuallyOriented ? proposal : null;
@@ -1838,6 +1894,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         body: "{}",
       });
       if (activeMeterRef.current !== meterId) return;
+      automaticPhoto.current = automatic ? j.id : "";
       const basis = (discarded ? discarded.dirty : profileDirty)
         ? selectedCapture
         : (reference ?? selectedCapture);
@@ -1849,7 +1906,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
               id: j.id,
               width: basis.width,
               height: basis.height,
-              canRegister: !!profileReference && allowRegistration,
+              canRegister: !!profileReference,
             }
           : null;
       // Poll even if a quick camera already returned a terminal state.
@@ -1882,6 +1939,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     setRevision(p.revision);
     setSavedHasRegions(!!p.regions.length);
     setAutoRegister(!!proposal || autoRegister);
+    savedRotation.current = rotation;
+    setRealigned("");
     setProposal(null);
     setProfileDirty(profileRef.current !== profile);
     setRemovedDigits(null);
@@ -1964,6 +2023,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     )
       return;
     setProfile(projectedPhoto.original);
+    turnPhoto(savedRotation.current, projectedPhoto.before);
     projectedPhotoRef.current = null;
     setProjectedPhoto(null);
   }, [
@@ -1986,11 +2046,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       loadedImage !== image
     )
       return;
+    // A person's draft waits for the photo that is being taken.
+    if (capturing && !autoRegister) return;
     const captureId = selectedCapture.id;
     const original = projectedPhoto?.original ?? profile;
     const controller = new AbortController();
-    const width = imageBox.width;
-    const height = imageBox.height;
     const current = () =>
       !controller.signal.aborted &&
       !dirtyRef.current &&
@@ -1998,6 +2058,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       activeMeterRef.current === editingMeterId;
     const project = async () => {
       let warning = false;
+      let place: Schema["PhotoPlacement"] | undefined;
       let matrix: number[][] = [
         [1, 0, 0],
         [0, 1, 0],
@@ -2016,18 +2077,21 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                 [scaleY, 0, 0],
                 [0, scaleX, 0],
               ];
-      } else if (hasLandmarks || useRegistration) {
+      } else {
         try {
-          const result = await api<{ matrix: number[][] }>(
-            `/captures/${captureId}/alignment-transform?meter_id=${editingMeterId}&revision=${revision}`,
+          place = await api<Schema["PhotoPlacement"]>(
+            `/captures/${captureId}/alignment-transform?meter_id=${editingMeterId}&revision=${revision}&search=true`,
             { signal: controller.signal },
           );
-          matrix = result.matrix;
+          // Readings of other areas do not follow the camera, so show where they look.
+          if (place.review || hasLandmarks || useRegistration)
+            matrix = place.matrix;
         } catch {
-          warning = true;
+          warning = hasLandmarks || useRegistration;
         }
       }
       if (!current()) return;
+      const { width, height } = place ?? imageBox;
       const [a, b, tx] = matrix[0];
       const [c, d, ty] = matrix[1];
       const transferred = original.map((area) => {
@@ -2079,10 +2143,28 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         revision,
         original,
         warning,
+        turn: place?.turn ?? 0,
+        matrix,
+        before: orientedSize(savedRotation.current),
+        after: { width, height },
       };
-      projectedPhotoRef.current = projected;
-      setProjectedPhoto(projected);
+      turnPhoto(
+        place?.rotation ?? savedRotation.current,
+        projected.after,
+        projected,
+      );
       setProfile(transferred);
+      if (place?.review) {
+        // Areas that a person placed only move for good once that person agrees.
+        projectedPhotoRef.current = null;
+        setProjectedPhoto(null);
+        setRealigned(captureId);
+        dirtyRef.current = true;
+        setProfileDirty(true);
+      } else {
+        projectedPhotoRef.current = projected;
+        setProjectedPhoto(projected);
+      }
       setPreview(null);
       setDraftRecognition(null);
     };
@@ -2109,6 +2191,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     hasLandmarks,
     useRegistration,
     projectedPhoto,
+    capturing,
+    autoRegister,
   ]);
 
   function activateRegion(region: Region) {
@@ -2245,29 +2329,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       );
     } else if (selectedCapture) {
       // The server rotates the raw image on an expanded canvas, then mirrors it.
-      const rawWidth = selectedCapture.width,
-        rawHeight = selectedCapture.height;
-      const theta = (angle * Math.PI) / 180;
-      const spanX =
-        Math.abs(rawWidth * Math.cos(theta)) +
-        Math.abs(rawHeight * Math.sin(theta));
-      const spanY =
-        Math.abs(rawWidth * Math.sin(theta)) +
-        Math.abs(rawHeight * Math.cos(theta));
-      const expanded = (span: number, raw: number) =>
-        Math.ceil((raw + span) / 2) - Math.floor((raw - span) / 2);
-      const width =
-        angle % 90 === 0
-          ? angle % 180
-            ? rawHeight
-            : rawWidth
-          : expanded(spanX, rawWidth);
-      const height =
-        angle % 90 === 0
-          ? angle % 180
-            ? rawWidth
-            : rawHeight
-          : expanded(spanY, rawHeight);
+      const { width, height } = orientedSize(angle);
       const signedDelta = delta * (flipHorizontal !== flipVertical ? -1 : 1);
       const rad = (signedDelta * Math.PI) / 180;
       turnAreas(
@@ -2320,6 +2382,47 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     return true;
   }
 
+  /** The size of the photo on the canvas that grows when it is turned. */
+  function orientedSize(angle: number): PhotoSize {
+    const { width, height } = selectedCapture!;
+    if (angle % 180 === 0) return { width, height };
+    if (angle % 90 === 0) return { width: height, height: width };
+    const cos = Math.abs(Math.cos((angle * Math.PI) / 180));
+    const sin = Math.abs(Math.sin((angle * Math.PI) / 180));
+    const expanded = (span: number, raw: number) =>
+      Math.ceil((raw + span) / 2) - Math.floor((raw - span) / 2);
+    return {
+      width: expanded(width * cos + height * sin, width),
+      height: expanded(width * sin + height * cos, height),
+    };
+  }
+  /** Show the photo of a turned camera as upright as the reference photo. */
+  function turnPhoto(
+    target: number,
+    size: PhotoSize,
+    placed?: { matrix: number[][]; before: PhotoSize },
+  ) {
+    if (target === rotation) return;
+    const angle = ((rotation - target + 540) % 360) - 180;
+    if (
+      image &&
+      placed &&
+      flipHorizontal === flipVertical &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      turnRef.current = { angle, from: image };
+      setTurn(turnRef.current);
+    } else setImage("");
+    if (!viewChanged && meter?.photo_view)
+      chooseView(
+        placed
+          ? followView(meter.photo_view, placed.matrix, placed.before, size)
+          : meter.photo_view,
+      );
+    else turnPhotoView(flipHorizontal === flipVertical ? -angle : angle, size);
+    setImageSize(size);
+    setRotation(target);
+  }
   function turnPhotoView(degrees: number, size: typeof imageSize) {
     setViewAnimated(false);
     setPhotoView((view) => turnView(view, degrees, imageBox, size));
@@ -2470,7 +2573,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     !turn &&
     !regionDraft &&
     !alignmentCandidate &&
-    (profileDirty ? !!proposal && automaticAreas : true)
+    (!profileDirty || !!realigned || (!!proposal && automaticAreas))
       ? [editingMeterId, activeCapture, orientationQuery].join("/")
       : "";
   useEffect(() => {
@@ -2685,8 +2788,23 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     !!displayedValue || (oneUnclear && accepted.includes(unclear[0]));
   const profileChanged = profileDirty || !!initialReading;
   const chosenView = viewChosen ? roundView(photoView) : null;
-  const viewChanged =
-    !!meter && !sameView(chosenView, meter.photo_view ?? null);
+  // The saved view belongs to the saved orientation.
+  const shownTurn =
+    projectedPhoto?.meterId === meter?.id && !profileDirty
+      ? projectedPhoto
+      : null;
+  const savedView =
+    meter?.photo_view && shownTurn?.turn
+      ? roundView(
+          followView(
+            meter.photo_view,
+            shownTurn.matrix,
+            shownTurn.before,
+            shownTurn.after,
+          ),
+        )
+      : (meter?.photo_view ?? null);
+  const viewChanged = !!meter && !sameView(chosenView, savedView);
   const canSave =
     (profileChanged || photoSettingsDirty || viewChanged) &&
     !!selectedCapture &&
@@ -2781,7 +2899,19 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       if (meter && viewChanged)
         await api(`/meters/${meter.id}/photo-view`, {
           method: "PUT",
-          body: JSON.stringify({ photo_view: chosenView }),
+          body: JSON.stringify({
+            photo_view:
+              chosenView && shownTurn?.turn
+                ? roundView(
+                    followView(
+                      chosenView,
+                      inverse(shownTurn.matrix),
+                      shownTurn.after,
+                      shownTurn.before,
+                    ),
+                  )
+                : chosenView,
+          }),
         });
       await refresh();
       if (finishing && meter && activeMeterRef.current === meter.id)
@@ -2889,6 +3019,12 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                         ? "The meter is not readable in this light. Reset the controls or try another setting."
                         : "The meter is not readable. Take a new photo or adjust the frames.",
                     );
+  const cameraHint =
+    realigned && profileDirty && !proposal
+      ? "The camera has moved. The photo and the frames were realigned. Check them and save."
+      : projectedCurrent && projectedPhoto?.turn
+        ? "The camera was turned. The app shows the photo upright."
+        : "";
   const detectedValue = photoWait ? (
     <BusyStatus label={t(photoWait)} />
   ) : recognizing || lightEditing ? (
@@ -3663,17 +3799,20 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                               }
                               role="status"
                             >
-                              {saveProblem ||
-                                (displayedValue
-                                  ? t("Preview · {value}", {
-                                      value:
-                                        reading(displayedValue) +
-                                        " " +
-                                        meter?.unit,
-                                    })
-                                  : t(
-                                      "One digit is unclear. You confirmed its position.",
-                                    ))}
+                              <div>
+                                {saveProblem ||
+                                  (displayedValue
+                                    ? t("Preview · {value}", {
+                                        value:
+                                          reading(displayedValue) +
+                                          " " +
+                                          meter?.unit,
+                                      })
+                                    : t(
+                                        "One digit is unclear. You confirmed its position.",
+                                      ))}
+                                {cameraHint && <small>{t(cameraHint)}</small>}
+                              </div>
                             </div>
                           )
                         )}
