@@ -22,6 +22,7 @@
 - If USB does not work on the current page, the app now says why before the firmware is built. It also shows how to install the firmware with ESPHome Web instead.
 - A camera outside your home network can now be allowed with one click when you connect it. You no longer need to enter `camera_networks` for it.
 - **Download diagnostics** moved from **Cameras** to **Settings**.
+- When Home Assistant ends the session of a page that was open for a long time, the app reconnects or reloads by itself instead of asking for a local key. Unsaved changes stay on the page.
 - A new photo no longer disappears from the meter settings for a few seconds when the connection is slow.
 - The advanced exposure settings no longer fold out. They appear when you turn off **Automatic exposure** or have already changed them.
 - The generic meter has a new symbol, because the needle now stands for gauges.
