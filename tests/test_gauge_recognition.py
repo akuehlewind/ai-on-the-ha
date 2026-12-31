@@ -18,6 +18,7 @@ from tests.simulated_gauge import (
     GAUGES,
     HARSH,
     MIDDLE,
+    NEEDLE_HEIGHT,
     NORMAL,
     PRESSURE,
     RADIUS,
@@ -315,6 +316,52 @@ def test_scale_unit_and_needle_are_proposed(name, turn):
     assert upright(photo, found.rotation).size == (
         photo.size if turn % 180 == 0 else photo.size[::-1]
     )
+
+
+def pivot_distance(gauge: Gauge, shot: Shot, scale: Scale) -> float:
+    """The distance from the visible axis of the needle, as a part of the dial's radius."""
+    across, down, depth = view(shot, NEEDLE_HEIGHT) @ (
+        MIDDLE + gauge.pivot[0],
+        MIDDLE + gauge.pivot[1],
+        1,
+    )
+    away = np.hypot(scale.x - across / depth, scale.y - down / depth)
+    return float(away / (shot.fill * shot.height / 2))
+
+
+@pytest.mark.parametrize(
+    "condition", ["clear", "dark and blue", "small dial", "seen from the side"]
+)
+@pytest.mark.parametrize("name", GAUGES)
+def test_the_scale_turns_around_the_axis_of_the_needle(name, condition):
+    gauge, shot = GAUGES[name], CONDITIONS[condition]
+    value = at(gauge, 0.63)
+    photo = photograph(gauge, value, shot)
+    scale = propose(photo, DrawnLabels(gauge, shot)).scales[0]
+    assert pivot_distance(gauge, shot, scale) < 0.01
+    needle = reader.reference_needle(photo, scale, None)
+    assert needle is not None
+    assert error(gauge, scale.value(needle.angle), value) < 0.03
+
+
+@pytest.mark.parametrize("name", ["pressure 0-10 bar", "ammeter", "uneven scale"])
+def test_the_numbers_show_the_axis_while_its_cap_is_hidden(name):
+    gauge = GAUGES[name]
+    photo = photograph(gauge, None)
+    scale = propose(photo, DrawnLabels(gauge, NORMAL)).scales[0]
+    assert pivot_distance(gauge, NORMAL, scale) < 0.02
+
+
+def test_a_low_axis_gives_values_in_later_photos():
+    gauge = GAUGES["ammeter"]
+    photo = photograph(gauge, 24.9)
+    found = propose(photo, DrawnLabels(gauge, NORMAL))
+    assert found.needle is not None
+    for value in (3, 18, 41, 57):
+        later = photograph(gauge, value, moved(NORMAL, value))
+        result = reader.read(later, photo, found.scales[0], found.needle)
+        assert result.value is not None
+        assert error(gauge, result.value, value) < 0.02
 
 
 def test_missing_numbers_and_signs_are_completed():

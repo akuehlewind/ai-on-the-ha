@@ -17,6 +17,7 @@ CLEAR_STROKE = 0.5
 FEWEST_NUMBERS = 4
 CLEAR_SIDE = 9
 LARGEST_CHANGE = 3.0
+CLEAR_CAP = 0.2  # Contrast of the cap in the middle, as a part of the brightness.
 LOOSE_END = 12.0  # Degrees that perspective can move a number.
 Numbers = np.typing.NDArray[np.float64]
 
@@ -145,6 +146,50 @@ def fit(texts: list[Text], values: Numbers, circle: Circle, spread: float) -> Fi
     return best
 
 
+def centered(found: Fit, texts: list[Text], values: Numbers) -> Fit:
+    """Move the center to where the numbers agree best, as the first comparison is coarse."""
+    places = np.array([(text.x, text.y) for text in texts])
+    unit = 90 / abs(found.slope)  # Makes the unknowns similar in size.
+    turns = (values - found.low) / unit
+    state = np.array(
+        [found.x, found.y, found.radius, np.radians(found.first), np.radians(found.slope * unit)]
+    )
+    used = np.array(found.used)
+    for step in range(20):
+        right, down = np.sin(state[3] + state[4] * turns), -np.cos(state[3] + state[4] * turns)
+        misses = places - state[:2] - state[2] * np.column_stack((right, down))
+        if step in (6, 12):
+            # More numbers can agree with the better center.
+            agree = np.hypot(misses[:, 0], misses[:, 1]) < 0.05 * state[2]
+            used = np.flatnonzero(agree & (np.abs(state[4] * turns) < 6))
+            if len(used) < len(found.used):
+                return found
+        change = np.zeros((len(texts), 2, 5))
+        change[:, 0, 0] = change[:, 1, 1] = 1
+        change[:, 0, 2], change[:, 1, 2] = right, down
+        change[:, 0, 3], change[:, 1, 3] = -state[2] * down, state[2] * right
+        change[..., 4] = change[..., 3] * turns[:, None]
+        size = np.array([1, 1, 1, 1 / state[2], 1 / state[2]])
+        equations = (change[used] * size).reshape(-1, 5)
+        state += size * np.linalg.lstsq(equations, misses[used].ravel(), rcond=None)[0]
+        if not 0.5 < state[2] / found.radius < 2:
+            return found
+    slope = float(np.degrees(state[4])) / unit
+    low, high = float(values[used].min()), float(values[used].max())
+    first = float(np.degrees(state[3])) + slope * (low - found.low)
+    return Fit(
+        float(state[0]),
+        float(state[1]),
+        float(state[2]),
+        first % 360,
+        low,
+        high,
+        slope,
+        tuple(int(i) for i in used),
+        found.quality,
+    )
+
+
 def extended(found: Fit, texts: list[Text], values: Numbers) -> Fit:
     """Add ends of the scale that perspective moved too far for the first comparison."""
     known = sorted({float(values[i]) for i in found.used})
@@ -205,7 +250,9 @@ def uneven_scale(texts: list[Text], values: Numbers, found: Fit) -> Scale | None
         return None
 
 
-def even_scale(texts: list[Text], around: list[Circle]) -> tuple[Scale, tuple[int, ...]] | None:
+def even_scale(
+    texts: list[Text], around: list[Circle], photo: Pixels
+) -> tuple[Scale, tuple[int, ...]] | None:
     """Return the scale and the texts it uses."""
     values = np.array([t.number for t in texts], dtype=np.float64)
     options = []
@@ -223,20 +270,83 @@ def even_scale(texts: list[Text], around: list[Circle]) -> tuple[Scale, tuple[in
         nearer = Circle(best.x, best.y, circle.radius)
         best = max(fit(texts, sign * values, nearer, spread) or best, best, key=lambda f: f.quality)
     numbers = len({float(values[i]) for i in best.used})
-    best = extended(best, texts, sign * values)
+    best = extended(centered(best, texts, sign * values), texts, sign * values)
     sweep = best.slope * (best.high - best.low)
     if numbers < FEWEST_NUMBERS or not 40 <= sweep < 345:
         return None
     if sweep >= 300 and best.low >= 0 and best.high <= 9 and abs(best.slope - 36) < 3:
         # The small dials of a water or gas meter count from 0 to 9 on a full circle.
         return None
-    if uneven := uneven_scale(texts, sign * values, best):
-        return uneven, tuple(range(len(texts)))
     marks = []
     for value in (best.low, best.high):
         right, down = turned(best.first + best.slope * (value - best.low))
         marks.append(Mark(best.x + best.radius * right, best.y + best.radius * down, value + 0.0))
-    return Scale(best.x, best.y, tuple(marks)), best.used
+    scale = Scale(best.x, best.y, tuple(marks))
+    if cap := axis(photo, scale):
+        scale = moved(scale, *cap)
+        best = replace(
+            best,
+            x=scale.x,
+            y=scale.y,
+            radius=scale.radius,
+            first=scale.start,
+            slope=scale.sweep / (best.high - best.low),
+        )
+    if uneven := uneven_scale(texts, sign * values, best):
+        return moved(uneven, *cap) if cap else uneven, tuple(range(len(texts)))
+    return scale, best.used
+
+
+def axis(photo: Pixels, scale: Scale) -> tuple[float, float] | None:
+    """Find the round cap in the middle of the needle, which is where the needle turns.
+
+    Its edge is equally clear on all sides, except where the needle leaves it.
+    """
+    size = 100 / scale.radius
+    reach = 0.3 if scale.sweep < 180 else 0.2
+    side = 2 * int(100 * (reach + 0.25)) + 1
+    corner = side // 2
+    window = cv2.warpAffine(
+        cv2.GaussianBlur(photo, (0, 0), max(0.5, 0.6 / size)),
+        np.array([[size, 0, corner - size * scale.x], [0, size, corner - size * scale.y]]),
+        (side, side),
+        flags=cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_REPLICATE,
+    )
+    turns = np.radians(np.arange(0, 360, 10))
+    right, down = np.sin(turns), -np.cos(turns)
+    y, x = np.mgrid[-corner : corner + 1, -corner : corner + 1].astype(np.float32)
+    away = np.hypot(x, y) / (100 * reach)
+    # Screws and letters can be round too, but the numbers already show roughly where to look.
+    likely = np.where(away <= 1, 1 - away / 2, 0)
+    best, place = 0.0, None
+    light = cv2.GaussianBlur(window.max(axis=2), (0, 0), 12) + 12
+    gray = window.mean(axis=2) / light
+    for radius in np.arange(3.5, 17, 1.0):
+        rims = [
+            [
+                cv2.remap(
+                    gray,
+                    (x + corner + distance * a).astype(np.float32),
+                    (y + corner + distance * b).astype(np.float32),
+                    cv2.INTER_LINEAR,
+                )
+                for a, b in zip(right, down, strict=True)
+            ]
+            for distance in (radius - 1.5, radius + 1.5)
+        ]
+        edges = np.subtract(rims[1], rims[0])
+        for sign in (1, -1):
+            clear = likely * np.quantile(sign * edges, 0.25, axis=0)
+            at = np.unravel_index(int(clear.argmax()), clear.shape)
+            if clear[at] > best:
+                best = float(clear[at])
+                near = clear > 0.9 * best
+                near &= np.hypot(x - x[at], y - y[at]) < 4
+                place = float(x[near].mean()), float(y[near].mean())
+    if place is None or best < CLEAR_CAP:
+        return None
+    return scale.x + place[0] / size, scale.y + place[1] / size
 
 
 def gap_below(scale: Scale) -> bool:
@@ -273,7 +383,7 @@ def propose(image: Image.Image, labels: LabelReader | None) -> Proposal:
         scales: list[Scale] = []
         quality = 0.0
         while len(numbers) >= FEWEST_NUMBERS and len(scales) < 2:
-            found = even_scale(numbers, around)
+            found = even_scale(numbers, around, photo)
             if not found:
                 break
             scale, used = found
@@ -303,6 +413,13 @@ def propose(image: Image.Image, labels: LabelReader | None) -> Proposal:
         needle.angle if needle and clear else None,
         unit_of(texts),
     )
+
+
+def moved(scale: Scale, x: float, y: float) -> Scale:
+    try:
+        return replace(scale, x=x, y=y)
+    except ValueError:
+        return scale
 
 
 def resized(scale: Scale, factor: float) -> Scale:
