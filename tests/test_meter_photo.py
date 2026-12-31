@@ -1,5 +1,7 @@
 """Camera regressions from two captures of the same printed test face."""
 
+import subprocess
+import sys
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -10,7 +12,15 @@ from backend.recognition.alignment import Area
 from backend.recognition.analysis import Frame, analyze
 from backend.recognition.dial import dial_digit, pointer_angle
 from backend.recognition.templates import read_digit, read_printed_digit, split_wheel, wheel_samples
-from tests.test_templates import glyph
+from tests.glyph_fixtures import glyph
+
+
+def test_this_file_loads_without_pytest():
+    # The release reads the printed meter inside the published image, which has no pytest.
+    code = "import sys; sys.modules['pytest'] = None; import tests.test_meter_photo"
+    root = Path(__file__).parent.parent
+    result = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
 
 
 def test_printed_meter_under_two_lighting_conditions():

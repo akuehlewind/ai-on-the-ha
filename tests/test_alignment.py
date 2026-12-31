@@ -236,8 +236,8 @@ def test_automatic_alignment_measures_changed_digits_after_camera_moves():
     from backend.recognition.alignment import registered_photo
     from backend.recognition.dial import read_dial
     from backend.recognition.templates import read_printed_digit
+    from tests.glyph_fixtures import glyph
     from tests.test_dial import dial
-    from tests.test_templates import glyph
 
     rng = Random(42)
     reference = Image.new("RGB", (500, 430), "white")

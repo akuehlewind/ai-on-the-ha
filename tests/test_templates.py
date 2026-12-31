@@ -1,19 +1,9 @@
-from io import BytesIO
-
 import pytest
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from backend.recognition.glyphs import read_wheel
 from backend.recognition.templates import read_digit, read_printed_digit, signature
-
-
-def glyph(digit: str) -> Image.Image:
-    image = Image.new("RGB", (40, 56), "white")
-    ImageDraw.Draw(image).text((12, 7), digit, fill="black", font=ImageFont.load_default(size=38))
-    stream = BytesIO()
-    image.save(stream, format="JPEG", quality=95)
-    stream.seek(0)
-    return Image.open(stream).copy()
+from tests.glyph_fixtures import glyph
 
 
 def templates() -> list[tuple[int, bytes]]:
