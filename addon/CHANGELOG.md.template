@@ -8,6 +8,7 @@
 - The day view of water and gas meters now also shows the flow over the day, below the consumption. Missing photos stay visible as a gap.
 - The app now shows the photo of a turned camera upright, on the meter page, in the overview and in the settings, and moves the frames along. Detected reading areas need no action. For areas you placed yourself, the settings offer to save the new position.
 - Blurred photos: the pointers of a water meter are read even when their outline is no longer visible. Blurred digits are mixed up less often.
+- Water meters with pointer dials: a digit wheel that already turns to the next number no longer adds a whole unit to the reading. Wheels between two digits can now be read, too. If wheel, pointers and the last value do not fit together, the app waits for the next photo.
 - New readings no longer make the page flicker. The chart, the readings and the photo stay visible and only the changed parts are replaced, on the meter page, in the overview, in the camera list and in the meter settings.
 - On phones and small tablets, the meter page shows the current reading and the latest photo above the list of readings.
 - In the overview, the label of a chart now appears at the selected bar instead of always in the middle.
