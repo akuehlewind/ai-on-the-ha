@@ -6785,6 +6785,11 @@
               }
             ]
           },
+          "measures_flow": {
+            "type": "boolean",
+            "title": "Measures Flow",
+            "default": false
+          },
           "publication": {
             "anyOf": [
               {

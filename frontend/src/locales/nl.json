@@ -380,6 +380,7 @@
   "Last valid reading": "Laatste geldige meterstand",
   "Current flow": "Huidige doorstroming",
   "Flow": "Doorstroming",
+  "No flow data": "Geen gegevens over doorstroming",
   "Highest value {value} at {time}": "Hoogste waarde {value} om {time}",
   "Average over {duration}": "Gemiddelde over {duration}",
   "No valid reading yet": "Nog geen geldige meterstand",

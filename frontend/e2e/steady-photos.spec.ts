@@ -262,3 +262,110 @@ test("a saved zoom is there from the first moment", async ({ page }) => {
   await page.waitForTimeout(500);
   await expectSteady(page);
 });
+
+for (const width of [1440, 390])
+  test(`the cards of the meter page never move while it loads, ${width} wide`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height: 900 });
+    const meter = await prepareMeter(page, "water-dials", true);
+    await photo(page, meter.id);
+    const start = Math.floor(Date.now() / 86_400_000) * 86_400;
+    let known = false;
+    let slow = "/flow?";
+    const answer = (url: string) => {
+      if (url.includes("/flow?"))
+        return {
+          start,
+          end: start + 86_400,
+          unit: "L/min",
+          points: known
+            ? [{ start: start + 3600, end: start + 7200, value: "5.02" }]
+            : [],
+          highest: known ? "5.02" : null,
+          highest_at: known ? start + 5400 : null,
+        };
+      return {
+        amount: known ? "3.5535" : null,
+        buckets: Array.from({ length: 24 }, (_, hour) => ({
+          start: start + hour * 3600,
+          end: start + (hour + 1) * 3600,
+          amount: known ? "0.1481" : null,
+        })),
+      };
+    };
+    await page.route(/\/(usage|flow)\?/, async (route) => {
+      const url = route.request().url();
+      await new Promise((done) =>
+        setTimeout(done, url.includes(slow) ? 500 : 100),
+      );
+      await route.fulfill({ json: answer(url) });
+    });
+    await page.route(/\/api\/v1\/meters(\?.*)?$/, async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      const flow = { value: "5.02", unit: "L/min", seconds: 300, at: "" };
+      for (const item of data.items)
+        Object.assign(item, { measures_flow: true, flow: known ? flow : null });
+      await route.fulfill({ response, json: data });
+    });
+    await page.addInitScript(() => {
+      const places: string[] = [];
+      const ratios = new Set<string>();
+      Object.assign(window, { cardPlaces: places, nextRatios: ratios });
+      const step = () => {
+        requestAnimationFrame(step);
+        const cards = [".usage-card", ".current-reading", ".latest-meter-photo"]
+          .map((card) => document.querySelector(card)?.getBoundingClientRect())
+          .map(
+            (box) =>
+              box &&
+              [box.x, box.y + scrollY, box.width, box.height].map(Math.round),
+          );
+        const next = document.querySelector(".reading-photo[data-state]");
+        if (next) ratios.add(getComputedStyle(next).aspectRatio);
+        if (!cards[0]) return;
+        const text = JSON.stringify(cards);
+        if (text !== places[places.length - 1]) places.push(text);
+      };
+      step();
+    });
+    const places = () =>
+      page.evaluate(
+        () => (window as unknown as { cardPlaces: string[] }).cardPlaces,
+      );
+    const all = new Set<string>();
+    const settled = async () => {
+      await expect(page.locator(".reading-photo-areas")).toBeVisible();
+      await expect(page.locator(".usage-card .busy-status")).toHaveCount(0);
+      await expect(page.locator(".flow-chart polyline")).toHaveCount(
+        known ? 1 : 0,
+      );
+      await page.waitForTimeout(400);
+      for (const place of await places()) all.add(place);
+      expect([...all]).toHaveLength(1);
+    };
+    await openPage(page, `#/meters/${meter.id}`);
+    await settled();
+    // Values arrive while the page is open.
+    known = true;
+    await photo(page, meter.id);
+    await page.getByRole("button", { name: "Refresh data" }).click();
+    await expect(page.locator(".current-flow")).toContainText("5.02");
+    // With a ratio of its own, WebKit would not keep the next photo inside the card.
+    await expect
+      .poll(() =>
+        page.evaluate(() => [
+          ...(window as unknown as { nextRatios: Set<string> }).nextRatios,
+        ]),
+      )
+      .toEqual(["auto"]);
+    await page.waitForTimeout(500);
+    for (const place of await places()) all.add(place);
+    await page.reload();
+    await settled();
+    slow = "/usage?";
+    await page.reload();
+    await settled();
+  });

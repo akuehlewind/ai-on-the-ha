@@ -214,7 +214,9 @@ function ReadingPhoto({
       className="reading-photo"
       data-state={state}
       aria-hidden={state === "loading" || undefined}
-      style={{ aspectRatio: stageRatio }}
+      // A photo that lies on top takes the size of the card. With a ratio of its own,
+      // WebKit makes it as high as the whole photo and centers the meter too low.
+      style={state ? undefined : { aspectRatio: stageRatio }}
     >
       <div
         className="image-surface"
@@ -393,16 +395,20 @@ export function Consumption({
                 : t("Correct current reading")}
             </button>
           )}
-          {meter.flow && (
+          {/* The section keeps its place, so that the photo below never moves. */}
+          {(meter.flow || meter.measures_flow) && (
             <div className="current-flow">
               <h3>{t("Current flow")}</h3>
               <strong>
-                {reading(meter.flow.value)} <small>{meter.flow.unit}</small>
+                {meter.flow ? reading(meter.flow.value) : "—"}{" "}
+                <small>{meter.flow?.unit}</small>
               </strong>
               <p>
-                {t("Average over {duration}", {
-                  duration: spanText(meter.flow.seconds),
-                })}
+                {meter.flow
+                  ? t("Average over {duration}", {
+                      duration: spanText(meter.flow.seconds),
+                    })
+                  : t("No flow data")}
               </p>
             </div>
           )}

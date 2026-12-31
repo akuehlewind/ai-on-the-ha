@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("the meter page shows the current flow only while it is known", async ({
+test("the meter page keeps the place of the current flow while it is unknown", async ({
   page,
 }) => {
   const response = await page.request.post("/api/v1/setup", {
@@ -17,6 +17,7 @@ test("the meter page shows the current flow only while it is known", async ({
   });
   expect(response.ok()).toBe(true);
   const { id } = await response.json();
+  let measures = true;
   let flow: object | null = {
     value: "8.40",
     unit: "L/min",
@@ -38,6 +39,7 @@ test("the meter page shows the current flow only while it is known", async ({
             baseline_value: "853.2420",
             baseline_at: "2026-01-15T10:42:00Z",
             flow,
+            measures_flow: measures,
           })),
       },
     });
@@ -55,7 +57,17 @@ test("the meter page shows the current flow only while it is known", async ({
   await expect(page.locator(".current-reading > strong")).toHaveText(
     "853.2420 m³",
   );
+  const height = (await current.boundingBox())!.height;
   flow = null;
+  await page.reload();
+  await expect(page.locator(".current-reading > strong")).toHaveText(
+    "853.2420 m³",
+  );
+  await expect(current.locator("strong")).toHaveText("—");
+  await expect(current).toContainText("No flow data");
+  expect((await current.boundingBox())!.height).toBeCloseTo(height, 0);
+  // A meter with too few decimal places never shows a flow.
+  measures = false;
   await page.reload();
   await expect(page.locator(".current-reading > strong")).toHaveText(
     "853.2420 m³",

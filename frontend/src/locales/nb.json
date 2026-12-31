@@ -380,6 +380,7 @@
   "Last valid reading": "Siste gyldige avlesning",
   "Current flow": "Gjeldende gjennomstrømning",
   "Flow": "Gjennomstrømning",
+  "No flow data": "Ingen data om gjennomstrømning",
   "Highest value {value} at {time}": "Høyeste verdi {value} kl. {time}",
   "Average over {duration}": "Gjennomsnitt over {duration}",
   "No valid reading yet": "Ingen gyldig avlesning ennå",

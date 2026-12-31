@@ -173,6 +173,7 @@ export const deApp: Record<string, string> = {
   "Last valid reading": "Letzter gültiger Zählerstand",
   "Current flow": "Aktueller Durchfluss",
   Flow: "Durchfluss",
+  "No flow data": "Keine Durchflussdaten",
   "Highest value {value} at {time}": "Höchster Wert {value} um {time}",
   "Average over {duration}": "Durchschnitt über {duration}",
   "No valid reading yet": "Noch kein gültiger Zählerstand",

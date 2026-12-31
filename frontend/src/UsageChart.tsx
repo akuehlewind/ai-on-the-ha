@@ -315,9 +315,16 @@ export function UsageChart({
             <span>{usage?.amount == null ? "—" : reading(usage.amount)}</span>{" "}
             <small>{meter.unit}</small>
           </span>
-          {showLiters && usage?.amount != null && (
+          {showLiters && (
+            // The line keeps its height while the amount is loading or unknown.
             <small className="usage-liters">
-              <span>{liters(usage.amount)}</span> <span>L</span>
+              {usage?.amount != null ? (
+                <>
+                  <span>{liters(usage.amount)}</span> <span>L</span>
+                </>
+              ) : (
+                <span>{"\u00a0"}</span>
+              )}
             </small>
           )}
         </strong>

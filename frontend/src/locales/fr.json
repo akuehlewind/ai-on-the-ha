@@ -380,6 +380,7 @@
   "Last valid reading": "Dernier relevé valide",
   "Current flow": "Débit actuel",
   "Flow": "Débit",
+  "No flow data": "Aucune donnée de débit",
   "Highest value {value} at {time}": "Valeur maximale {value} à {time}",
   "Average over {duration}": "Moyenne sur {duration}",
   "No valid reading yet": "Aucun relevé valide pour le moment",

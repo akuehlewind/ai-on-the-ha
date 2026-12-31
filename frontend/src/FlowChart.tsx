@@ -173,11 +173,11 @@ export function FlowChart({
     ),
     [meter.baseline_id, meter.baseline_at, readingVersion].join("/"),
   );
-  // Without photos, or if the meter has too few decimal places, there is no flow.
-  if (data && !data.points.length) return null;
+  // With too few decimal places there is no flow. Otherwise the chart keeps its place.
+  if (!meter.measures_flow && !data?.points.length) return null;
   return (
     <section className="flow-chart" aria-label={t("Flow")}>
-      {data ? (
+      {data?.points.length ? (
         <Course key={query} data={data} />
       ) : (
         <>
@@ -186,9 +186,11 @@ export function FlowChart({
           </header>
           <div className="usage-placeholder">
             <div className="placeholder-bars" aria-hidden="true" />
-            <p role={error ? "status" : undefined}>
+            <p role={error || data ? "status" : undefined}>
               {error ? (
                 error.message
+              ) : data ? (
+                t("No flow data")
               ) : (
                 <BusyStatus label={t("Loading readings…")} />
               )}

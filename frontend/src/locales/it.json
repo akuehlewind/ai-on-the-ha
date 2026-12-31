@@ -380,6 +380,7 @@
   "Last valid reading": "Ultima lettura valida",
   "Current flow": "Portata attuale",
   "Flow": "Portata",
+  "No flow data": "Nessun dato sulla portata",
   "Highest value {value} at {time}": "Valore massimo {value} alle {time}",
   "Average over {duration}": "Media su {duration}",
   "No valid reading yet": "Nessuna lettura valida ancora",

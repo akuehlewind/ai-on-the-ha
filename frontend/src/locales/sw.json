@@ -380,6 +380,7 @@
   "Last valid reading": "Thamani halali ya mwisho",
   "Current flow": "Mtiririko wa sasa",
   "Flow": "Mtiririko",
+  "No flow data": "Hakuna data ya mtiririko",
   "Highest value {value} at {time}": "Thamani ya juu zaidi {value} saa {time}",
   "Average over {duration}": "Wastani wa {duration}",
   "No valid reading yet": "Bado hakuna usomaji halali",

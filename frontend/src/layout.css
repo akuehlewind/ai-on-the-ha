@@ -738,7 +738,7 @@ button.card-action:focus-visible,
   margin: 0;
   font-size: 18px;
 }
-.flow-chart .compact-plot {
+.flow-chart :is(.compact-plot, .usage-placeholder) {
   margin-top: 14px;
 }
 .flow-highest {
@@ -846,11 +846,16 @@ button.card-action:focus-visible,
   min-height: 18px;
   margin-top: 4px;
 }
-.usage-placeholder {
-  padding-bottom: 48px;
+.usage-card :is(.compact-plot, .usage-placeholder) {
+  /* The cards below never move while the charts load or stay empty. */
+  box-sizing: border-box;
+  height: 208px;
+}
+.flow-chart :is(.compact-plot, .usage-placeholder) {
+  height: 178px;
 }
 .usage-placeholder p {
-  bottom: 48px;
+  bottom: 63px;
 }
 .usage-overview :is(.compact-plot, .usage-placeholder) {
   /* Keep the same space for bars and axis in every data state. */

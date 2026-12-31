@@ -1835,6 +1835,11 @@ export interface components {
             /** Baseline Id */
             baseline_id?: string | null;
             flow?: components["schemas"]["Flow"] | null;
+            /**
+             * Measures Flow
+             * @default false
+             */
+            measures_flow: boolean;
             /** Publication */
             publication?: ("pending" | "sent" | "failed") | null;
             /** Last Job State */

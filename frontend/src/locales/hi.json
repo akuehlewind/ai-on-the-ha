@@ -380,6 +380,7 @@
   "Last valid reading": "आखिरी मान्य रीडिंग",
   "Current flow": "मौजूदा प्रवाह",
   "Flow": "प्रवाह",
+  "No flow data": "प्रवाह का कोई डेटा नहीं",
   "Highest value {value} at {time}": "उच्चतम मान {value}, समय {time}",
   "Average over {duration}": "औसत अवधि: {duration}",
   "No valid reading yet": "अभी तक कोई मान्य रीडिंग नहीं है",

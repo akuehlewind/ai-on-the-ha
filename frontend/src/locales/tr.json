@@ -380,6 +380,7 @@
   "Last valid reading": "Son geçerli sayaç değeri",
   "Current flow": "Anlık debi",
   "Flow": "Debi",
+  "No flow data": "Akış verisi yok",
   "Highest value {value} at {time}": "En yüksek değer {value}, saat {time}",
   "Average over {duration}": "{duration} ortalaması",
   "No valid reading yet": "Hâlâ geçerli bir okuma yok",

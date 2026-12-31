@@ -380,6 +380,7 @@
   "Last valid reading": "Τελευταία έγκυρη ένδειξη",
   "Current flow": "Τρέχουσα ροή",
   "Flow": "Ροή",
+  "No flow data": "Δεν υπάρχουν δεδομένα ροής",
   "Highest value {value} at {time}": "Υψηλότερη τιμή {value} στις {time}",
   "Average over {duration}": "Μέσος όρος: {duration}",
   "No valid reading yet": "Δεν υπάρχει ακόμη έγκυρη ένδειξη",

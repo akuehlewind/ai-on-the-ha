@@ -380,6 +380,7 @@
   "Last valid reading": "Pembacaan valid terakhir",
   "Current flow": "Aliran saat ini",
   "Flow": "Aliran",
+  "No flow data": "Tidak ada data aliran",
   "Highest value {value} at {time}": "Nilai tertinggi {value} pada {time}",
   "Average over {duration}": "Rata-rata selama {duration}",
   "No valid reading yet": "Belum ada hasil pembacaan yang valid",

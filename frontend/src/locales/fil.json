@@ -380,6 +380,7 @@
   "Last valid reading": "Huling wastong basa",
   "Current flow": "Kasalukuyang daloy",
   "Flow": "Daloy",
+  "No flow data": "Walang datos ng daloy",
   "Highest value {value} at {time}": "Pinakamataas na halaga {value} noong {time}",
   "Average over {duration}": "Average sa loob ng {duration}",
   "No valid reading yet": "Wala pang wastong basa",

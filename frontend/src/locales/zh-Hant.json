@@ -380,6 +380,7 @@
   "Last valid reading": "最近一次有效讀數",
   "Current flow": "目前流量",
   "Flow": "流量",
+  "No flow data": "無流量資料",
   "Highest value {value} at {time}": "最高值 {value}({time})",
   "Average over {duration}": "{duration}平均值",
   "No valid reading yet": "尚無有效讀數",

@@ -47,7 +47,7 @@ from .analysis_store import AnalysisError, AnalysisStore, reading_limit
 from .builds import FIRMWARE_VERSION, Builds, BuildStatus, Network, hostname, newer_than
 from .config import Settings
 from .firmware_entities import CameraFirmware, FirmwareEntities
-from .flow import Flow, current_flow
+from .flow import Flow, current_flow, measurable
 from .flow_course import FlowCourse, flow_course
 from .gauge_api import UNITS as GAUGE_UNITS
 from .gauge_api import check_value, gauge_routes
@@ -424,6 +424,8 @@ class MeterOut(BaseModel):
     last_delivery: DeliveryOut | None = None
     baseline_id: str | None = None
     flow: Flow | None = None
+    # The flow can be unknown for a while although the meter can show one.
+    measures_flow: bool = False
     publication: Literal["pending", "sent", "failed"] | None = None
     last_job_state: str | None = None
     last_job_error: str | None = None
@@ -2164,6 +2166,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         row["last_delivery"] = publications.last_delivery(ident)
         flow = current_flow(store, ident, datetime_now())
         row["flow"] = flow and flow.model_dump()
+        row["measures_flow"] = measurable(store, row)
         if known := gauges.scale(ident, row["profile_revision"]):
             row["scale"] = {"low": known[0].low, "high": known[0].high}
         row["automatic_view"] = store.one(

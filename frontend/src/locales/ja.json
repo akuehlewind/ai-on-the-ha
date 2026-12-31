@@ -380,6 +380,7 @@
   "Last valid reading": "直近の有効な指示値",
   "Current flow": "現在の流量",
   "Flow": "流量",
+  "No flow data": "流量データなし",
   "Highest value {value} at {time}": "最高値 {value}({time})",
   "Average over {duration}": "{duration}の平均",
   "No valid reading yet": "まだ有効な読み取りがありません",

@@ -380,6 +380,7 @@
   "Last valid reading": "Ultimul index valid",
   "Current flow": "Debit actual",
   "Flow": "Debit",
+  "No flow data": "Nu există date despre debit",
   "Highest value {value} at {time}": "Valoarea maximă {value} la {time}",
   "Average over {duration}": "Media pe {duration}",
   "No valid reading yet": "Nu există încă nicio citire validă",

@@ -380,6 +380,7 @@
   "Last valid reading": "Poslední platný stav",
   "Current flow": "Aktuální průtok",
   "Flow": "Průtok",
+  "No flow data": "Žádné údaje o průtoku",
   "Highest value {value} at {time}": "Nejvyšší hodnota {value} v {time}",
   "Average over {duration}": "Průměr za dobu: {duration}",
   "No valid reading yet": "Zatím žádný platný stav",

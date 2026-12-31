@@ -380,6 +380,7 @@
   "Last valid reading": "آخری درست ریڈنگ",
   "Current flow": "موجودہ بہاؤ",
   "Flow": "بہاؤ",
+  "No flow data": "بہاؤ کا کوئی ڈیٹا نہیں",
   "Highest value {value} at {time}": "سب سے زیادہ قدر {value}، وقت {time}",
   "Average over {duration}": "اوسط دورانیہ: {duration}",
   "No valid reading yet": "ابھی تک کوئی درست ریڈنگ نہیں ہے",

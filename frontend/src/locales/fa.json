@@ -380,6 +380,7 @@
   "Last valid reading": "آخرین قرائت معتبر",
   "Current flow": "جریان فعلی",
   "Flow": "جریان",
+  "No flow data": "داده‌ای برای جریان وجود ندارد",
   "Highest value {value} at {time}": "بیشترین مقدار {value} در ساعت {time}",
   "Average over {duration}": "میانگین در {duration}",
   "No valid reading yet": "هنوز قرائت معتبری ثبت نشده است",

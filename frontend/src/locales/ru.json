@@ -380,6 +380,7 @@
   "Last valid reading": "Последнее достоверное показание",
   "Current flow": "Текущий расход",
   "Flow": "Расход",
+  "No flow data": "Нет данных о расходе",
   "Highest value {value} at {time}": "Максимум {value} в {time}",
   "Average over {duration}": "Среднее за период: {duration}",
   "No valid reading yet": "Достоверных показаний ещё нет",

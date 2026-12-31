@@ -380,6 +380,7 @@
   "Last valid reading": "הקריאה התקינה האחרונה",
   "Current flow": "ספיקה נוכחית",
   "Flow": "ספיקה",
+  "No flow data": "אין נתוני זרימה",
   "Highest value {value} at {time}": "הערך הגבוה ביותר {value} בשעה {time}",
   "Average over {duration}": "ממוצע: {duration}",
   "No valid reading yet": "עדיין אין קריאה תקינה",

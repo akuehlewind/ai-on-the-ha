@@ -380,6 +380,7 @@
   "Last valid reading": "Ostatni prawidłowy odczyt",
   "Current flow": "Aktualny przepływ",
   "Flow": "Przepływ",
+  "No flow data": "Brak danych o przepływie",
   "Highest value {value} at {time}": "Najwyższa wartość {value} o {time}",
   "Average over {duration}": "Średnia z okresu: {duration}",
   "No valid reading yet": "Brak jeszcze poprawnego odczytu",

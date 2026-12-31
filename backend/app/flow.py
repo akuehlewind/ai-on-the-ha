@@ -35,6 +35,19 @@ def supported(quantity: str) -> bool:
     return quantity in ("water", "gas")
 
 
+def measurable(store: Store, meter: dict[str, Any]) -> bool:
+    """Whether the readings of a meter are fine enough to show a flow at all."""
+    if not supported(meter["quantity"]):
+        return False
+    # A person may enter a reading without its decimal places.
+    latest = store.rows(
+        "SELECT value FROM baseline_events WHERE meter_id=? "
+        "ORDER BY created_at DESC,rowid DESC LIMIT 10",
+        (meter["id"],),
+    )
+    return any(needed_span(Decimal(row["value"]), meter["unit"]) for row in latest)
+
+
 def flow_unit(quantity: str) -> str:
     return "L/min" if quantity == "water" else "m³/h"
 
@@ -109,7 +122,8 @@ def current_flow(store: Store, meter_id: str, at: datetime) -> Flow | None:
     latest_at = observations[0][1]
     if needed is None or (at - latest_at).total_seconds() > expires_after(interval):
         return None
-    measured = average(observations, needed, interval, expires_after(max(interval, needed)))
+    longest = expires_after(max(interval, USUAL_INTERVAL, needed))
+    measured = average(observations, needed, interval, longest)
     if not measured:
         return None
     increase, seconds = measured

@@ -380,6 +380,7 @@
   "Last valid reading": "Utolsó érvényes mérőállás",
   "Current flow": "Jelenlegi átfolyás",
   "Flow": "Átfolyás",
+  "No flow data": "Nincs átfolyási adat",
   "Highest value {value} at {time}": "Legmagasabb érték: {value}, {time}",
   "Average over {duration}": "Átlag: {duration}",
   "No valid reading yet": "Még nincs érvényes mérőállás",

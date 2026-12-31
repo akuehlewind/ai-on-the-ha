@@ -380,6 +380,7 @@
   "Last valid reading": "கடைசியாகச் செல்லுபடியான அளவீடு",
   "Current flow": "தற்போதைய ஓட்டம்",
   "Flow": "ஓட்டம்",
+  "No flow data": "ஓட்டத் தரவு இல்லை",
   "Highest value {value} at {time}": "அதிகபட்ச மதிப்பு {value}, நேரம் {time}",
   "Average over {duration}": "சராசரி காலம்: {duration}",
   "No valid reading yet": "இதுவரை செல்லுபடியாகும் அளவீடு இல்லை",

@@ -380,6 +380,7 @@
   "Last valid reading": "Última lectura válida",
   "Current flow": "Caudal actual",
   "Flow": "Caudal",
+  "No flow data": "Sin datos de caudal",
   "Highest value {value} at {time}": "Valor máximo: {value} a las {time}",
   "Average over {duration}": "Promedio de {duration}",
   "No valid reading yet": "Aún no hay lectura válida",

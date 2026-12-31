@@ -380,6 +380,7 @@
   "Last valid reading": "Viimeisin kelvollinen lukema",
   "Current flow": "Nykyinen virtaama",
   "Flow": "Virtaama",
+  "No flow data": "Ei virtaamatietoja",
   "Highest value {value} at {time}": "Suurin arvo {value} klo {time}",
   "Average over {duration}": "Keskiarvo: {duration}",
   "No valid reading yet": "Ei vielä kelvollista lukemaa",

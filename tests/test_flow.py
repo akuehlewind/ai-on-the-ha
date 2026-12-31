@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app import mqtt
-from backend.app.flow import current_flow
+from backend.app.flow import current_flow, measurable
 from backend.app.main import Settings, create_app
 from backend.app.publication import Publications
 from backend.app.store import Store
@@ -98,6 +98,17 @@ def test_missing_photos(readings):
     assert readings.flow(8101) is None
     readings.photo(8400, "853.7010")
     assert readings.flow(8401).value == "0.20"
+
+
+def test_shorter_interval_keeps_the_flow(readings):
+    readings.photo(0, "853.2000")
+    readings.photo(300, "853.2250")
+    readings.store.execute("UPDATE meters SET interval_seconds=30")
+    assert readings.flow(301).value == "5.00"
+    readings.photo(445, "853.2371")
+    assert (readings.flow(446).value, readings.flow(446).seconds) == ("5.01", 145)
+    # The next photo is still expected soon.
+    assert readings.flow(445 + 136) is None
 
 
 def test_corrections_give_no_flow(readings):
@@ -259,6 +270,25 @@ def test_flow_is_a_separate_sensor_of_the_same_device(readings, monkeypatch):
     assert mqtt.publish_flow(meter, None, {"host": "", "port": 1883}) is False
 
 
+@pytest.mark.parametrize(
+    "change,values,expected",
+    [
+        ("quantity='water'", ["853.2420"], True),
+        # A reading entered without decimal places changes nothing.
+        ("quantity='water'", ["853.2420", "854"], True),
+        ("quantity='water'", ["853", "854"], False),
+        ("quantity='water'", [], False),
+        ("quantity='energy',unit='kWh'", ["853.2420"], False),
+    ],
+)
+def test_meter_tells_whether_it_can_show_a_flow(readings, change, values, expected):
+    readings.store.execute("UPDATE meters SET " + change)
+    for index, value in enumerate(values):
+        readings.photo(index * 300, value)
+    meter = readings.store.one("SELECT * FROM meters")
+    assert measurable(readings.store, meter) is expected
+
+
 def test_meter_shows_its_flow(tmp_path):
     app = create_app(Settings(data_dir=tmp_path, worker_enabled=False, api_token="test"))
     with TestClient(app, headers={"Authorization": "Bearer test"}) as client:
@@ -272,9 +302,9 @@ def test_meter_shows_its_flow(tmp_path):
         ).json()["id"]
 
         def shown():
-            return client.get("/api/v1/meters").json()["items"][0]["flow"]
+            return client.get("/api/v1/meters").json()["items"][0]
 
-        assert shown() is None
+        assert (shown()["flow"], shown()["measures_flow"]) == (None, False)
         store = Store(tmp_path / "meter.sqlite3")
         store.execute("UPDATE meters SET enabled=1,interval_seconds=300")
         for seconds, value in ((320, "1.000"), (20, "1.010")):
@@ -287,5 +317,6 @@ def test_meter_shows_its_flow(tmp_path):
             )
             store.execute("INSERT INTO reading_reviews VALUES(?,?,1,?)", (value, value, value))
         store.close()
-        flow = shown()
+        flow = shown()["flow"]
+        assert shown()["measures_flow"] is True
         assert (flow["value"], flow["unit"], flow["seconds"]) == ("2.00", "L/min", 300)

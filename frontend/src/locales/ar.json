@@ -380,6 +380,7 @@
   "Last valid reading": "آخر قراءة صالحة",
   "Current flow": "التدفق الحالي",
   "Flow": "التدفق",
+  "No flow data": "لا توجد بيانات للتدفق",
   "Highest value {value} at {time}": "أعلى قيمة {value} في {time}",
   "Average over {duration}": "المتوسط خلال: {duration}",
   "No valid reading yet": "لا توجد قراءة صالحة بعد",
