@@ -80,7 +80,7 @@ def assert_same_usage(store, rows, *, exact=True):
 def sample(seed, count=700, interval=300):
     """A water meter with repeated values, missing photos and corrections."""
     choose = random.Random(seed)
-    at, value = START, Decimal("607.4189")
+    at, value = START, Decimal("853.2189")
     rows = []
     for index in range(count):
         pause = choose.choice([3, 12, 13, 30, 200]) if choose.random() < 0.04 else 1
@@ -395,16 +395,16 @@ def test_flow_uses_the_time_of_the_last_confirmation(store):
     add_meter(store)
     camera = Camera(store)
     for minute in (0, 5, 10):
-        camera.photo(START + timedelta(minutes=minute), "607.4000")
+        camera.photo(START + timedelta(minutes=minute), "853.2000")
 
     def flow(minute):
         return current_flow(store, "m", START + timedelta(minutes=minute, seconds=1))
 
     assert (flow(10).value, flow(10).seconds) == ("0.00", 300)
-    camera.photo(START + timedelta(minutes=15), "607.4010")
+    camera.photo(START + timedelta(minutes=15), "853.2010")
     assert (flow(15).value, flow(15).seconds) == ("0.20", 300)
     # Two photos by hand in quick succession are too close to measure anything.
-    camera.photo(START + timedelta(minutes=15, seconds=10), "607.4010")
+    camera.photo(START + timedelta(minutes=15, seconds=10), "853.2010")
     assert (flow(16).value, flow(16).seconds) == ("0.19", 310)
     assert flow(60) is None
 

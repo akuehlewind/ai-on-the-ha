@@ -63,45 +63,45 @@ def readings(tmp_path):
 
 def test_flow_uses_the_time_between_the_photos(readings):
     assert readings.flow(0) is None
-    readings.photo(0, "607.4000")
+    readings.photo(0, "853.2000")
     assert readings.flow(1) is None
-    readings.photo(300, "607.4420")
+    readings.photo(300, "853.2420")
     # The second photo arrived four minutes late.
     flow = readings.flow(540)
     assert (flow.value, flow.unit, flow.seconds) == ("8.40", "L/min", 300)
     assert flow.at == "2026-01-15T12:05:00Z"
-    readings.photo(600, "607.4420")
+    readings.photo(600, "853.2420")
     assert readings.flow(601).value == "0.00"
 
 
 def test_short_interval_and_a_manual_photo_in_between(readings):
     readings.store.execute("UPDATE meters SET interval_seconds=30")
-    readings.photo(0, "607.4000")
-    readings.photo(30, "607.4050")
+    readings.photo(0, "853.2000")
+    readings.photo(30, "853.2050")
     assert readings.flow(31).value == "10.00"
     # Five seconds are too short for a useful value.
-    readings.photo(35, "607.4059")
+    readings.photo(35, "853.2059")
     flow = readings.flow(36)
     assert (flow.value, flow.seconds) == ("10.11", 35)
 
 
 def test_missing_photos(readings):
-    readings.photo(0, "607.4000")
-    readings.photo(900, "607.4150")
+    readings.photo(0, "853.2000")
+    readings.photo(900, "853.2150")
     flow = readings.flow(901)
     assert (flow.value, flow.seconds) == ("1.00", 900)
     # Without new photos the value must not stay forever.
     assert readings.flow(900 + 1080) is not None
     assert readings.flow(900 + 1081) is None
     # An average over hours says nothing about the flow now.
-    readings.photo(8100, "607.9000")
+    readings.photo(8100, "853.7000")
     assert readings.flow(8101) is None
-    readings.photo(8400, "607.9010")
+    readings.photo(8400, "853.7010")
     assert readings.flow(8401).value == "0.20"
 
 
 def test_corrections_give_no_flow(readings):
-    readings.photo(0, "607.4000")
+    readings.photo(0, "853.2000")
     readings.typed(100, "610.0000")
     assert readings.flow(101) is None
     readings.photo(300, "610.0010")
@@ -116,26 +116,26 @@ def test_corrections_give_no_flow(readings):
 
 
 def test_reading_corrected_below_an_older_one_gives_no_flow(readings):
-    readings.photo(0, "607.4000")
-    readings.photo(300, "607.3000")
+    readings.photo(0, "853.2000")
+    readings.photo(300, "853.1000")
     assert readings.flow(301) is None
 
 
 def test_pointer_falling_back_by_one_step_means_no_flow(readings):
-    readings.photo(0, "607.4000")
-    readings.photo(300, "607.4001")
+    readings.photo(0, "853.2000")
+    readings.photo(300, "853.2001")
     assert readings.flow(301).value == "0.02"
-    readings.photo(600, "607.4000", accepted=False)
+    readings.photo(600, "853.2000", accepted=False)
     assert readings.flow(601).value == "0.00"
     # The unchanged photo also keeps the flow current.
-    readings.photo(1800, "607.4000", accepted=False)
-    readings.photo(2100, "607.4000", accepted=False)
+    readings.photo(1800, "853.2000", accepted=False)
+    readings.photo(2100, "853.2000", accepted=False)
     assert readings.flow(2101).value == "0.00"
-    readings.photo(2400, "607.3000", accepted=False)
+    readings.photo(2400, "853.1000", accepted=False)
     assert readings.flow(2401).seconds == 300
     # The pointer returned to the last reading after several photos below it.
-    readings.photo(2700, "607.4000", accepted=False)
-    readings.photo(3000, "607.4001")
+    readings.photo(2700, "853.2000", accepted=False)
+    readings.photo(3000, "853.2001")
     flow = readings.flow(3001)
     assert (flow.value, flow.seconds) == ("0.00", 300)
 
@@ -154,8 +154,8 @@ def test_meters_with_few_decimal_places(readings):
     "change", ["enabled=0", "quantity='energy',unit='kWh'", "quantity='generic'"]
 )
 def test_paused_and_other_meters_have_no_flow(readings, change):
-    readings.photo(0, "607.4000")
-    readings.photo(300, "607.4420")
+    readings.photo(0, "853.2000")
+    readings.photo(300, "853.2420")
     readings.store.execute("UPDATE meters SET " + change)
     assert readings.flow(301) is None
 
@@ -199,8 +199,8 @@ def test_each_flow_is_sent_once(readings, monkeypatch):
     publications = Publications(readings.store, broker)
     publications.send_flows()
     assert broker.sent == []
-    readings.photo(0, "607.4000")
-    readings.photo(300, "607.4420")
+    readings.photo(0, "853.2000")
+    readings.photo(300, "853.2420")
     broker.online = False
     with pytest.raises(OSError):
         publications.send_flows()
@@ -231,15 +231,15 @@ def test_flow_is_a_separate_sensor_of_the_same_device(readings, monkeypatch):
     _Client.instances.clear()
     monkeypatch.setattr(mqtt, "_client_module", lambda: _MQTT)
     settings = {"host": "broker.local", "port": 1883}
-    readings.photo(0, "607.4000")
-    readings.photo(300, "607.4420")
+    readings.photo(0, "853.2000")
+    readings.photo(300, "853.2420")
     meter = {
         "id": "m",
         "name": "Water",
         "quantity": "water",
         "unit": "m³",
         "interval_seconds": 300,
-        "baseline_value": "607.4420",
+        "baseline_value": "853.2420",
     }
     mqtt.publish(meter, settings)
     mqtt.publish_flow(meter, readings.flow(301), settings)

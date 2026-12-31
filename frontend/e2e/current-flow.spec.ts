@@ -35,7 +35,7 @@ test("the meter page shows the current flow only while it is known", async ({
           .filter((meter: { id: string }) => meter.id === id)
           .map((meter: object) => ({
             ...meter,
-            baseline_value: "607.4420",
+            baseline_value: "853.2420",
             baseline_at: "2026-01-15T10:42:00Z",
             flow,
           })),
@@ -53,12 +53,12 @@ test("the meter page shows the current flow only while it is known", async ({
   await expect(current.locator("strong")).toHaveText("8.40 L/min");
   await expect(current).toContainText("Average over 5 minutes");
   await expect(page.locator(".current-reading > strong")).toHaveText(
-    "607.4420 m³",
+    "853.2420 m³",
   );
   flow = null;
   await page.reload();
   await expect(page.locator(".current-reading > strong")).toHaveText(
-    "607.4420 m³",
+    "853.2420 m³",
   );
   await expect(current).toHaveCount(0);
 });
