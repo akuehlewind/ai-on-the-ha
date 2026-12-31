@@ -259,6 +259,8 @@ def test_scheduled_readings_keep_the_last_valid_value_and_exclude_corrections(
         try:
             analysis = AnalysisStore(store, tmp_path / "artifacts")
             start = datetime.now(UTC).replace(microsecond=0) - timedelta(hours=2)
+            # Shortly after midnight, the valid change belongs to the day before.
+            usage = f"{path}/usage?on={(start + timedelta(minutes=60)).date()}"
 
             def read_snapshot(photo_id, minutes):
                 jpeg = client.get("/api/v1/captures/" + photo_id + "/image").content
@@ -294,14 +296,14 @@ def test_scheduled_readings_keep_the_last_valid_value_and_exclude_corrections(
             assert before["unit"] == unit
             assert before["baseline_value"] == "7"
             assert before["latest_analysis"] == "invalid"
-            assert client.get(path + "/usage").json()["amount"] == "5"
+            assert client.get(usage).json()["amount"] == "5"
             correction = {"value": "9", "reason": "Correction", "reset_series": True}
             assert client.post(path + "/baseline-events", json=correction).status_code == 409
             client.post(
                 path + "/baseline-events",
                 json={**correction, "expected_baseline_id": before["baseline_id"]},
             ).raise_for_status()
-            assert client.get(path + "/usage").json()["amount"] == "5"
+            assert client.get(usage).json()["amount"] == "5"
             assert client.get("/api/v1/meters").json()["items"][0]["baseline_value"] == "9"
             listing = client.get(path + "/baseline-events?limit=1&offset=1").json()
             assert listing["total"] == 3
@@ -312,7 +314,7 @@ def test_scheduled_readings_keep_the_last_valid_value_and_exclude_corrections(
             target = path + "/baseline-events/" + old["id"]
             edit = client.patch(target, json={"value": "8"})
             assert edit.json()["candidate"] == "7"
-            assert client.get(path + "/usage").json()["amount"] == "6"
+            assert client.get(usage).json()["amount"] == "6"
             assert (
                 next(
                     meter
