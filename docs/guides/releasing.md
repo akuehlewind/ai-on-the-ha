@@ -32,7 +32,7 @@ Reused layers still receive package updates:
 | Part | Rebuilt when |
 | --- | --- |
 | Python base image | its digest in `Dockerfile` changes, for example through Dependabot |
-| Debian packages | Debian offers a newer version of any package the image adds, checked in every run |
+| Debian packages | Debian offers a newer version of any package the image adds, checked in every run. A new version of the kernel headers (`linux-libc-dev`) alone does not count, because they are only used for compiling and change often |
 | ESPHome and its dependencies | the ESPHome version changes, or in the first release of a month |
 | Python packages of the app | `requirements.txt` changes |
 

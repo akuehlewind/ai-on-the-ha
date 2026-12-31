@@ -10,6 +10,8 @@ FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eee
 
 # Record the exact Debian packages on offer. Release builds pass a new value each time, so the
 # layer that installs them is reused only while Debian has no newer versions.
+# Kernel headers change with every kernel update, but nothing in the image runs them. They are
+# left out here and updated together with the next other package.
 FROM base AS system-packages
 ARG PACKAGE_CHECK=
 RUN echo "Package check: ${PACKAGE_CHECK:-local}" \
@@ -17,7 +19,8 @@ RUN echo "Package check: ${PACKAGE_CHECK:-local}" \
     && echo git build-essential libffi-dev libssl-dev tzdata ca-certificates unzip ccache=4.8+really4.7.5-1 > /system-packages/names \
     && apt-get update \
     && apt-get install --print-uris -qq --no-install-recommends $(cat /system-packages/names) > /tmp/uris \
-    && sort /tmp/uris > /system-packages/versions
+    && grep -v '/linux-libc-dev_' /tmp/uris | sort > /system-packages/versions \
+    && test -s /system-packages/versions
 
 # Two small networks read the numbers on gauges. Only they and their licenses are taken.
 FROM base AS label-networks
