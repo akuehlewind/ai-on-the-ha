@@ -68,6 +68,9 @@ const sameEnds = (scale: Schema["GaugeScale"], own: GaugeDraft) => {
   return !!known && range(known) === range(scale);
 };
 
+const spanOf = ({ marks }: Schema["GaugeScale"]) =>
+  Math.abs(marks[marks.length - 1].value - marks[0].value);
+
 /** An unsaved scale, kept while another page is open. */
 export type KeptGauge = {
   meterId: string;
@@ -79,6 +82,7 @@ export type KeptGauge = {
   chosen: string;
   value: string;
   unit?: string;
+  adjusted: boolean;
 };
 
 /** Where the scale of a gauge begins and ends, checked with the needle in the photo. */
@@ -159,6 +163,8 @@ export function GaugeSetup({
   );
   const [result, setResult] = useState<Schema["GaugeReading"]>();
   const [problem, setProblem] = useState("");
+  // Only a scale that a person corrects needs more than its two ends.
+  const [adjusted, setAdjusted] = useState(!!start?.adjusted);
   const [zoom, setZoom] = useState(wholePhoto);
   const editedRef = useRef(!!start);
   // A new photo must not replace a scale that a person chose or saved.
@@ -177,6 +183,7 @@ export function GaugeSetup({
     if (photoSize) setZoom(viewOfMeter(null, [box], photoSize));
   };
   const edit = (scale: GaugeDraft) => {
+    setAdjusted(true);
     editedRef.current = true;
     ownScale.current = true;
     setDraft(scale);
@@ -252,6 +259,7 @@ export function GaugeSetup({
           ? toDraft(scale)
           : commonScale(suggestion.circle, suggestion);
         editedRef.current = false;
+        setAdjusted(false);
         turn(suggestion.rotation);
         setSize({ width: suggestion.width, height: suggestion.height });
         setDraft(next);
@@ -302,6 +310,7 @@ export function GaugeSetup({
             chosen,
             value,
             unit,
+            adjusted,
           }
         : null;
   });
@@ -365,6 +374,14 @@ export function GaugeSetup({
           : trial.dirty && !trial.ready
             ? "There is no photo in this light yet. Take a new photo or reset the controls."
             : "");
+  const corrected =
+    current &&
+    typed !== null &&
+    !!scale &&
+    (!shown || Math.abs(Number(shown) - typed) > 0.015 * spanOf(scale));
+  useEffect(() => {
+    if (corrected) setAdjusted(true);
+  }, [corrected]);
   const wait = photoWait || (searching ? "Detecting the scale…" : "");
   const ready = !!shown && !status && !wait && !checking;
   const setMark = (at: number, text: string) =>
@@ -448,7 +465,10 @@ export function GaugeSetup({
                   disabled={busy || !!wait || !size}
                   change={(angle) => {
                     if (!size) return false;
-                    if (draft) edit(turnScale(draft, 1, size));
+                    if (draft) {
+                      edit(turnScale(draft, 1, size));
+                      setAdjusted(adjusted);
+                    }
                     if (found)
                       setFound({
                         ...found,
@@ -551,6 +571,7 @@ export function GaugeSetup({
                     ownUnit.current = true;
                     setUnit(undefined);
                     edit(toDraft(found!.scales[Number(at)]));
+                    setAdjusted(false);
                   }}
                 />
               )}
@@ -620,54 +641,60 @@ export function GaugeSetup({
                   }}
                 />
               </section>
-              <details className="gauge-marks">
-                <summary>{t("More numbers on the scale")}</summary>
-                <p>{t("Needed only if the numbers are not evenly spaced.")}</p>
-                {draft.marks.map(
-                  (mark, at) =>
-                    at % last > 0 && (
-                      <div className="gauge-mark-row" key={at}>
-                        <InputField
-                          label={t("Position {value}", {
-                            value: at + 1,
-                          })}
-                          inputMode="text"
-                          dir="ltr"
-                          disabled={!!wait}
-                          value={mark.text}
-                          onChange={(event) => setMark(at, event.target.value)}
-                        />
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          disabled={!!wait}
-                          aria-label={t("Remove {value}", {
-                            value: mark.text || "?",
-                          })}
-                          onClick={() =>
-                            edit({
-                              ...draft,
-                              marks: draft.marks.filter(
-                                (_, index) => index !== at,
-                              ),
-                            })
-                          }
-                        >
-                          <X size="1.0625rem" aria-hidden="true" />
-                        </button>
-                      </div>
-                    ),
-                )}
-                <button
-                  type="button"
-                  className="button secondary small"
-                  disabled={!!wait || draft.marks.length >= 40}
-                  onClick={() => edit(addMark(draft))}
-                >
-                  <Plus size="1rem" aria-hidden="true" />
-                  {t("Add number")}
-                </button>
-              </details>
+              {(adjusted || search === "empty" || search === "failed") && (
+                <section className="gauge-marks">
+                  <h3>{t("More numbers on the scale")}</h3>
+                  <p>
+                    {t("Needed only if the numbers are not evenly spaced.")}
+                  </p>
+                  {draft.marks.map(
+                    (mark, at) =>
+                      at % last > 0 && (
+                        <div className="gauge-mark-row" key={at}>
+                          <InputField
+                            label={t("Position {value}", {
+                              value: at + 1,
+                            })}
+                            inputMode="text"
+                            dir="ltr"
+                            disabled={!!wait}
+                            value={mark.text}
+                            onChange={(event) =>
+                              setMark(at, event.target.value)
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            disabled={!!wait}
+                            aria-label={t("Remove {value}", {
+                              value: mark.text || "?",
+                            })}
+                            onClick={() =>
+                              edit({
+                                ...draft,
+                                marks: draft.marks.filter(
+                                  (_, index) => index !== at,
+                                ),
+                              })
+                            }
+                          >
+                            <X size="1.0625rem" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ),
+                  )}
+                  <button
+                    type="button"
+                    className="button secondary small"
+                    disabled={!!wait || draft.marks.length >= 40}
+                    onClick={() => edit(addMark(draft))}
+                  >
+                    <Plus size="1rem" aria-hidden="true" />
+                    {t("Add number")}
+                  </button>
+                </section>
+              )}
               <button
                 type="button"
                 className="button secondary small"

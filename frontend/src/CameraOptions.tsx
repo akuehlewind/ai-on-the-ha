@@ -26,6 +26,11 @@ export type PhotoControlsHandle = {
   tryAgain: () => void;
 };
 
+/** Whether someone changed how the sensor takes the photo. */
+const ownSensor = (settings?: Options) =>
+  (settings?.sensor_gain ?? -1) >= 0 ||
+  (settings?.light_settle_ms ?? 750) !== 750;
+
 export function PhotoControls({
   deviceId,
   api,
@@ -252,50 +257,51 @@ export function PhotoControls({
                   />
                 </label>
               )}
-              <details className="exposure-advanced">
-                <summary>{t("Advanced exposure settings")}</summary>
-                <SettingSwitch
-                  label={t("Automatic sensor gain")}
-                  busy={disabled}
-                  enabled={(settings.sensor_gain ?? -1) === -1}
-                  change={(auto) =>
-                    set({ ...settings, sensor_gain: auto ? -1 : 0 })
-                  }
-                />
-                {(settings.sensor_gain ?? -1) >= 0 && (
+              {(manual || ownSensor(settings) || ownSensor(savedSettings)) && (
+                <div className="exposure-advanced">
+                  <SettingSwitch
+                    label={t("Automatic sensor gain")}
+                    busy={disabled}
+                    enabled={(settings.sensor_gain ?? -1) === -1}
+                    change={(auto) =>
+                      set({ ...settings, sensor_gain: auto ? -1 : 0 })
+                    }
+                  />
+                  {(settings.sensor_gain ?? -1) >= 0 && (
+                    <label className="compensation-slider">
+                      {t("Sensor gain")} <output>{settings.sensor_gain}</output>
+                      <input
+                        type="range"
+                        min={0}
+                        max={30}
+                        value={settings.sensor_gain ?? 0}
+                        onChange={(e) =>
+                          set({
+                            ...settings,
+                            sensor_gain: Number(e.target.value),
+                          })
+                        }
+                      />
+                    </label>
+                  )}
                   <label className="compensation-slider">
-                    {t("Sensor gain")} <output>{settings.sensor_gain}</output>
+                    {t("Wait before taking photo")}
+                    <output>{settings.light_settle_ms ?? 750} ms</output>
                     <input
                       type="range"
                       min={0}
-                      max={30}
-                      value={settings.sensor_gain ?? 0}
+                      max={2000}
+                      value={settings.light_settle_ms ?? 750}
                       onChange={(e) =>
                         set({
                           ...settings,
-                          sensor_gain: Number(e.target.value),
+                          light_settle_ms: Number(e.target.value),
                         })
                       }
                     />
                   </label>
-                )}
-                <label className="compensation-slider">
-                  {t("Wait before taking photo")}
-                  <output>{settings.light_settle_ms ?? 750} ms</output>
-                  <input
-                    type="range"
-                    min={0}
-                    max={2000}
-                    value={settings.light_settle_ms ?? 750}
-                    onChange={(e) =>
-                      set({
-                        ...settings,
-                        light_settle_ms: Number(e.target.value),
-                      })
-                    }
-                  />
-                </label>
-              </details>
+                </div>
+              )}
             </div>
           )}
           <Button

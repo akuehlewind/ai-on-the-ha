@@ -143,6 +143,16 @@ test("a gauge is set up by itself and shows the course of its values", async ({
   const meter = await openGauge(page, "Air tank", 4);
   await expect(status(page)).toHaveText("Preview · 4.0 bar");
   await expect(page.locator(".gauge-needle")).toHaveCount(1);
+  // More numbers are offered only to someone who corrects the value.
+  const more = page.getByRole("button", { name: "Add number" });
+  const seen = page.getByRole("textbox", { name: "Value shown in the photo" });
+  await seen.fill("4");
+  await expect(status(page)).toHaveText("Preview · 4.0 bar");
+  await expect(more).toHaveCount(0);
+  await seen.fill("4.4");
+  await expect(more).toBeVisible();
+  await seen.fill("");
+  await expect(status(page)).toHaveText("Preview · 4.0 bar");
   await save(page).click();
   await expect(page.getByText(/^Setup complete/)).toBeVisible();
   await expect(page.locator(".usage-amount")).toHaveText("4.0 bar");
@@ -206,7 +216,6 @@ test("a scale without readable numbers is set by hand", async ({ page }) => {
   await point.focus();
   for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+ArrowUp");
   await expect(status(page)).toHaveText(/Preview · 8\.[2-9] psi|Preview · 9/);
-  await page.getByText("More numbers on the scale").click();
   await page.getByRole("button", { name: "Add number" }).click();
   await expect(status(page)).toHaveText(/^Enter numbers only/);
   await page.getByRole("textbox", { name: "Position 2" }).fill("30");

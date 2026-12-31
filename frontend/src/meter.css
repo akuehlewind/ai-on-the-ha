@@ -398,8 +398,7 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
-.camera-options h3,
-.camera-options summary {
+.camera-options h3 {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -438,11 +437,6 @@
   width: 100%;
   max-width: 320px;
   padding: 6px 0;
-}
-.update-plan summary {
-  cursor: pointer;
-  color: var(--accent);
-  min-height: 36px;
 }
 
 .reading-history-editor,

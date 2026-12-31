@@ -1216,14 +1216,6 @@
 .sensor-options .exposure-advanced .setting-switch {
   margin-top: 16px;
 }
-.sensor-options .exposure-advanced > summary {
-  display: list-item;
-  list-style-position: inside;
-  width: fit-content;
-  margin-inline-start: auto;
-  cursor: pointer;
-  font-size: 14px;
-}
 .gauge-lines {
   position: absolute;
   inset: 0;
@@ -1311,8 +1303,8 @@
 .meter-editor .gauge-fields .area-suggestion-review {
   margin: 0;
 }
-.gauge-marks summary {
-  cursor: pointer;
+.meter-editor .gauge-marks h3 {
+  margin: 0;
   font-size: 14px;
 }
 .gauge-mark-row {

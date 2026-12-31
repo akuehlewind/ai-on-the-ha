@@ -151,21 +151,17 @@ test("adjust exposure without entering sensor codes", async ({ page }) => {
   await auto.focus();
   await auto.press("Space");
   await slider.press("ArrowRight");
-  const advanced = page.locator(".exposure-advanced");
-  const disclosure = advanced.locator("summary");
-  const advancedBox = (await advanced.boundingBox())!;
-  const disclosureBox = (await disclosure.boundingBox())!;
-  expect(advancedBox.x + advancedBox.width).toBeCloseTo(
-    disclosureBox.x + disclosureBox.width,
-    0,
-  );
-  await disclosure.focus();
-  await disclosure.press("Enter");
-  await expect(advanced).toHaveAttribute("open", "");
   const gain = page.getByRole("switch", { name: "Automatic sensor gain" });
   await expect(gain).toBeChecked();
+  await expect(page.getByText("Wait before taking photo")).toBeVisible();
   await gain.focus();
   await gain.press("Space");
+  // A changed control stays visible, also while the exposure is automatic.
+  await auto.focus();
+  await auto.press("Space");
+  await expect(slider).toBeHidden();
+  await expect(gain).not.toBeChecked();
+  await auto.press("Space");
   const save = page.waitForRequest(
     (req) => req.method() === "PUT" && req.url().endsWith("/photo-settings"),
   );

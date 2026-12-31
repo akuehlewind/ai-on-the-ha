@@ -3,7 +3,6 @@ export const deSetup: Record<string, string> = {
   "Photo exposure": "Belichtung des Fotos",
   Darker: "Dunkler",
   Brighter: "Heller",
-  "Advanced exposure settings": "Erweiterte Einstellungen",
   "Automatic sensor gain": "Sensorverstärkung automatisch anpassen",
   "Sensor gain": "Sensorverstärkung",
   "Wait before taking photo": "Wartezeit vor dem Foto",

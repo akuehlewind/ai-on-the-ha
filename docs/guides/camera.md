@@ -60,7 +60,7 @@ Choose **Gauge with a needle** for a round instrument with a scale whose value r
 1. Mount the camera so that it looks at the dial as straight as possible. The needle floats above the scale, so a photo from the side shifts the value. From 30 degrees, the difference can be several percent of the scale. The whole dial has to be visible. Avoid reflections on the needle: if one hides only a part of it, the app extends the visible part to the scale. If too little is left, the photo gives no value.
 2. The first photo is turned upright, and the app looks for the numbers, the unit and the needle. If a dial has two scales, choose the one you want to read and its unit.
 3. Compare the value with the photo. If it is wrong, check the start and the end of the scale, or drag their points and the center of the needle in the photo. You can also enter the value that the needle shows. The app then knows which end of the needle is the tip.
-4. If the numbers are not evenly spaced, open **More numbers on the scale** and add the missing ones.
+4. If the numbers are not evenly spaced, enter the value that the needle shows or change the scale. **More numbers on the scale** then appears, and you can add the missing ones.
 5. Choose **Save settings**. Automatic reading starts, and the photo becomes the reference for all later ones.
 
 The app reads about a hundredth of the scale. It compares every new photo with the reference, so small movements of the camera do not matter. If the dial or the needle is not clear, it stores no value. A change of more than a quarter of the scale counts only after a second scheduled photo confirms it, so a short interval suits values that change quickly. After a larger movement of the camera, set up the scale again on a new photo.
