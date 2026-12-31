@@ -266,7 +266,8 @@ def test_scheduled_readings_keep_the_last_valid_value_and_exclude_corrections(
                 jpeg = client.get("/api/v1/captures/" + photo_id + "/image").content
                 digest = hashlib.sha256(jpeg).hexdigest()
                 cap = store.add_capture(meter_id, 80, 56, digest, "snapshot", digest + ".jpg")
-                stamp = (start + timedelta(minutes=minutes)).isoformat()
+                # As the app stores it. Quarters of an hour are found by comparing text.
+                stamp = f"{start + timedelta(minutes=minutes):%Y-%m-%dT%H:%M:%SZ}"
                 store.execute("UPDATE captures SET created_at=? WHERE id=?", (stamp, cap["id"]))
                 analysis.evaluate_snapshot(meter_id, cap["id"])
                 return next(
