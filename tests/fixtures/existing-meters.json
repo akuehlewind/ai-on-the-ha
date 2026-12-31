@@ -986,109 +986,127 @@
    "results": [
     [
      "853.2189",
-     "confirmed",
-     "Camera reading accepted.",
+     "invalid",
+     "The reading is unusual. The app checks it with the next photos.",
+     null,
+     null
+    ],
+    [
      "853.2189",
-     "2026-01-15T12:00:00Z"
+     "invalid",
+     "The reading is unusual. The app checks it with the next photos.",
+     null,
+     null
     ],
     [
      "853.2189",
      "confirmed",
      "Camera reading accepted.",
      "853.2189",
-     "2026-01-15T12:05:00Z"
-    ],
-    [
-     "853.2312",
-     "confirmed",
-     "Camera reading accepted.",
-     "853.2312",
      "2026-01-15T12:10:00Z"
+    ],
+    [
+     "853.2189",
+     "confirmed",
+     "Camera reading accepted.",
+     "853.2189",
+     "2026-01-15T12:15:00Z"
+    ],
+    [
+     "853.2312",
+     "confirmed",
+     "Camera reading accepted.",
+     "853.2312",
+     "2026-01-15T12:20:00Z"
     ],
     [
      null,
      "unreadable",
      "",
      "853.2312",
-     "2026-01-15T12:10:00Z"
+     "2026-01-15T12:20:00Z"
     ],
     [
      "852.2189",
      "invalid",
      "The reading is below the last valid value.",
      "853.2312",
-     "2026-01-15T12:10:00Z"
+     "2026-01-15T12:20:00Z"
     ],
     [
      "100853.8001",
      "invalid",
      "The reading exceeds the maximum consumption per hour.",
      "853.2312",
-     "2026-01-15T12:10:00Z"
+     "2026-01-15T12:20:00Z"
     ],
     [
      "853.2312",
      "confirmed",
      "Camera reading accepted.",
      "853.2312",
-     "2026-01-15T12:30:00Z"
+     "2026-01-15T12:40:00Z"
     ],
     [
      "853.8001",
      "invalid",
      "The reading exceeds the maximum consumption per hour.",
      "853.2312",
-     "2026-01-15T12:30:00Z"
+     "2026-01-15T12:40:00Z"
     ],
     [
      "853.8001",
      "confirmed",
      "Camera reading accepted.",
      "853.8001",
-     "2026-01-15T12:40:00Z"
+     "2026-01-15T12:50:00Z"
     ]
    ],
    "stored": [
     [
      "853.2189",
      "Automatic camera reading",
-     "2026-01-15T12:00:00Z",
-     "2026-01-15T12:05:00Z",
-     2,
-     "p1"
-    ],
-    [
-     "853.2312",
-     "Automatic camera reading",
      "2026-01-15T12:10:00Z",
-     null,
-     null,
-     "p2"
+     "2026-01-15T12:15:00Z",
+     2,
+     "p3"
     ],
     [
      "853.2312",
      "Automatic camera reading",
-     "2026-01-15T12:30:00Z",
+     "2026-01-15T12:20:00Z",
      null,
      null,
-     "p6"
+     "p4"
     ],
     [
-     "853.8001",
+     "853.2312",
      "Automatic camera reading",
      "2026-01-15T12:40:00Z",
      null,
      null,
      "p8"
+    ],
+    [
+     "853.8001",
+     "Automatic camera reading",
+     "2026-01-15T12:50:00Z",
+     null,
+     null,
+     "p10"
     ]
    ],
    "usage": [
     [
-     1768478400,
+     1768479300,
      "0.0123"
     ],
     [
      1768480200,
+     "0.0000"
+    ],
+    [
+     1768481100,
      "0.5689"
     ]
    ],
@@ -1120,7 +1138,7 @@
      "ai_on_the_ha/m/baseline",
      {
       "value": "853.8001",
-      "baseline_at": "2026-01-15T12:40:00Z"
+      "baseline_at": "2026-01-15T12:50:00Z"
      },
      1,
      true
@@ -1131,109 +1149,127 @@
    "results": [
     [
      "853218",
-     "confirmed",
-     "Camera reading accepted.",
+     "invalid",
+     "The reading is unusual. The app checks it with the next photos.",
+     null,
+     null
+    ],
+    [
      "853218",
-     "2026-01-15T12:00:00Z"
+     "invalid",
+     "The reading is unusual. The app checks it with the next photos.",
+     null,
+     null
     ],
     [
      "853218",
      "confirmed",
      "Camera reading accepted.",
      "853218",
-     "2026-01-15T12:05:00Z"
-    ],
-    [
-     "853231",
-     "confirmed",
-     "Camera reading accepted.",
-     "853231",
      "2026-01-15T12:10:00Z"
+    ],
+    [
+     "853218",
+     "confirmed",
+     "Camera reading accepted.",
+     "853218",
+     "2026-01-15T12:15:00Z"
+    ],
+    [
+     "853231",
+     "confirmed",
+     "Camera reading accepted.",
+     "853231",
+     "2026-01-15T12:20:00Z"
     ],
     [
      null,
      "unreadable",
      "",
      "853231",
-     "2026-01-15T12:10:00Z"
+     "2026-01-15T12:20:00Z"
     ],
     [
      "853217",
      "invalid",
-     "The reading is below the last valid value.",
+     "The reading is unusual. The app checks it with the next photos.",
      "853231",
-     "2026-01-15T12:10:00Z"
+     "2026-01-15T12:20:00Z"
     ],
     [
      "953800",
      "invalid",
      "The reading exceeds the maximum consumption per hour.",
      "853231",
-     "2026-01-15T12:10:00Z"
+     "2026-01-15T12:20:00Z"
     ],
     [
      "853231",
      "confirmed",
      "Camera reading accepted.",
      "853231",
-     "2026-01-15T12:30:00Z"
+     "2026-01-15T12:40:00Z"
     ],
     [
      "853800",
      "invalid",
      "The reading exceeds the maximum consumption per hour.",
      "853231",
-     "2026-01-15T12:30:00Z"
+     "2026-01-15T12:40:00Z"
     ],
     [
      "853800",
      "confirmed",
      "Camera reading accepted.",
      "853800",
-     "2026-01-15T12:40:00Z"
+     "2026-01-15T12:50:00Z"
     ]
    ],
    "stored": [
     [
      "853218",
      "Automatic camera reading",
-     "2026-01-15T12:00:00Z",
-     "2026-01-15T12:05:00Z",
-     2,
-     "p1"
-    ],
-    [
-     "853231",
-     "Automatic camera reading",
      "2026-01-15T12:10:00Z",
-     null,
-     null,
-     "p2"
+     "2026-01-15T12:15:00Z",
+     2,
+     "p3"
     ],
     [
      "853231",
      "Automatic camera reading",
-     "2026-01-15T12:30:00Z",
+     "2026-01-15T12:20:00Z",
      null,
      null,
-     "p6"
+     "p4"
     ],
     [
-     "853800",
+     "853231",
      "Automatic camera reading",
      "2026-01-15T12:40:00Z",
      null,
      null,
      "p8"
+    ],
+    [
+     "853800",
+     "Automatic camera reading",
+     "2026-01-15T12:50:00Z",
+     null,
+     null,
+     "p10"
     ]
    ],
    "usage": [
     [
-     1768478400,
+     1768479300,
      "13"
     ],
     [
      1768480200,
+     "0"
+    ],
+    [
+     1768481100,
      "569"
     ]
    ],
@@ -1265,7 +1301,7 @@
      "ai_on_the_ha/m/baseline",
      {
       "value": "853800",
-      "baseline_at": "2026-01-15T12:40:00Z"
+      "baseline_at": "2026-01-15T12:50:00Z"
      },
      1,
      true
@@ -1276,109 +1312,127 @@
    "results": [
     [
      "4210.123",
-     "confirmed",
-     "Camera reading accepted.",
+     "invalid",
+     "The reading is unusual. The app checks it with the next photos.",
+     null,
+     null
+    ],
+    [
      "4210.123",
-     "2026-01-15T12:00:00Z"
+     "invalid",
+     "The reading is unusual. The app checks it with the next photos.",
+     null,
+     null
     ],
     [
      "4210.123",
      "confirmed",
      "Camera reading accepted.",
      "4210.123",
-     "2026-01-15T12:05:00Z"
-    ],
-    [
-     "4210.456",
-     "confirmed",
-     "Camera reading accepted.",
-     "4210.456",
      "2026-01-15T12:10:00Z"
+    ],
+    [
+     "4210.123",
+     "confirmed",
+     "Camera reading accepted.",
+     "4210.123",
+     "2026-01-15T12:15:00Z"
+    ],
+    [
+     "4210.456",
+     "confirmed",
+     "Camera reading accepted.",
+     "4210.456",
+     "2026-01-15T12:20:00Z"
     ],
     [
      null,
      "unreadable",
      "",
      "4210.456",
-     "2026-01-15T12:10:00Z"
+     "2026-01-15T12:20:00Z"
     ],
     [
      "4209.123",
      "invalid",
      "The reading is below the last valid value.",
      "4210.456",
-     "2026-01-15T12:10:00Z"
+     "2026-01-15T12:20:00Z"
     ],
     [
      "104211.001",
      "invalid",
      "The reading exceeds the maximum consumption per hour.",
      "4210.456",
-     "2026-01-15T12:10:00Z"
+     "2026-01-15T12:20:00Z"
     ],
     [
      "4210.456",
      "confirmed",
      "Camera reading accepted.",
      "4210.456",
-     "2026-01-15T12:30:00Z"
+     "2026-01-15T12:40:00Z"
     ],
     [
      "4211.001",
      "invalid",
      "The reading exceeds the maximum consumption per hour.",
      "4210.456",
-     "2026-01-15T12:30:00Z"
+     "2026-01-15T12:40:00Z"
     ],
     [
      "4211.001",
      "confirmed",
      "Camera reading accepted.",
      "4211.001",
-     "2026-01-15T12:40:00Z"
+     "2026-01-15T12:50:00Z"
     ]
    ],
    "stored": [
     [
      "4210.123",
      "Automatic camera reading",
-     "2026-01-15T12:00:00Z",
-     "2026-01-15T12:05:00Z",
-     2,
-     "p1"
-    ],
-    [
-     "4210.456",
-     "Automatic camera reading",
      "2026-01-15T12:10:00Z",
-     null,
-     null,
-     "p2"
+     "2026-01-15T12:15:00Z",
+     2,
+     "p3"
     ],
     [
      "4210.456",
      "Automatic camera reading",
-     "2026-01-15T12:30:00Z",
+     "2026-01-15T12:20:00Z",
      null,
      null,
-     "p6"
+     "p4"
     ],
     [
-     "4211.001",
+     "4210.456",
      "Automatic camera reading",
      "2026-01-15T12:40:00Z",
      null,
      null,
      "p8"
+    ],
+    [
+     "4211.001",
+     "Automatic camera reading",
+     "2026-01-15T12:50:00Z",
+     null,
+     null,
+     "p10"
     ]
    ],
    "usage": [
     [
-     1768478400,
+     1768479300,
      "0.333"
     ],
     [
      1768480200,
+     "0.000"
+    ],
+    [
+     1768481100,
      "0.545"
     ]
    ],
@@ -1410,7 +1464,7 @@
      "ai_on_the_ha/m/baseline",
      {
       "value": "4211.001",
-      "baseline_at": "2026-01-15T12:40:00Z"
+      "baseline_at": "2026-01-15T12:50:00Z"
      },
      1,
      true
@@ -1421,97 +1475,111 @@
    "results": [
     [
      "10234.5",
-     "confirmed",
-     "Camera reading accepted.",
+     "invalid",
+     "The reading is unusual. The app checks it with the next photos.",
+     null,
+     null
+    ],
+    [
      "10234.5",
-     "2026-01-15T12:00:00Z"
+     "invalid",
+     "The reading is unusual. The app checks it with the next photos.",
+     null,
+     null
     ],
     [
      "10234.5",
      "confirmed",
      "Camera reading accepted.",
      "10234.5",
-     "2026-01-15T12:05:00Z"
-    ],
-    [
-     "10235.1",
-     "confirmed",
-     "Camera reading accepted.",
-     "10235.1",
      "2026-01-15T12:10:00Z"
+    ],
+    [
+     "10234.5",
+     "confirmed",
+     "Camera reading accepted.",
+     "10234.5",
+     "2026-01-15T12:15:00Z"
+    ],
+    [
+     "10235.1",
+     "confirmed",
+     "Camera reading accepted.",
+     "10235.1",
+     "2026-01-15T12:20:00Z"
     ],
     [
      null,
      "unreadable",
      "",
      "10235.1",
-     "2026-01-15T12:10:00Z"
+     "2026-01-15T12:20:00Z"
     ],
     [
      "10233.5",
      "invalid",
      "The reading is below the last valid value.",
      "10235.1",
-     "2026-01-15T12:10:00Z"
+     "2026-01-15T12:20:00Z"
     ],
     [
      "110240.0",
      "invalid",
      "The reading exceeds the maximum consumption per hour.",
      "10235.1",
-     "2026-01-15T12:10:00Z"
+     "2026-01-15T12:20:00Z"
     ],
     [
      "10235.1",
      "confirmed",
      "Camera reading accepted.",
      "10235.1",
-     "2026-01-15T12:30:00Z"
+     "2026-01-15T12:40:00Z"
     ],
     [
      "10240.0",
      "invalid",
      "The reading exceeds the maximum consumption per hour.",
      "10235.1",
-     "2026-01-15T12:30:00Z"
+     "2026-01-15T12:40:00Z"
     ],
     [
      "10240.0",
      "invalid",
      "The reading exceeds the maximum consumption per hour.",
      "10235.1",
-     "2026-01-15T12:30:00Z"
+     "2026-01-15T12:40:00Z"
     ]
    ],
    "stored": [
     [
      "10234.5",
      "Automatic camera reading",
-     "2026-01-15T12:00:00Z",
-     "2026-01-15T12:05:00Z",
-     2,
-     "p1"
-    ],
-    [
-     "10235.1",
-     "Automatic camera reading",
      "2026-01-15T12:10:00Z",
-     null,
-     null,
-     "p2"
+     "2026-01-15T12:15:00Z",
+     2,
+     "p3"
     ],
     [
      "10235.1",
      "Automatic camera reading",
-     "2026-01-15T12:30:00Z",
+     "2026-01-15T12:20:00Z",
      null,
      null,
-     "p6"
+     "p4"
+    ],
+    [
+     "10235.1",
+     "Automatic camera reading",
+     "2026-01-15T12:40:00Z",
+     null,
+     null,
+     "p8"
     ]
    ],
    "usage": [
     [
-     1768478400,
+     1768479300,
      "0.6"
     ],
     [
@@ -1547,7 +1615,7 @@
      "ai_on_the_ha/m/baseline",
      {
       "value": "10235.1",
-      "baseline_at": "2026-01-15T12:30:00Z"
+      "baseline_at": "2026-01-15T12:40:00Z"
      },
      1,
      true
@@ -1558,94 +1626,96 @@
    "results": [
     [
      "12",
-     "confirmed",
-     "Camera reading accepted.",
+     "invalid",
+     "The reading is unusual. The app checks it with the next photos.",
+     null,
+     null
+    ],
+    [
      "12",
-     "2026-01-15T12:00:00Z"
+     "invalid",
+     "The reading is unusual. The app checks it with the next photos.",
+     null,
+     null
     ],
     [
      "12",
      "confirmed",
      "Camera reading accepted.",
      "12",
-     "2026-01-15T12:05:00Z"
+     "2026-01-15T12:10:00Z"
+    ],
+    [
+     "12",
+     "confirmed",
+     "Camera reading accepted.",
+     "12",
+     "2026-01-15T12:15:00Z"
     ],
     [
      "13",
      "invalid",
      "The reading exceeds the maximum consumption per hour.",
      "12",
-     "2026-01-15T12:05:00Z"
+     "2026-01-15T12:15:00Z"
     ],
     [
      null,
      "unreadable",
      "",
      "12",
-     "2026-01-15T12:05:00Z"
+     "2026-01-15T12:15:00Z"
     ],
     [
      "11",
      "invalid",
      "The reading is below the last valid value.",
      "12",
-     "2026-01-15T12:05:00Z"
+     "2026-01-15T12:15:00Z"
     ],
     [
      "100015",
      "invalid",
      "The reading exceeds the maximum consumption per hour.",
      "12",
-     "2026-01-15T12:05:00Z"
+     "2026-01-15T12:15:00Z"
     ],
     [
      "13",
-     "confirmed",
-     "Camera reading accepted.",
-     "13",
-     "2026-01-15T12:30:00Z"
+     "invalid",
+     "The reading is unusual. The app checks it with the next photos.",
+     "12",
+     "2026-01-15T12:15:00Z"
     ],
     [
      "15",
      "invalid",
      "The reading exceeds the maximum consumption per hour.",
-     "13",
-     "2026-01-15T12:30:00Z"
+     "12",
+     "2026-01-15T12:15:00Z"
     ],
     [
      "15",
      "invalid",
      "The reading exceeds the maximum consumption per hour.",
-     "13",
-     "2026-01-15T12:30:00Z"
+     "12",
+     "2026-01-15T12:15:00Z"
     ]
    ],
    "stored": [
     [
      "12",
      "Automatic camera reading",
-     "2026-01-15T12:00:00Z",
-     "2026-01-15T12:05:00Z",
+     "2026-01-15T12:10:00Z",
+     "2026-01-15T12:15:00Z",
      2,
-     "p1"
-    ],
-    [
-     "13",
-     "Automatic camera reading",
-     "2026-01-15T12:30:00Z",
-     null,
-     null,
-     "p6"
+     "p3"
     ]
    ],
    "usage": [
     [
-     1768478400,
+     1768479300,
      "0"
-    ],
-    [
-     1768480200,
-     "1"
     ]
    ],
    "messages": [
@@ -1674,8 +1744,8 @@
     [
      "ai_on_the_ha/m/baseline",
      {
-      "value": "13",
-      "baseline_at": "2026-01-15T12:30:00Z"
+      "value": "12",
+      "baseline_at": "2026-01-15T12:15:00Z"
      },
      1,
      true

@@ -387,6 +387,8 @@
   "Plausibility check failed.": "読み取りの妥当性チェックに失敗しました。",
   "The last photo could not be read.": "最新の写真が読み取れません。",
   "The photo predates the current reading.": "写真の日付は現在の読み取りより古いです。",
+  "Checking the reading": "読み取り値を確認しています",
+  "The reading is unusual. The app checks it with the next photos.": "通常と異なる読み取り値です。アプリが次の写真で確認します。",
   "The reading is below the last valid value.": "読み取り値は過去の有効値より低いです。",
   "The reading exceeds the maximum consumption per hour.": "読み取り値は1時間あたりの最大消費を超過しています。",
   "Camera reading accepted.": "カメラによる読み取りが承認されました。",

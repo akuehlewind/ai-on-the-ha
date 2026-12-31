@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Le contrôle de cohérence a échoué.",
   "The last photo could not be read.": "Impossible de lire la dernière photo.",
   "The photo predates the current reading.": "La photo est antérieure au relevé actuel.",
+  "Checking the reading": "Vérification du relevé",
+  "The reading is unusual. The app checks it with the next photos.": "Le relevé est inhabituel. L’application le vérifie avec les prochaines photos.",
   "The reading is below the last valid value.": "Le relevé est inférieur à la dernière valeur valide.",
   "The reading exceeds the maximum consumption per hour.": "Le relevé dépasse la consommation horaire maximale.",
   "Camera reading accepted.": "Relevé de la caméra accepté.",

@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Η ένδειξη απέτυχε στον έλεγχο ευλογοφάνειας.",
   "The last photo could not be read.": "Δεν ήταν δυνατή η ανάγνωση του μετρητή από την τελευταία φωτογραφία.",
   "The photo predates the current reading.": "Η φωτογραφία τραβήχτηκε πριν από την τρέχουσα ένδειξη.",
+  "Checking the reading": "Γίνεται έλεγχος της ένδειξης",
+  "The reading is unusual. The app checks it with the next photos.": "Η ένδειξη είναι ασυνήθιστη. Η εφαρμογή την ελέγχει με τις επόμενες φωτογραφίες.",
   "The reading is below the last valid value.": "Η ένδειξη είναι χαμηλότερη από την τελευταία έγκυρη τιμή.",
   "The reading exceeds the maximum consumption per hour.": "Η ένδειξη υπερβαίνει τη μέγιστη ωριαία κατανάλωση.",
   "Camera reading accepted.": "Η ένδειξη της κάμερας έγινε δεκτή.",

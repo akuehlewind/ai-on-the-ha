@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Rimlighetskontrollen misslyckades.",
   "The last photo could not be read.": "Det senaste fotot kunde inte avläsas.",
   "The photo predates the current reading.": "Fotot är äldre än den aktuella avläsningen.",
+  "Checking the reading": "Mätarställningen kontrolleras",
+  "The reading is unusual. The app checks it with the next photos.": "Mätarställningen är ovanlig. Appen kontrollerar den med nästa foton.",
   "The reading is below the last valid value.": "Mätarställningen är lägre än det senaste giltiga värdet.",
   "The reading exceeds the maximum consumption per hour.": "Mätarställningen överskrider gränsen för högsta förbrukning per timme.",
   "Camera reading accepted.": "Kamerans avläsning har godkänts.",

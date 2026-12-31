@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from .store import Store
 
 AUTOMATIC = "Automatic camera reading"
+INITIAL = "Initial reading confirmed during setup"
 QUARTER = 900
 # The charts show hours. A longer pause inside one row could hide an hour without readings.
 LONGEST_PAUSE = 3600
@@ -128,6 +129,8 @@ def add(
     )
     if reset:
         store.db.execute("INSERT INTO reading_resets VALUES(?)", (event,))
+        if reason != AUTOMATIC:
+            store.db.execute("DELETE FROM descents WHERE meter_id=?", (meter_id,))
     store.db.execute(
         "UPDATE meters SET baseline_value=?,baseline_at=? WHERE id=?", (value, at, meter_id)
     )
@@ -221,6 +224,35 @@ def remove(store: Store, meter_id: str, event: str) -> None:
         starts.add(quarter(following["at"]))
     for start in sorted(starts):
         _count_quarter(store, meter_id, start)
+
+
+def sync(store: Store, meter_id: str) -> None:
+    """Let the meter show its newest reading. Called inside the caller's locked transaction."""
+    current = latest(store, meter_id)
+    store.db.execute(
+        "UPDATE meters SET baseline_value=?,baseline_at=? WHERE id=?",
+        (current and current["value"], current and current["last_at"], meter_id),
+    )
+
+
+def revise(store: Store, meter_id: str, event: str, value: str) -> None:
+    """Correct a reading and deliver it again. Called inside the caller's locked transaction."""
+    store.db.execute(
+        "INSERT INTO baseline_history_metadata(event_id,interval_seconds,edited) "
+        "SELECT ?,interval_seconds,1 FROM meters WHERE id=? "
+        "ON CONFLICT(event_id) DO UPDATE SET edited=1",
+        (event, meter_id),
+    )
+    edit(store, meter_id, event, value)
+    store.db.execute("DELETE FROM publications WHERE event_id=?", (event,))
+    sync(store, meter_id)
+
+
+def withdraw(store: Store, meter_id: str, event: str) -> None:
+    """Remove a reading together with its delivery, inside the caller's locked transaction."""
+    store.db.execute("DELETE FROM publications WHERE event_id=?", (event,))
+    remove(store, meter_id, event)
+    sync(store, meter_id)
 
 
 def count_usage(store: Store, meter_id: str, event: str) -> None:

@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Avlesningen besto ikke rimelighetskontrollen.",
   "The last photo could not be read.": "Kunne ikke lese av det siste bildet.",
   "The photo predates the current reading.": "Bildet ble tatt før den gjeldende avlesningen.",
+  "Checking the reading": "Avlesningen kontrolleres",
+  "The reading is unusual. The app checks it with the next photos.": "Avlesningen er uvanlig. Appen kontrollerer den med de neste bildene.",
   "The reading is below the last valid value.": "Avlesningen er lavere enn den siste gyldige verdien.",
   "The reading exceeds the maximum consumption per hour.": "Avlesningen viser et høyere forbruk enn den angitte grensen per time.",
   "Camera reading accepted.": "Kameraavlesningen er godkjent.",

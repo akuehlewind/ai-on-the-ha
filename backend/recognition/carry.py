@@ -59,22 +59,20 @@ def settle_wheels(
     if not possible and not turning:
         # Nothing fits. Keep the reading, so that the reason can be reported.
         return clear
-    fitting = [
-        pair
-        for pair in possible
-        if late is None
-        or all(
-            isinstance(wheels[p], Turn) or wheels[p] == pair[late] // 10**i % 10
-            for i, p in enumerate(places)
-        )
-    ]
-    if previous is not None:
-        # The nearest value has to be the right one, and an unclear wheel needs it close by.
-        nearest = min(possible, key=value, default=None)
-        fitting = [pair for pair in fitting if pair == nearest]
-        if late is None or turning:
-            limit = previous + (unit if turning else unit / 2)
-            fitting = [pair for pair in fitting if value(pair) < limit]
+    nearest = min(possible, key=value, default=None)
+    if previous is not None and nearest and value(nearest) < previous + unit / 2:
+        # The meter simply goes on counting, and every wheel fits to that.
+        fitting = [nearest]
+    else:
+        # After a larger step, only wheels that have clearly stopped or not started yet count.
+        fitting = [
+            pair
+            for pair in possible
+            if late is not None
+            and not turning
+            and all(wheels[p] == pair[late] // 10**i % 10 for i, p in enumerate(places))
+            and (previous is None or pair == nearest)
+        ]
     if len(fitting) != 1:
         return None
     number = finished(fitting[0])

@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Usomaji haukupita ukaguzi wa uhalali.",
   "The last photo could not be read.": "Picha ya mwisho haikuweza kusomwa.",
   "The photo predates the current reading.": "Picha hii ilipigwa kabla ya usomaji wa sasa.",
+  "Checking the reading": "Usomaji unakaguliwa",
+  "The reading is unusual. The app checks it with the next photos.": "Usomaji huu si wa kawaida. Programu inaukagua kwa picha zinazofuata.",
   "The reading is below the last valid value.": "Usomaji huu ni mdogo kuliko thamani halali ya mwisho.",
   "The reading exceeds the maximum consumption per hour.": "Usomaji huu unaonyesha matumizi yanayozidi kiwango cha juu kwa saa.",
   "Camera reading accepted.": "Thamani iliyosomwa na kamera imekubaliwa.",

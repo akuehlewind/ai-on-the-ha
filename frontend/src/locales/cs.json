@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Kontrola věrohodnosti selhala.",
   "The last photo could not be read.": "Poslední snímek se nepodařilo odečíst.",
   "The photo predates the current reading.": "Snímek je starší než aktuální odečet.",
+  "Checking the reading": "Odečet se ověřuje",
+  "The reading is unusual. The app checks it with the next photos.": "Odečet je neobvyklý. Aplikace ho ověří pomocí dalších fotek.",
   "The reading is below the last valid value.": "Odečet je nižší než poslední platná hodnota.",
   "The reading exceeds the maximum consumption per hour.": "Odečet překračuje maximální hodinovou spotřebu.",
   "Camera reading accepted.": "Odečet z kamery byl přijat.",

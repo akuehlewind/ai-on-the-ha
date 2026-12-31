@@ -99,7 +99,7 @@ def scheduled_readings(folder, name, monkeypatch):
     lower = format(Decimal(first) - 1, "f")
     far = format(Decimal(third) + 100_000, "f")
     results = []
-    values = [first, first, second, None, lower, far, second, third, third]
+    values = [first, first, first, first, second, None, lower, far, second, third, third]
     for number, value in enumerate(values):
         ident = f"p{number}"
         store.execute(

@@ -387,6 +387,8 @@
   "Plausibility check failed.": "فشل التحقق من الملاءمة",
   "The last photo could not be read.": "لم يُستطع قراءة الصورة الأخيرة.",
   "The photo predates the current reading.": "تسبق الصورة القراءة الحالية.",
+  "Checking the reading": "جارٍ التحقق من القراءة",
+  "The reading is unusual. The app checks it with the next photos.": "القراءة غير معتادة. يتحقق منها التطبيق بالصور التالية.",
   "The reading is below the last valid value.": "تقل القراءة عن القيمة الصالحة السابقة.",
   "The reading exceeds the maximum consumption per hour.": "تتجاوز القراءة الحالية الحد الأقصى للاستهلاك في الساعة.",
   "Camera reading accepted.": "تم قبول قراءة الكاميرا.",

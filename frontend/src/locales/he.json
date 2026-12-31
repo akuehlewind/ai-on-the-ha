@@ -387,6 +387,8 @@
   "Plausibility check failed.": "בדיקת סבירות הקריאה נכשלה.",
   "The last photo could not be read.": "לא ניתן היה לקרוא את התמונה האחרונה.",
   "The photo predates the current reading.": "התמונה צולמה לפני הקריאה הנוכחית.",
+  "Checking the reading": "הקריאה נבדקת",
+  "The reading is unusual. The app checks it with the next photos.": "הקריאה חריגה. האפליקציה בודקת אותה בעזרת התמונות הבאות.",
   "The reading is below the last valid value.": "הקריאה נמוכה מהערך התקין האחרון.",
   "The reading exceeds the maximum consumption per hour.": "הקריאה חורגת מהצריכה המרבית לשעה.",
   "Camera reading accepted.": "קריאת המצלמה התקבלה.",

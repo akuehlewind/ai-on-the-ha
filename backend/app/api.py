@@ -2668,7 +2668,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     revision,
                     body.confirmed_initial_reading,
                     cap["created_at"],
-                    "Initial reading confirmed during setup",
+                    readings.INITIAL,
                 )
         return {
             "revision": revision,
@@ -3175,17 +3175,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(404, "Reading was not found.")
         return event
 
-    def sync_current_reading(meter_id: str):
-        current = readings.latest(store, meter_id)
-        store.db.execute(
-            "UPDATE meters SET baseline_value=?,baseline_at=? WHERE id=?",
-            (
-                current["value"] if current else None,
-                current["last_at"] if current else None,
-                meter_id,
-            ),
-        )
-
     @app.patch(
         "/api/v1/meters/{meter_id}/baseline-events/{event_id}",
         response_model=BaselineOut,
@@ -3196,15 +3185,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             event = reading_event(meter_id, event_id)
             value = check_value(gauges, item("meters", meter_id, "Meter"), body.value)
             if event["value"] != value:
-                store.db.execute(
-                    "INSERT INTO baseline_history_metadata(event_id,interval_seconds,edited) "
-                    "SELECT ?,interval_seconds,1 FROM meters WHERE id=? "
-                    "ON CONFLICT(event_id) DO UPDATE SET edited=1",
-                    (event_id, meter_id),
-                )
-                readings.edit(store, meter_id, event_id, value)
-                store.db.execute("DELETE FROM publications WHERE event_id=?", (event_id,))
-                sync_current_reading(meter_id)
+                readings.revise(store, meter_id, event_id, value)
                 event["value"] = value
             return event
 
@@ -3217,9 +3198,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with publications.lock, store.lock, store.db:
             reading_event(meter_id, event_id)
             latest = publications.latest(meter_id)
-            store.db.execute("DELETE FROM publications WHERE event_id=?", (event_id,))
-            readings.remove(store, meter_id, event_id)
-            sync_current_reading(meter_id)
+            readings.withdraw(store, meter_id, event_id)
             if latest and latest["id"] == event_id:
                 store.db.execute(
                     "UPDATE publications SET state='pending',attempts=0,retry_at=0,updated_at=? "

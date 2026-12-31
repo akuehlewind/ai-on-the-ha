@@ -582,7 +582,8 @@ def test_other_meters_never_reach_the_gauge_reader(client, monkeypatch):
         "regions": found["regions"],
     }
     assert client.post(water + "/profiles", json=profile).status_code == 201
-    add_photo(client, water, photo, 5, scheduled=True)
+    for minutes in (5, 10, 15):
+        add_photo(client, water, photo, minutes, scheduled=True)
     assert row(client, water)["baseline_value"] == "482.1384"
 
 

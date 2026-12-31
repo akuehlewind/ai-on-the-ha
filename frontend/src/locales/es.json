@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Verificación de plausibilidad fallida",
   "The last photo could not be read.": "La última foto no se pudo leer.",
   "The photo predates the current reading.": "La foto data antes de la lectura actual.",
+  "Checking the reading": "Comprobando la lectura",
+  "The reading is unusual. The app checks it with the next photos.": "La lectura es inusual. La aplicación la comprueba con las próximas fotos.",
   "The reading is below the last valid value.": "La lectura es inferior al último valor válido.",
   "The reading exceeds the maximum consumption per hour.": "La lectura supera el consumo máximo por hora.",
   "Camera reading accepted.": "Lectura de la cámara aceptada.",

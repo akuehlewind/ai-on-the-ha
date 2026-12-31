@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -20,9 +20,8 @@ from backend.recognition.alignment import (
     upright_turn,
 )
 from backend.recognition.analysis import Estimate, Frame, analyze
-from backend.recognition.validation import exceeds_rate
 
-from . import readings
+from . import doubts, readings
 from .imaging import ImageError, decode_jpeg, orient
 from .store import Store, now
 
@@ -296,31 +295,39 @@ class AnalysisStore:
         assert estimate.candidate_value is not None
         candidate = Decimal(estimate.candidate_value)
         if meter["baseline_value"] is not None and meter["baseline_at"]:
-            previous = Decimal(meter["baseline_value"])
             elapsed = frame.captured_at - datetime.fromisoformat(meter["baseline_at"])
-            elapsed_us = (elapsed.days * 86400 + elapsed.seconds) * 1_000_000 + elapsed.microseconds
-            if elapsed_us <= 0:
+            if elapsed <= timedelta():
                 return replace(
                     estimate, status="invalid", reason="The photo predates the current reading."
                 )
-            if candidate < previous:
-                return replace(
-                    estimate, status="invalid", reason="The reading is below the last valid value."
-                )
-            if exceeds_rate(previous, candidate, elapsed_us, Decimal(reading_limit(meter))):
-                return replace(
-                    estimate,
-                    status="invalid",
-                    reason="The reading exceeds the maximum consumption per hour.",
-                )
-
+        at = frame.captured_at.isoformat().replace("+00:00", "Z")
+        limit = Decimal(reading_limit(meter))
+        verdict = doubts.judge(self.store, meter, candidate, at, limit, doubts.face(frame.areas))
+        if verdict == "restart":
+            # Nobody knows what was used in the meantime, so a new series starts here.
+            event = readings.add(
+                self.store,
+                frame.meter_id,
+                estimate.candidate_value,
+                readings.AUTOMATIC,
+                at,
+                reset=True,
+            )
+            self.store.db.execute(
+                "INSERT INTO reading_reviews VALUES(?,?,?,?)",
+                (frame.capture_id, event, frame.revision, estimate.candidate_value),
+            )
+            readings.count_usage(self.store, frame.meter_id, event)
+            return replace(estimate, status="confirmed", reason="Camera reading accepted.")
+        if verdict != "accept":
+            return replace(estimate, status="invalid", reason=verdict)
         readings.record_photo(
             self.store,
             frame.meter_id,
             frame.capture_id,
             frame.revision,
             estimate.candidate_value,
-            frame.captured_at.isoformat().replace("+00:00", "Z"),
+            at,
             readings.AUTOMATIC,
         )
         return replace(estimate, status="confirmed", reason="Camera reading accepted.")

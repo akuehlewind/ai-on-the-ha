@@ -387,6 +387,8 @@
   "Plausibility check failed.": "বাস্তবতা চেক ফেলেছে।",
   "The last photo could not be read.": "শেষ ফোটোটি পড়া যাচ্ছে না।",
   "The photo predates the current reading.": "ফোটোটি বর্তমান রিডিংের আগে থাকে।",
+  "Checking the reading": "রিডিং যাচাই করা হচ্ছে",
+  "The reading is unusual. The app checks it with the next photos.": "রিডিংটি অস্বাভাবিক। অ্যাপ পরের ছবিগুলো দিয়ে এটি যাচাই করছে।",
   "The reading is below the last valid value.": "রিডিংটি শেষ বৈধ মানের নিচে।",
   "The reading exceeds the maximum consumption per hour.": "রিডিংটি ঘন্টায় সর্বোচ্চ ব্যবহারের চেয়ে বেশি।",
   "Camera reading accepted.": "ক্যামেরা রিডিং গ্রহণ করা হয়েছে।",

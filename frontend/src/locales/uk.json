@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Помилка перевірки правдоподібності",
   "The last photo could not be read.": "Остання фотографія не була прочитана.",
   "The photo predates the current reading.": "Фотографія старіша, ніж поточний показник.",
+  "Checking the reading": "Показник перевіряється",
+  "The reading is unusual. The app checks it with the next photos.": "Незвичний показник. Застосунок перевірить його за наступними фотографіями.",
   "The reading is below the last valid value.": "Показник нижчий, ніж останній дійсний.",
   "The reading exceeds the maximum consumption per hour.": "Показник перевищує максимальний рівень споживання за годину.",
   "Camera reading accepted.": "Показник фотографії було підтверджено.",

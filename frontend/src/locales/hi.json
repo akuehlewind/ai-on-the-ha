@@ -387,6 +387,8 @@
   "Plausibility check failed.": "संभावना जांच विफल रही।",
   "The last photo could not be read.": "आखिरी फोटो को पढ़ा नहीं लिया जा सकता था।",
   "The photo predates the current reading.": "फोटो का समय वर्तमान रीडिंग से पहले है।",
+  "Checking the reading": "रीडिंग की जाँच हो रही है",
+  "The reading is unusual. The app checks it with the next photos.": "रीडिंग असामान्य है। ऐप अगली तस्वीरों से इसकी जाँच करता है।",
   "The reading is below the last valid value.": "रीडिंग पिछले मान्य मान के नीचे है।",
   "The reading exceeds the maximum consumption per hour.": "रीडिंग एक घंटे में अधिकतम उपयोग से ऊपर है।",
   "Camera reading accepted.": "कैमरा रीडिंग स्वीकृत कर ली गई।",

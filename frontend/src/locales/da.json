@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Aflæsningen bestod ikke rimelighedskontrollen.",
   "The last photo could not be read.": "Billedet kunne ikke læses.",
   "The photo predates the current reading.": "Billedet er fra før den nuværende aflæsning.",
+  "Checking the reading": "Aflæsningen kontrolleres",
+  "The reading is unusual. The app checks it with the next photos.": "Aflæsningen er usædvanlig. Appen kontrollerer den med de næste billeder.",
   "The reading is below the last valid value.": "Aflæsningen er lavere end den seneste gyldige værdi.",
   "The reading exceeds the maximum consumption per hour.": "Aflæsningen overskrider grænsen for det maksimale forbrug pr. time.",
   "Camera reading accepted.": "Kamera-aflæsning accepteret.",

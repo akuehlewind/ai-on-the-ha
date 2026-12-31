@@ -387,6 +387,8 @@
   "Plausibility check failed.": "合理性檢查失敗。",
   "The last photo could not be read.": "最後一張照片無法讀取。",
   "The photo predates the current reading.": "此照片的時間早於當前讀數。",
+  "Checking the reading": "正在核對讀數",
+  "The reading is unusual. The app checks it with the next photos.": "讀數異常。應用程式會用接下來的照片進行核對。",
   "The reading is below the last valid value.": "讀數低於上次有效值。",
   "The reading exceeds the maximum consumption per hour.": "讀數超過每小時最大耗用量。",
   "Camera reading accepted.": "相機讀取成功。",

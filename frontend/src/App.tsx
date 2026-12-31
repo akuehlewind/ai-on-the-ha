@@ -2857,7 +2857,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     );
   const readingWarning =
     meter?.latest_analysis === "invalid"
-      ? "Plausibility check failed."
+      ? meter.latest_analysis_reason === unusualReading
+        ? "Checking the reading"
+        : "Plausibility check failed."
       : meter?.latest_analysis === "unreadable" ||
           meter?.latest_analysis === "incompatible"
         ? "The last photo could not be read."
@@ -4955,6 +4957,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     </div>
   );
 }
+const unusualReading =
+  "The reading is unusual. The app checks it with the next photos.";
 const CAMERA_OFFLINE =
   "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.";
 function captureFailure(code: string | null) {

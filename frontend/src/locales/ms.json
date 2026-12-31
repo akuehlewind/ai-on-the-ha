@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Bacaan gagal dalam semakan kemunasabahan.",
   "The last photo could not be read.": "Bacaan meter tidak dapat diperoleh daripada foto terakhir.",
   "The photo predates the current reading.": "Foto diambil sebelum bacaan semasa.",
+  "Checking the reading": "Bacaan sedang disemak",
+  "The reading is unusual. The app checks it with the next photos.": "Bacaan ini luar biasa. Aplikasi menyemaknya dengan foto seterusnya.",
   "The reading is below the last valid value.": "Bacaan ini lebih rendah daripada nilai sah terakhir.",
   "The reading exceeds the maximum consumption per hour.": "Bacaan melebihi penggunaan maksimum sejam.",
   "Camera reading accepted.": "Bacaan kamera diterima.",

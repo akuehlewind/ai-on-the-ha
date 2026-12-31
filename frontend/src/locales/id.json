@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Hasil pembacaan tidak lolos pemeriksaan kewajaran.",
   "The last photo could not be read.": "Foto terakhir tidak dapat dibaca.",
   "The photo predates the current reading.": "Foto tersebut lebih awal dari pembacaan saat ini.",
+  "Checking the reading": "Memeriksa hasil pembacaan",
+  "The reading is unusual. The app checks it with the next photos.": "Hasil pembacaan ini tidak biasa. Aplikasi memeriksanya dengan foto-foto berikutnya.",
   "The reading is below the last valid value.": "Hasil pembacaan ini lebih rendah dari nilai valid terakhir.",
   "The reading exceeds the maximum consumption per hour.": "Hasil pembacaan ini melampaui batas pemakaian maksimum per jam.",
   "Camera reading accepted.": "Pembacaan dari kamera diterima.",

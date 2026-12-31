@@ -387,6 +387,8 @@
   "Plausibility check failed.": "அளவீடு எதிர்பார்க்கப்படும் வரம்பில் இல்லை.",
   "The last photo could not be read.": "கடைசிப் படத்திலிருந்து அளவீட்டைப் படிக்க முடியவில்லை.",
   "The photo predates the current reading.": "தற்போதைய அளவீட்டுக்கு முன்பே இந்தப் படம் எடுக்கப்பட்டது.",
+  "Checking the reading": "அளவீடு சரிபார்க்கப்படுகிறது",
+  "The reading is unusual. The app checks it with the next photos.": "இந்த அளவீடு வழக்கத்திற்கு மாறானது. அடுத்த படங்களைக் கொண்டு செயலி இதைச் சரிபார்க்கிறது.",
   "The reading is below the last valid value.": "இந்த அளவீடு கடைசியாகச் செல்லுபடியான மதிப்பைவிடக் குறைவு.",
   "The reading exceeds the maximum consumption per hour.": "அளவீடு ஒரு மணி நேரத்திற்கான அதிகபட்ச நுகர்வை மீறுகிறது.",
   "Camera reading accepted.": "கேமரா அளவீடு ஏற்கப்பட்டது.",

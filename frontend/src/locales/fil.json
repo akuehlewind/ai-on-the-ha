@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Hindi pumasa ang basa sa pagsusuri kung makatwiran ang halaga nito.",
   "The last photo could not be read.": "Hindi mabasa ang metro sa huling larawan.",
   "The photo predates the current reading.": "Nauna ang larawang ito sa kasalukuyang basa.",
+  "Checking the reading": "Sinusuri ang basa",
+  "The reading is unusual. The app checks it with the next photos.": "Hindi karaniwan ang basa. Sinusuri ito ng app gamit ang mga susunod na larawan.",
   "The reading is below the last valid value.": "Mas mababa ang basa kaysa sa huling wastong halaga.",
   "The reading exceeds the maximum consumption per hour.": "Lampas ang basa sa pinakamataas na pinapayagang konsumo kada oras.",
   "Camera reading accepted.": "Tinanggap ang basa ng kamera.",

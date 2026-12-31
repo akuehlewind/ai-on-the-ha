@@ -387,6 +387,8 @@
   "Plausibility check failed.": "De plausibiliteitscontrole is mislukt.",
   "The last photo could not be read.": "De laatste foto kon niet worden gelezen.",
   "The photo predates the current reading.": "De foto is ouder dan de huidige meterstand.",
+  "Checking the reading": "Meterstand wordt gecontroleerd",
+  "The reading is unusual. The app checks it with the next photos.": "De meterstand is ongebruikelijk. De app controleert hem met de volgende foto's.",
   "The reading is below the last valid value.": "De meterstand ligt onder de laatste geldige waarde.",
   "The reading exceeds the maximum consumption per hour.": "De meterstand overschrijdt de grens voor het maximale verbruik per uur.",
   "Camera reading accepted.": "De camera-uitlezing is geaccepteerd.",

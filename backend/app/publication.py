@@ -3,6 +3,7 @@
 import threading
 import time
 from datetime import UTC, datetime
+from decimal import ROUND_UP, Decimal
 
 from . import mqtt
 from .flow import current_flow, supported
@@ -210,6 +211,26 @@ class Publications:
                 else:
                     self.withdrawn.pop(meter["id"], None)
 
+    def next_step(self, ident, target):
+        """Home Assistant takes a drop of more than 10% for a new meter and counts its whole value.
+
+        A corrected reading that is much lower is therefore reached in smaller steps.
+        """
+        descent = self.store.one("SELECT value FROM descents WHERE meter_id=?", (ident,))
+        if not descent:
+            return target
+        step = Decimal(descent["value"]) * Decimal("0.92")
+        step = step.quantize(Decimal(target), ROUND_UP)
+        return target if step <= Decimal(target) else format(step, "f")
+
+    def stepped(self, ident, sent, target):
+        """Remember the step that was sent. Return whether there are more to come."""
+        if sent != target:
+            self.store.execute("UPDATE descents SET value=? WHERE meter_id=?", (sent, ident))
+            return True
+        self.store.execute("DELETE FROM descents WHERE meter_id=?", (ident,))
+        return False
+
     def deliver(self, event):
         with self.lock:
             row = self.store.one(
@@ -225,9 +246,13 @@ class Publications:
             if not row or not self.announce(row):
                 return
             attempts = row.pop("attempts") + 1
+            target = row["baseline_value"]
             try:
+                row["baseline_value"] = self.next_step(row["id"], target)
                 if self.broker.publish(row) is False:
                     raise RuntimeError("MQTT delivery was skipped")
+                if self.stepped(row["id"], row["baseline_value"], target):
+                    return
                 state = "sent"
             except Exception:
                 state = "failed" if attempts >= 6 else "pending"

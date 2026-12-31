@@ -275,6 +275,9 @@ def test_scheduled_readings_keep_the_last_valid_value_and_exclude_corrections(
                     if item["id"] == cap["id"]
                 )
 
+            # Nothing is known yet, so three photos have to agree.
+            for minutes in (-10, -5):
+                assert read_snapshot(reference, minutes)["analysis"] == "invalid"
             assert read_snapshot(reference, 0)["confirmed_value"] == "2"
             rejected = read_snapshot(next_photo, 1)
             assert rejected["analysis"] == "invalid"
@@ -290,6 +293,10 @@ def test_scheduled_readings_keep_the_last_valid_value_and_exclude_corrections(
             )
             assert client.get("/api/v1/meters").json()["items"][0]["baseline_value"] == "2"
 
+            assert read_snapshot(reference, 2)["confirmed_value"] == "2"
+            # Such a large step is only believed after three photos.
+            for minutes in (50, 55):
+                assert read_snapshot(next_photo, minutes)["analysis"] == "invalid"
             assert read_snapshot(next_photo, 60)["confirmed_value"] == "7"
             assert read_snapshot(reference, 61)["analysis"] == "invalid"
             before = client.get("/api/v1/meters").json()["items"][0]

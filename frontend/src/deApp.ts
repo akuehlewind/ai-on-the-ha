@@ -182,6 +182,9 @@ export const deApp: Record<string, string> = {
     "Das letzte Foto konnte nicht abgelesen werden.",
   "The photo predates the current reading.":
     "Das Foto ist älter als der letzte gültige Stand.",
+  "Checking the reading": "Zählerstand wird geprüft",
+  "The reading is unusual. The app checks it with the next photos.":
+    "Der Zählerstand ist ungewöhnlich. Die App prüft ihn mit den nächsten Fotos.",
   "The reading is below the last valid value.":
     "Der abgelesene Stand liegt unter dem letzten gültigen Wert.",
   "The reading exceeds the maximum consumption per hour.":

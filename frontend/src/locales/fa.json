@@ -387,6 +387,8 @@
   "Plausibility check failed.": "مقدار قرائت از بررسی معقول بودن عبور نکرد.",
   "The last photo could not be read.": "خواندن آخرین عکس ممکن نبود.",
   "The photo predates the current reading.": "عکس پیش از قرائت فعلی گرفته شده است.",
+  "Checking the reading": "در حال بررسی قرائت",
+  "The reading is unusual. The app checks it with the next photos.": "این قرائت غیرعادی است. برنامه آن را با عکس‌های بعدی بررسی می‌کند.",
   "The reading is below the last valid value.": "این قرائت از آخرین مقدار معتبر کمتر است.",
   "The reading exceeds the maximum consumption per hour.": "این قرائت از حداکثر مصرف در ساعت فراتر می‌رود.",
   "Camera reading accepted.": "قرائت دوربین پذیرفته شد.",

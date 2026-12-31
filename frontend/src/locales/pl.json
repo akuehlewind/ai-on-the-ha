@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Odczyt nie przeszedł kontroli wiarygodności.",
   "The last photo could not be read.": "Ostatnia fotografia nie została prawidłowo odczytana.",
   "The photo predates the current reading.": "Fotografia jest starsza niż bieżący odczyt.",
+  "Checking the reading": "Sprawdzanie odczytu",
+  "The reading is unusual. The app checks it with the next photos.": "Odczyt jest nietypowy. Aplikacja sprawdzi go na podstawie kolejnych zdjęć.",
   "The reading is below the last valid value.": "Odczyt jest niższy od ostatniej prawidłowej wartości.",
   "The reading exceeds the maximum consumption per hour.": "Odczyt przekracza maksymalne zużycie na godzinę.",
   "Camera reading accepted.": "Odczyt z kamery został zaakceptowany.",

@@ -95,6 +95,8 @@ Scheduled photos get the same help. A photo that is too dark is brightened befor
 
 The last digit wheel of a meter with pointer dials turns while the first pointer goes from 9 to 0. During this time the wheel can be between two digits, or already show the next one. The app then uses the pointers to decide which digit counts. If the wheel, the pointers and the last value do not clearly fit together, it stores no value and waits for the next photo.
 
+An unusual step, for example a whole cubic meter within a few minutes, is not stored right away either. The app shows **Checking the reading** and compares the next photos. If they confirm the step and that much could have been used, it is stored. If the photos show that the last stored value was wrong, the app corrects it and sends the right value to Home Assistant. You do not have to do anything. Values that you entered yourself are never changed. If your photos disagree with such a value, the app follows the photos after three days. After replacing the meter, enter its new value to continue right away.
+
 The camera can sit at any angle. **Reading areas → Detect reading areas again** turns or mirrors the photo until the register is upright, also when the saved areas come from a different photo. Check the result and save or discard it. If you rotate the photo yourself, your rotation is used. Every dial must be completely visible. If one is cut off at the edge, the decimal places can be wrong.
 
 Once detected reading areas are saved, every new photo is aligned with the saved one. You don't have to set up the meter again if the camera is turned or removed and put back, as long as the whole register is visible. If a photo cannot be aligned, no reading is recorded from it.

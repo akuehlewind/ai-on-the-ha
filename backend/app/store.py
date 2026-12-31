@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import readings
+from . import doubts, readings
 from .recovery import snapshot_db
 
 SCHEMA_VERSION = 22
@@ -261,6 +261,7 @@ class Store:
                     VALUES(2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
                 """
                 + readings.SCHEMA
+                + doubts.SCHEMA
             )
             columns = {row[1] for row in self.db.execute("PRAGMA table_info(profile_orientation)")}
             for name in ("flip_horizontal", "flip_vertical", "auto_register"):

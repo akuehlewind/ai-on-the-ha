@@ -387,6 +387,8 @@
   "Plausibility check failed.": "ค่าที่อ่านได้ไม่ผ่านการตรวจสอบความสมเหตุสมผล",
   "The last photo could not be read.": "ไม่สามารถอ่านภาพที่แล้วได้",
   "The photo predates the current reading.": "ภาพดังกล่าวเกิดก่อนการอ่านปัจจุบัน",
+  "Checking the reading": "กำลังตรวจสอบค่าที่อ่านได้",
+  "The reading is unusual. The app checks it with the next photos.": "ค่าที่อ่านได้ผิดปกติ แอปจะตรวจสอบด้วยภาพถัดไป",
   "The reading is below the last valid value.": "ค่าที่อ่านได้ต่ำกว่าค่าล่าสุดที่ผ่านการตรวจสอบ",
   "The reading exceeds the maximum consumption per hour.": "ค่าที่อ่านได้บ่งชี้ว่าอัตราการใช้สูงเกินขีดจำกัดต่อชั่วโมง",
   "Camera reading accepted.": "ได้รับการอ่านจากกล้อง",

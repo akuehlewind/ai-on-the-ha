@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Chỉ số không vượt qua bước kiểm tra tính hợp lý.",
   "The last photo could not be read.": "Không thể đọc được ảnh chụp.",
   "The photo predates the current reading.": "Ảnh chụp trước thời điểm đọc hiện tại.",
+  "Checking the reading": "Đang kiểm tra chỉ số",
+  "The reading is unusual. The app checks it with the next photos.": "Chỉ số này bất thường. Ứng dụng sẽ kiểm tra bằng các ảnh tiếp theo.",
   "The reading is below the last valid value.": "Chỉ số này thấp hơn chỉ số hợp lệ gần nhất.",
   "The reading exceeds the maximum consumption per hour.": "Chỉ số này cho thấy mức tiêu thụ vượt giới hạn tối đa mỗi giờ.",
   "Camera reading accepted.": "Đã xác nhận đọc bằng máy ảnh.",

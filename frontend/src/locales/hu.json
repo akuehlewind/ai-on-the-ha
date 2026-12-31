@@ -387,6 +387,8 @@
   "Plausibility check failed.": "A mérőállás nem felelt meg az ésszerűségi ellenőrzésen.",
   "The last photo could not be read.": "Az utolsó fényképet nem sikerült leolvasni.",
   "The photo predates the current reading.": "A fénykép a jelenlegi leolvasás előtt készült.",
+  "Checking the reading": "A mérőállás ellenőrzése folyamatban",
+  "The reading is unusual. The app checks it with the next photos.": "A mérőállás szokatlan. Az alkalmazás a következő fotókkal ellenőrzi.",
   "The reading is below the last valid value.": "A mérőállás kisebb az utolsó érvényes értéknél.",
   "The reading exceeds the maximum consumption per hour.": "A leolvasott érték alapján a fogyasztás meghaladja az óránkénti határértéket.",
   "Camera reading accepted.": "A kamerával leolvasott mérőállás elfogadva.",

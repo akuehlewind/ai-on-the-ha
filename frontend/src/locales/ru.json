@@ -387,6 +387,8 @@
   "Plausibility check failed.": "Проверка достоверности не пройдена.",
   "The last photo could not be read.": "Последняя фотография не была прочитана.",
   "The photo predates the current reading.": "Фотография старше текущего показания.",
+  "Checking the reading": "Показания проверяются",
+  "The reading is unusual. The app checks it with the next photos.": "Необычные показания. Приложение проверит их по следующим фотографиям.",
   "The reading is below the last valid value.": "Показания ниже последнего достоверного значения.",
   "The reading exceeds the maximum consumption per hour.": "Показания превышают максимальное потребление в час.",
   "Camera reading accepted.": "Показания с камеры приняты.",

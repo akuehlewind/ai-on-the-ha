@@ -387,6 +387,8 @@
   "Plausibility check failed.": "타당성 검사가 실패했습니다.",
   "The last photo could not be read.": "최근 사진을 판독할 수 없습니다.",
   "The photo predates the current reading.": "사진이 현재 검침값보다 더 오래 전입니다.",
+  "Checking the reading": "검침값 확인 중",
+  "The reading is unusual. The app checks it with the next photos.": "평소와 다른 검침값입니다. 앱이 다음 사진으로 확인합니다.",
   "The reading is below the last valid value.": "검침값이 이전 유효 값보다 낮습니다.",
   "The reading exceeds the maximum consumption per hour.": "검침값이 1시간당 최대 소비를 초과했습니다.",
   "Camera reading accepted.": "카메라 검침값이 수용되었습니다.",
