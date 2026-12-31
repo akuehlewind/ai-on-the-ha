@@ -36,6 +36,9 @@ def find_outline(image: Image.Image, areas: Sequence[Area]) -> Box | None:
     )
     (mid_x, mid_y), inner = cv2.minEnclosingCircle(points)
     outer = min(max(size) * 0.75, inner * 3.2)
+    if outer - inner * 0.9 < 10:
+        # No room around the areas, or areas too small to measure a rim.
+        return None
     angles = np.radians(np.arange(0, 360, 4))
     cosine, sine = np.cos(angles), np.sin(angles)
 

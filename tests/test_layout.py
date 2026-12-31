@@ -259,6 +259,11 @@ def test_finds_the_round_outline_of_the_meter(rotation):
         assert abs(left - 260) < 30 and abs(top - 110) < 30
 
 
+@pytest.mark.parametrize("area", [(0, 0, 1200, 900), (600, 450, 1, 1)])
+def test_reports_no_outline_without_room_for_a_rim(area):
+    assert find_outline(meter_face(), [Area("a", "", *area, "digit", 0)]) is None
+
+
 def test_reports_no_outline_without_a_round_rim():
     plain = Image.new("RGB", (1200, 900), (120, 125, 130))
     assert find_outline(plain, [Area("a", "", 415, 270, 290, 60, "digit", 0)]) is None
