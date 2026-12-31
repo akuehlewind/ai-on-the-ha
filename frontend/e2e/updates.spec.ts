@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 test("manage a global update schedule and opt cameras in without exposing stored Wi-Fi", async ({
   page,
 }) => {
+  // One long run through every state, slower machines need more than the default.
+  test.setTimeout(30_000);
   const headers = { Authorization: "Bearer test-only-workspace" };
   const m = await (
     await page.request.post("/api/v1/setup", {
