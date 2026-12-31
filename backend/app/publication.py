@@ -219,9 +219,10 @@ class Publications:
         descent = self.store.one("SELECT value FROM descents WHERE meter_id=?", (ident,))
         if not descent:
             return target
-        step = Decimal(descent["value"]) * Decimal("0.92")
-        step = step.quantize(Decimal(target), ROUND_UP)
-        return target if step <= Decimal(target) else format(step, "f")
+        last = Decimal(descent["value"])
+        step = (last * Decimal("0.92")).quantize(Decimal(target), ROUND_UP)
+        # A very small value cannot become lower by less than 10%.
+        return format(step, "f") if Decimal(target) < step < last else target
 
     def stepped(self, ident, sent, target):
         """Remember the step that was sent. Return whether there are more to come."""

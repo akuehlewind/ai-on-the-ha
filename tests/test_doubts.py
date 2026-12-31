@@ -269,3 +269,15 @@ def test_home_assistant_never_takes_a_correction_for_a_new_meter(meter):
     with meter.store.db:
         readings.add(meter.store, "m", "2.5000", "New meter", "2026-03-02T08:00:00Z", reset=True)
     assert deliver(meter, broker, 1)[-1] == Decimal("2.5000")
+
+
+@pytest.mark.parametrize("wrong,right", (("12", "3"), ("0.0007", "0.0002")))
+def test_a_correction_of_a_small_value_arrives(meter, wrong, right):
+    """So few steps are left that a smaller part of the value rounds to the same number."""
+    with meter.store.db:
+        readings.add(meter.store, "m", right, readings.AUTOMATIC, "2026-03-02T06:05:00Z")
+        meter.store.db.execute("INSERT INTO descents VALUES('m',?)", (wrong,))
+    sent = deliver(meter, Broker())
+    assert sent[-1] == Decimal(right)
+    assert len(sent) == len(set(sent))
+    assert not meter.store.rows("SELECT * FROM descents")
