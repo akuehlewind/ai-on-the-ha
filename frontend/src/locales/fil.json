@@ -379,6 +379,8 @@
   "Valid readings": "Mga wastong basa",
   "Last valid reading": "Huling wastong basa",
   "Current flow": "Kasalukuyang daloy",
+  "Flow": "Daloy",
+  "Highest value {value} at {time}": "Pinakamataas na halaga {value} noong {time}",
   "Average over {duration}": "Average sa loob ng {duration}",
   "No valid reading yet": "Wala pang wastong basa",
   "Plausibility check failed.": "Hindi pumasa ang basa sa pagsusuri kung makatwiran ang halaga nito.",

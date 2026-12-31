@@ -379,6 +379,8 @@
   "Valid readings": "செல்லுபடியாகும் அளவீடுகள்",
   "Last valid reading": "கடைசியாகச் செல்லுபடியான அளவீடு",
   "Current flow": "தற்போதைய ஓட்டம்",
+  "Flow": "ஓட்டம்",
+  "Highest value {value} at {time}": "அதிகபட்ச மதிப்பு {value}, நேரம் {time}",
   "Average over {duration}": "சராசரி காலம்: {duration}",
   "No valid reading yet": "இதுவரை செல்லுபடியாகும் அளவீடு இல்லை",
   "Plausibility check failed.": "அளவீடு எதிர்பார்க்கப்படும் வரம்பில் இல்லை.",

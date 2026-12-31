@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FlowChart, flowLabelRoom, showsFlow } from "./FlowChart";
 import { MeasurementChart } from "./MeasurementChart";
 import { ReadingHistory } from "./ReadingHistory";
 import { PhotoTimestamp } from "./PhotoTimestamp";
@@ -314,6 +315,11 @@ export function Consumption({
           period={selection.period}
           load={api}
           readingVersion={readingVersion}
+          labelRoom={
+            selection.period === "day" && showsFlow(meter.quantity)
+              ? flowLabelRoom
+              : 0
+          }
           heading={
             <h2>
               {isGauge
@@ -326,6 +332,14 @@ export function Consumption({
         >
           <UsagePeriodControls {...selection} />
         </Chart>
+        {selection.period === "day" && showsFlow(meter.quantity) && (
+          <FlowChart
+            meter={meter}
+            query={selection.query}
+            load={api}
+            readingVersion={readingVersion}
+          />
+        )}
       </section>
       <aside className="right-stack">
         <section className="panel current-reading">

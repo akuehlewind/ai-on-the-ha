@@ -379,6 +379,8 @@
   "Valid readings": "درست ریڈنگز",
   "Last valid reading": "آخری درست ریڈنگ",
   "Current flow": "موجودہ بہاؤ",
+  "Flow": "بہاؤ",
+  "Highest value {value} at {time}": "سب سے زیادہ قدر {value}، وقت {time}",
   "Average over {duration}": "اوسط دورانیہ: {duration}",
   "No valid reading yet": "ابھی تک کوئی درست ریڈنگ نہیں ہے",
   "Plausibility check failed.": "درستی کا جانچ گھڑ گیا۔",

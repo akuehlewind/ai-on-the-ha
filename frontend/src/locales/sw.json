@@ -379,6 +379,8 @@
   "Valid readings": "Masomo halali",
   "Last valid reading": "Thamani halali ya mwisho",
   "Current flow": "Mtiririko wa sasa",
+  "Flow": "Mtiririko",
+  "Highest value {value} at {time}": "Thamani ya juu zaidi {value} saa {time}",
   "Average over {duration}": "Wastani wa {duration}",
   "No valid reading yet": "Bado hakuna usomaji halali",
   "Plausibility check failed.": "Usomaji haukupita ukaguzi wa uhalali.",

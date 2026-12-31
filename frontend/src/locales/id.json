@@ -379,6 +379,8 @@
   "Valid readings": "Pembacaan valid",
   "Last valid reading": "Pembacaan valid terakhir",
   "Current flow": "Aliran saat ini",
+  "Flow": "Aliran",
+  "Highest value {value} at {time}": "Nilai tertinggi {value} pada {time}",
   "Average over {duration}": "Rata-rata selama {duration}",
   "No valid reading yet": "Belum ada hasil pembacaan yang valid",
   "Plausibility check failed.": "Hasil pembacaan tidak lolos pemeriksaan kewajaran.",

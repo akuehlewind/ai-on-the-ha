@@ -379,6 +379,8 @@
   "Valid readings": "유효 검침값",
   "Last valid reading": "최근 유효 검침값",
   "Current flow": "현재 유량",
+  "Flow": "유량",
+  "Highest value {value} at {time}": "최고값 {value} ({time})",
   "Average over {duration}": "{duration} 평균",
   "No valid reading yet": "아직 유효한 검침값이 없습니다",
   "Plausibility check failed.": "타당성 검사가 실패했습니다.",

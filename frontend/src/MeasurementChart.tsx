@@ -211,6 +211,7 @@ export function MeasurementChart({
   heading: ReactNode;
   children?: ReactNode;
   readingVersion?: number;
+  labelRoom?: number;
 }) {
   const { data, error } = useLiveData(
     useCallback(

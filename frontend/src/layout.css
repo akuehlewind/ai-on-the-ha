@@ -691,6 +691,86 @@ button.card-action:focus-visible,
   border-radius: 50%;
   background: var(--chart-fill);
 }
+.labeled-plot {
+  margin-inline-start: calc(var(--label-length) * 0.56em + 6px);
+}
+.labeled-plot :is(.bars, .course-lines) {
+  position: relative;
+  background: none;
+}
+.chart-lines {
+  position: absolute;
+  inset: 0;
+  border-bottom: 1px solid var(--line);
+  pointer-events: none;
+}
+.chart-lines span {
+  position: absolute;
+  inset-inline: 0;
+  border-bottom: 1px solid var(--line);
+}
+.chart-lines small {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 100%;
+  margin-inline-end: 6px;
+  translate: 0 -50%;
+  font-size: 12px;
+  line-height: 12px;
+  white-space: nowrap;
+}
+.labeled-plot .bars button,
+.labeled-plot .course-lines svg {
+  position: relative;
+}
+.flow-chart {
+  margin-top: 14px;
+}
+.usage-card .flow-chart header {
+  display: flex;
+  justify-content: space-between;
+  /* The highest value moves below a long heading. */
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.flow-chart h3 {
+  flex: none;
+  margin: 0;
+  font-size: 18px;
+}
+.flow-chart .compact-plot {
+  margin-top: 14px;
+}
+.flow-highest {
+  color: var(--muted);
+  font-size: 13px;
+}
+.flow-chart :is(.course-lines, .placeholder-bars) {
+  height: 115px;
+}
+.flow-chart .axis {
+  margin-top: 12px;
+}
+.flow-chart .course-lines polyline {
+  stroke-width: 1.5px;
+  stroke-linejoin: miter;
+}
+.flow-chart .course-lines polygon {
+  opacity: 0.3;
+}
+.flow-chart .course-lines svg {
+  /* The line at zero must not be cut in half. */
+  overflow: visible;
+}
+.flow-highest b {
+  color: var(--navy);
+}
+.flow-chart .course-lines svg:dir(rtl) {
+  transform: scaleX(-1);
+}
+.flow-chart .course-lines i:dir(rtl) {
+  translate: 50% -50%;
+}
 .usage-placeholder {
   position: relative;
   margin-top: 20px;

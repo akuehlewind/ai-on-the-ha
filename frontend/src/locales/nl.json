@@ -379,6 +379,8 @@
   "Valid readings": "Geldige meterstanden",
   "Last valid reading": "Laatste geldige meterstand",
   "Current flow": "Huidige doorstroming",
+  "Flow": "Doorstroming",
+  "Highest value {value} at {time}": "Hoogste waarde {value} om {time}",
   "Average over {duration}": "Gemiddelde over {duration}",
   "No valid reading yet": "Nog geen geldige meterstand",
   "Plausibility check failed.": "De plausibiliteitscontrole is mislukt.",

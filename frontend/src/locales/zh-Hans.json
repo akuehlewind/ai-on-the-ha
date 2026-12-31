@@ -379,6 +379,8 @@
   "Valid readings": "有效读数",
   "Last valid reading": "最近一次有效读数",
   "Current flow": "当前流量",
+  "Flow": "流量",
+  "Highest value {value} at {time}": "最高值 {value}({time})",
   "Average over {duration}": "{duration}平均值",
   "No valid reading yet": "尚无有效读数",
   "Plausibility check failed.": "合理性检查失败。",

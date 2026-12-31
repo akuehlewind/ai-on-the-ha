@@ -379,6 +379,8 @@
   "Valid readings": "Έγκυρες ενδείξεις",
   "Last valid reading": "Τελευταία έγκυρη ένδειξη",
   "Current flow": "Τρέχουσα ροή",
+  "Flow": "Ροή",
+  "Highest value {value} at {time}": "Υψηλότερη τιμή {value} στις {time}",
   "Average over {duration}": "Μέσος όρος: {duration}",
   "No valid reading yet": "Δεν υπάρχει ακόμη έγκυρη ένδειξη",
   "Plausibility check failed.": "Η ένδειξη απέτυχε στον έλεγχο ευλογοφάνειας.",

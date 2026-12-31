@@ -379,6 +379,8 @@
   "Valid readings": "קריאות תקינות",
   "Last valid reading": "הקריאה התקינה האחרונה",
   "Current flow": "ספיקה נוכחית",
+  "Flow": "ספיקה",
+  "Highest value {value} at {time}": "הערך הגבוה ביותר {value} בשעה {time}",
   "Average over {duration}": "ממוצע: {duration}",
   "No valid reading yet": "עדיין אין קריאה תקינה",
   "Plausibility check failed.": "בדיקת סבירות הקריאה נכשלה.",

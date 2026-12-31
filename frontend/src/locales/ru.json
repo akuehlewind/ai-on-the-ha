@@ -379,6 +379,8 @@
   "Valid readings": "Достоверные показания",
   "Last valid reading": "Последнее достоверное показание",
   "Current flow": "Текущий расход",
+  "Flow": "Расход",
+  "Highest value {value} at {time}": "Максимум {value} в {time}",
   "Average over {duration}": "Среднее за период: {duration}",
   "No valid reading yet": "Достоверных показаний ещё нет",
   "Plausibility check failed.": "Проверка достоверности не пройдена.",

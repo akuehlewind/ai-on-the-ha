@@ -379,6 +379,8 @@
   "Valid readings": "Lecturas válidas",
   "Last valid reading": "Última lectura válida",
   "Current flow": "Caudal actual",
+  "Flow": "Caudal",
+  "Highest value {value} at {time}": "Valor máximo: {value} a las {time}",
   "Average over {duration}": "Promedio de {duration}",
   "No valid reading yet": "Aún no hay lectura válida",
   "Plausibility check failed.": "Verificación de plausibilidad fallida",

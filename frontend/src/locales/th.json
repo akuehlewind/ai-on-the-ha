@@ -379,6 +379,8 @@
   "Valid readings": "ค่าที่อ่านได้ที่ถูกต้อง",
   "Last valid reading": "ค่าที่อ่านได้ล่าสุดที่ถูกต้อง",
   "Current flow": "อัตราการไหลปัจจุบัน",
+  "Flow": "อัตราการไหล",
+  "Highest value {value} at {time}": "ค่าสูงสุด {value} เวลา {time}",
   "Average over {duration}": "ค่าเฉลี่ยในช่วง {duration}",
   "No valid reading yet": "ยังไม่มีค่าที่อ่านได้ที่ผ่านการตรวจสอบ",
   "Plausibility check failed.": "ค่าที่อ่านได้ไม่ผ่านการตรวจสอบความสมเหตุสมผล",

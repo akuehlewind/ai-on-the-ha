@@ -172,6 +172,8 @@ export const deApp: Record<string, string> = {
   "Valid readings": "Gültige Zählerstände",
   "Last valid reading": "Letzter gültiger Zählerstand",
   "Current flow": "Aktueller Durchfluss",
+  Flow: "Durchfluss",
+  "Highest value {value} at {time}": "Höchster Wert {value} um {time}",
   "Average over {duration}": "Durchschnitt über {duration}",
   "No valid reading yet": "Noch kein gültiger Zählerstand",
   "Plausibility check failed.": "Plausibilitätsprüfung fehlgeschlagen.",

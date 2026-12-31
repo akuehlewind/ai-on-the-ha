@@ -379,6 +379,8 @@
   "Valid readings": "Relevés valides",
   "Last valid reading": "Dernier relevé valide",
   "Current flow": "Débit actuel",
+  "Flow": "Débit",
+  "Highest value {value} at {time}": "Valeur maximale {value} à {time}",
   "Average over {duration}": "Moyenne sur {duration}",
   "No valid reading yet": "Aucun relevé valide pour le moment",
   "Plausibility check failed.": "Le contrôle de cohérence a échoué.",

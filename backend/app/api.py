@@ -48,6 +48,7 @@ from .builds import FIRMWARE_VERSION, Builds, BuildStatus, Network, hostname, ne
 from .config import Settings
 from .firmware_entities import CameraFirmware, FirmwareEntities
 from .flow import Flow, current_flow
+from .flow_course import FlowCourse, flow_course
 from .gauge_api import UNITS as GAUGE_UNITS
 from .gauge_api import check_value, gauge_routes
 from .gauges import GaugeStore
@@ -3192,6 +3193,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
         return Response(status_code=204)
 
+    def chosen_period(period: UsagePeriod, on: date | None, zone: str) -> list[int]:
+        try:
+            local_zone = ZoneInfo(zone)
+            anchor = on or datetime.now(local_zone).date()
+            if not 1970 <= anchor.year <= 9998:
+                raise ValueError("Invalid calendar year")
+            return calendar_boundaries(anchor, period, local_zone)
+        except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
+            raise HTTPException(422, "Choose a valid date and time zone.") from exc
+
     @app.get("/api/v1/meters/{meter_id}/usage", dependencies=[Depends(auth)])
     def usage(
         meter_id: str,
@@ -3200,19 +3211,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         zone: str = "UTC",
     ) -> Usage:
         require_counter(meter_id)
-        try:
-            local_zone = ZoneInfo(zone)
-            anchor = on or datetime.now(local_zone).date()
-            if not 1970 <= anchor.year <= 9998:
-                raise ValueError("Invalid calendar year")
-            boundaries = calendar_boundaries(anchor, period, local_zone)
-        except (ValueError, ZoneInfoNotFoundError, OverflowError) as exc:
-            raise HTTPException(422, "Choose a valid date and time zone.") from exc
+        boundaries = chosen_period(period, on, zone)
         quarters = store.rows(
             "SELECT start,amount FROM usage_quarters WHERE meter_id=? AND start>=? AND start<?",
             (meter_id, boundaries[0], boundaries[-1]),
         )
         return summarize(quarters, boundaries)
+
+    @app.get("/api/v1/meters/{meter_id}/flow", dependencies=[Depends(auth)])
+    def flow_of_a_day(meter_id: str, on: date | None = None, zone: str = "UTC") -> FlowCourse:
+        require_counter(meter_id)
+        boundaries = chosen_period("day", on, zone)
+        quantity = item("meters", meter_id, "Meter")["quantity"]
+        return flow_course(store, meter_id, quantity, boundaries[0], boundaries[-1])
 
     async def worker() -> None:
         while not stop.is_set():

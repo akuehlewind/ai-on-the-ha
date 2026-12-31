@@ -379,6 +379,8 @@
   "Valid readings": "Citiri valide",
   "Last valid reading": "Ultimul index valid",
   "Current flow": "Debit actual",
+  "Flow": "Debit",
+  "Highest value {value} at {time}": "Valoarea maximă {value} la {time}",
   "Average over {duration}": "Media pe {duration}",
   "No valid reading yet": "Nu există încă nicio citire validă",
   "Plausibility check failed.": "Verificarea plauzibilității a eșuat.",

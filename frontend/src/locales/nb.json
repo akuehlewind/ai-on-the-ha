@@ -379,6 +379,8 @@
   "Valid readings": "Gyldige avlesninger",
   "Last valid reading": "Siste gyldige avlesning",
   "Current flow": "Gjeldende gjennomstrømning",
+  "Flow": "Gjennomstrømning",
+  "Highest value {value} at {time}": "Høyeste verdi {value} kl. {time}",
   "Average over {duration}": "Gjennomsnitt over {duration}",
   "No valid reading yet": "Ingen gyldig avlesning ennå",
   "Plausibility check failed.": "Avlesningen besto ikke rimelighetskontrollen.",

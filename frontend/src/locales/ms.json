@@ -379,6 +379,8 @@
   "Valid readings": "Bacaan yang sah",
   "Last valid reading": "Bacaan sah terakhir",
   "Current flow": "Aliran semasa",
+  "Flow": "Aliran",
+  "Highest value {value} at {time}": "Nilai tertinggi {value} pada {time}",
   "Average over {duration}": "Purata selama {duration}",
   "No valid reading yet": "Belum ada bacaan yang sah",
   "Plausibility check failed.": "Bacaan gagal dalam semakan kemunasabahan.",

@@ -123,6 +123,7 @@ Water and gas meters have a second sensor for the current flow, with its own top
 
 The flow is also unknown until two photos were read, after a reading was corrected by hand, while automatic reading is off and if more than two photos in a row are missing.
 
+The day view on the meter page shows the flow over the day below the consumption. Each value is the average between two photos. The chart shows the highest of them for every five minutes, so that a short peak stays visible, although it can look wider than it was. The line has a gap where photos are missing and the reading rose by more than one step of the last digit, because the time at which it was used is then unknown. The consumption still counts the whole amount at the later reading. The app keeps the highest flow of every quarter of an hour when it deletes single readings after 30 days.
 
 ## Diagnose a slow test photo
 

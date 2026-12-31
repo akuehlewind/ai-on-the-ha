@@ -379,6 +379,8 @@
   "Valid readings": "Các chỉ số hợp lệ",
   "Last valid reading": "Chỉ số hợp lệ gần nhất",
   "Current flow": "Lưu lượng hiện tại",
+  "Flow": "Lưu lượng",
+  "Highest value {value} at {time}": "Giá trị cao nhất {value} lúc {time}",
   "Average over {duration}": "Trung bình trong {duration}",
   "No valid reading yet": "Chưa có chỉ số hợp lệ",
   "Plausibility check failed.": "Chỉ số không vượt qua bước kiểm tra tính hợp lý.",

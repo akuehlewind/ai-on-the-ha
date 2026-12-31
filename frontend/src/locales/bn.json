@@ -379,6 +379,8 @@
   "Valid readings": "বৈধ রিডিং",
   "Last valid reading": "সর্বশেষ বৈধ রিডিং",
   "Current flow": "বর্তমান প্রবাহ",
+  "Flow": "প্রবাহ",
+  "Highest value {value} at {time}": "সর্বোচ্চ মান {value}, সময় {time}",
   "Average over {duration}": "গড়: {duration}",
   "No valid reading yet": "এখনও কোনো বৈধ রিডিং নেই",
   "Plausibility check failed.": "বাস্তবতা চেক ফেলেছে।",

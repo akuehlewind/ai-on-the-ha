@@ -7,6 +7,7 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { BusyStatus } from "./BusyStatus";
 import { OverviewDatePicker, usageCalendarLocale } from "./OverviewDatePicker";
+import { ChartLines, LabeledPlot, chartLines } from "./ChartLines";
 import { liters, locale, reading, t } from "./i18n";
 import { useLiveData } from "./useLiveData";
 import type { components } from "./generated-api";
@@ -138,12 +139,14 @@ function Bars({
   unit,
   showLiters,
   compact = false,
+  labelRoom,
 }: {
   data: Usage;
   period: Period;
   unit: string;
   showLiters: boolean;
   compact?: boolean;
+  labelRoom?: number;
 }) {
   const [hovered, setHovered] = useState<number>();
   const [focused, setFocused] = useState<number>();
@@ -151,6 +154,9 @@ function Bars({
   const max = Math.max(
     ...data.buckets.map((bucket) => Number(bucket.amount ?? 0)),
   );
+  // Small amounts of water are easier to picture in liters.
+  const lines =
+    showLiters && max < 1 ? chartLines(max * 1000, "L") : chartLines(max, unit);
   const hour = new Intl.DateTimeFormat(locale, {
     hour: "2-digit",
     minute: "2-digit",
@@ -191,7 +197,11 @@ function Bars({
     return label + " · " + amount;
   }
   return (
-    <div className={compact ? "plot compact-plot" : "plot"}>
+    <LabeledPlot
+      lines={lines}
+      room={labelRoom}
+      className={compact ? "compact-plot" : ""}
+    >
       <div
         className="plot-top"
         aria-live="polite"
@@ -210,6 +220,7 @@ function Bars({
             : t("Select a bar to see its time and consumption.")}
       </div>
       <div className="bars">
+        <ChartLines lines={lines} />
         {data.buckets.map((b, i) => (
           <button
             key={i}
@@ -263,7 +274,7 @@ function Bars({
       <small className={compact ? "sr-only" : undefined}>
         {t("Each change counts at the later reading. A dash means no data.")}
       </small>
-    </div>
+    </LabeledPlot>
   );
 }
 
@@ -275,6 +286,7 @@ export function UsageChart({
   heading,
   children,
   readingVersion,
+  labelRoom,
 }: {
   meter: Meter;
   query: string;
@@ -283,6 +295,7 @@ export function UsageChart({
   heading: ReactNode;
   children?: ReactNode;
   readingVersion?: number;
+  labelRoom?: number;
 }) {
   const { data: usage, error } = useLiveData(
     useCallback(
@@ -318,6 +331,7 @@ export function UsageChart({
           unit={meter.unit}
           showLiters={showLiters}
           compact
+          labelRoom={labelRoom}
         />
       ) : (
         <div className="usage-placeholder">

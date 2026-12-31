@@ -379,6 +379,8 @@
   "Valid readings": "قرائت‌های معتبر",
   "Last valid reading": "آخرین قرائت معتبر",
   "Current flow": "جریان فعلی",
+  "Flow": "جریان",
+  "Highest value {value} at {time}": "بیشترین مقدار {value} در ساعت {time}",
   "Average over {duration}": "میانگین در {duration}",
   "No valid reading yet": "هنوز قرائت معتبری ثبت نشده است",
   "Plausibility check failed.": "مقدار قرائت از بررسی معقول بودن عبور نکرد.",

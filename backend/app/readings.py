@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
-from .flow import expires_after
+from .flow import course, expires_after, supported
 
 if TYPE_CHECKING:
     from .store import Store
@@ -49,6 +49,14 @@ SCHEMA = """
     ) WITHOUT ROWID;
     INSERT OR IGNORE INTO schema_migrations
         VALUES(21, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
+    -- The highest flow of forgotten readings and when it was measured.
+    CREATE TABLE IF NOT EXISTS flow_quarters(
+        meter_id TEXT NOT NULL REFERENCES meters(id) ON DELETE CASCADE,
+        start INTEGER NOT NULL, value TEXT NOT NULL, at INTEGER NOT NULL,
+        PRIMARY KEY(meter_id, start)
+    ) WITHOUT ROWID;
+    INSERT OR IGNORE INTO schema_migrations
+        VALUES(22, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
 """
 
 # A photo confirmed by hand counts when it was taken, not when it was confirmed. There are
@@ -311,10 +319,10 @@ def forget_old(store: Store, now: int) -> None:
     with store.lock, store.db:
         store.db.execute("BEGIN IMMEDIATE")
         for meter in store.rows("SELECT id,quantity FROM meters"):
-            _forget_old(store, meter["id"], meter["quantity"] == "gauge", now)
+            _forget_old(store, meter["id"], meter["quantity"], now)
 
 
-def _forget_old(store: Store, meter_id: str, gauge: bool, now: int) -> None:
+def _forget_old(store: Store, meter_id: str, quantity: str, now: int) -> None:
     newest = latest(store, meter_id)
     if not newest:
         return
@@ -331,8 +339,11 @@ def _forget_old(store: Store, meter_id: str, gauge: bool, now: int) -> None:
     old = sorted(_readings(store, meter_id, "at<:first", first=stamp(first)), key=_position)
     if not old:
         return
-    if gauge:
+    if quantity == "gauge":
         _keep_course(store, meter_id, old)
+    elif supported(quantity):
+        # The next reading ends the flow after the last forgotten one.
+        _keep_flow(store, meter_id, seconds(old[0]["at"]), first + QUARTER)
     last = old[-1]
     store.db.execute(
         "INSERT INTO forgotten_readings VALUES(:meter,:since,:at,:last_at,:count,:value) "
@@ -378,6 +389,86 @@ def forgotten_course(store: Store, meter_id: str, first: int, end: int) -> list[
         "WHERE meter_id=? AND start>=? AND start<? ORDER BY start",
         (meter_id, first, end),
     )
+
+
+Stretch = tuple[int, int, Decimal]
+
+
+def flow_between(store: Store, meter_id: str, first: int, end: int) -> list[Stretch]:
+    """Return when which flow was measured, as far as single readings are still stored."""
+    meter = store.one("SELECT quantity,unit,interval_seconds FROM meters WHERE id=?", (meter_id,))
+    if not meter or not supported(meter["quantity"]):
+        return []
+    # Meters with few decimal places are averaged over up to a quarter of an hour.
+    context = stamp(first - QUARTER)
+    rows = between(store, meter_id, context, stamp(end))
+    before = _readings(
+        store, meter_id, "last_at<:first ORDER BY at DESC,sequence DESC LIMIT 1", first=context
+    )
+    after = _readings(store, meter_id, "at>=:end ORDER BY at,sequence LIMIT 1", end=stamp(end))
+    rows = [
+        *sorted(before, key=_position)[-1:],
+        *rows,
+        *sorted(after, key=_position)[:1],
+    ]
+    if not rows:
+        return []
+    # The photo of an automatic reading may be gone already.
+    entered = {
+        row["id"]
+        for row in store.rows(
+            "SELECT b.id FROM baseline_events b LEFT JOIN reading_reviews r ON r.event_id=b.id "
+            "LEFT JOIN baseline_history_metadata h ON h.event_id=b.id "
+            "WHERE b.meter_id=? AND (h.edited=1 OR r.event_id IS NULL AND b.reason<>?)",
+            (meter_id, AUTOMATIC),
+        )
+    }
+    for row in rows:
+        row["measured"] = row["id"] not in entered
+    return [
+        (max(start, first), min(until, end), value)
+        for start, until, value in course(
+            rows, meter["quantity"], meter["unit"], meter["interval_seconds"]
+        )
+        if start < end and until > first
+    ]
+
+
+def highest(stretches: list[Stretch], step: int) -> dict[int, tuple[Decimal, int]]:
+    """Return the highest flow of every step and the end of its measurement."""
+    steps: dict[int, tuple[Decimal, int]] = {}
+    for first, end, value in stretches:
+        for start in range(first // step * step, end, step):
+            if start not in steps or value > steps[start][0]:
+                steps[start] = value, end
+    return steps
+
+
+def _keep_flow(store: Store, meter_id: str, first: int, end: int) -> None:
+    for start, (value, at) in highest(flow_between(store, meter_id, first, end), QUARTER).items():
+        # The previous time already covered the quarter in which the oldest reading was taken.
+        stored = store.one(
+            "SELECT value FROM flow_quarters WHERE meter_id=? AND start=?", (meter_id, start)
+        )
+        if not stored or value > Decimal(stored["value"]):
+            store.db.execute(
+                "INSERT OR REPLACE INTO flow_quarters VALUES(?,?,?,?)",
+                (meter_id, start, format(value, "f"), at),
+            )
+
+
+def forgotten_flow(store: Store, meter_id: str, first: int, end: int) -> list[dict[str, Any]]:
+    return store.rows(
+        "SELECT start,value,at FROM flow_quarters "
+        "WHERE meter_id=? AND start>=? AND start<? ORDER BY start",
+        (meter_id, first, end),
+    )
+
+
+def flow_kept_until(store: Store, meter_id: str) -> int:
+    """Return until when the flow is only known per quarter."""
+    row = store.one("SELECT max(start) AS start FROM flow_quarters WHERE meter_id=?", (meter_id,))
+    return row["start"] + QUARTER if row and row["start"] is not None else 0
 
 
 def condense(db: sqlite3.Connection) -> None:

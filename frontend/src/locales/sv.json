@@ -379,6 +379,8 @@
   "Valid readings": "Giltiga mätarställningar",
   "Last valid reading": "Senaste giltiga mätarställning",
   "Current flow": "Aktuellt flöde",
+  "Flow": "Flöde",
+  "Highest value {value} at {time}": "Högsta värde {value} kl. {time}",
   "Average over {duration}": "Genomsnitt under {duration}",
   "No valid reading yet": "Ingen giltig mätarställning ännu",
   "Plausibility check failed.": "Rimlighetskontrollen misslyckades.",
