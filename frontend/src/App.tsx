@@ -483,7 +483,15 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const [viewSearch, setViewSearch] = useState(0);
   // The meter whose saved view was applied.
   const [openedMeter, setOpenedMeter] = useState("");
-  const heldStage = useRef<{ meter: string; stage: React.ReactNode }>();
+  const heldStage = useRef<{
+    meter: string;
+    stage: React.ReactNode;
+    image: string;
+  }>();
+  // The photo that could not be loaded.
+  const [failedPhoto, setFailedPhoto] = useState("");
+  // Photos that are no longer needed, once they are not visible any more.
+  const releasedPhotos = useRef<string[]>([]);
   function showWholePhoto() {
     setViewedPhoto("");
     setViewAnimated(false);
@@ -1322,8 +1330,12 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     if (url) setImage(url);
     else if (!turnRef.current) setImage("");
     setLoadedImage("");
+    setFailedPhoto("");
     setRegistration(undefined);
-    if (url) return () => URL.revokeObjectURL(url);
+    if (url)
+      return () => {
+        releasedPhotos.current.push(url);
+      };
     let cancelled = false;
     const controller = new AbortController();
     const options = { signal: controller.signal };
@@ -1350,13 +1362,14 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       .catch((e) => {
         if (!cancelled) {
           setError((e as Error).message);
+          setFailedPhoto(activeCapture);
           setExpectedPhoto((id) => (id === activeCapture ? "" : id));
         }
       });
     return () => {
       cancelled = true;
       controller.abort();
-      if (url) URL.revokeObjectURL(url);
+      if (url) releasedPhotos.current.push(url);
     };
   }, [
     activeCapture,
@@ -2681,20 +2694,23 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     setExpectedPhoto((id) => (id === activeCapture ? "" : id));
   };
   const photoBroken = () => {
+    setFailedPhoto(activeCapture);
     setExpectedPhoto((id) => (id === activeCapture ? "" : id));
     setError(t("Could not load the new reference photo."));
   };
   // The previous photo stays until the next one is in its final place.
   const settling =
     !!editingMeterId &&
+    !!selectedCapture &&
+    failedPhoto !== activeCapture &&
     !proposal &&
     !regionDraft &&
     (!profileDirty || realigned === activeCapture) &&
     (awaitingPlace ||
       openedMeter !== editingMeterId ||
-      (!!image &&
-        (loadedImage !== image ||
-          (!!viewContext && !viewChosen && viewedPhoto !== viewContext))));
+      !image ||
+      loadedImage !== image ||
+      (!!viewContext && !viewChosen && viewedPhoto !== viewContext));
   useEffect(() => {
     if (!settling || !image || loadedImage === image) return;
     // Load the next photo out of sight.
@@ -2706,6 +2722,14 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       photo.onload = photo.onerror = null;
     };
   }, [settling, image, loadedImage]);
+  useEffect(() => {
+    // The previous photo stays visible until the next one is in its place.
+    releasedPhotos.current = releasedPhotos.current.filter((url) => {
+      if (url === image || url === heldStage.current?.image) return true;
+      URL.revokeObjectURL(url);
+      return false;
+    });
+  });
   const displayedValue = draftPreview?.candidate_value;
   useEffect(() => {
     // Go back to the last light in which the meter was readable.
@@ -3356,7 +3380,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   if (heldStage.current?.meter !== editingMeterId)
     heldStage.current = undefined;
   if (currentStage && editingMeterId && image && !settling)
-    heldStage.current = { meter: editingMeterId, stage: currentStage };
+    heldStage.current = { meter: editingMeterId, stage: currentStage, image };
   const stage = (settling && heldStage.current?.stage) || currentStage;
   return (
     <div className="app-shell">

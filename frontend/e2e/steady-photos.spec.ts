@@ -113,9 +113,68 @@ for (const turn of [0, 180])
     await expectSteady(page);
   });
 
+test("a photo taken by itself replaces the older one without a gap or an error", async ({
+  page,
+}) => {
+  const meter = await prepareMeter(page, "water-dials", true);
+  await turnCamera(page, meter.device_id, 180);
+  await photo(page, meter.id);
+  await page.addInitScript(() => {
+    // The latest photo is already a minute old.
+    const now = Date.now;
+    Date.now = () => now() + 60_000;
+    const seen: string[] = [];
+    let shown = false;
+    Object.assign(window, { seenProblems: seen });
+    const step = () => {
+      requestAnimationFrame(step);
+      if (document.querySelector("[role=alert]")) seen.push("error");
+      const visible =
+        !!document.querySelector<HTMLImageElement>(".image-stage img")
+          ?.naturalWidth;
+      if (shown && !visible) seen.push("gap");
+      shown ||= visible;
+    };
+    step();
+  });
+  await watch(page);
+  await openPage(page, `#/meters/${meter.id}/settings`);
+  await expect.poll(() => shown(page), { timeout: 15_000 }).toBe(2);
+  await expect(status(page)).toContainText("Preview · 1");
+  await page.waitForTimeout(700);
+  await expectSteady(page);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { seenProblems: string[] }).seenProblems,
+    ),
+  ).toEqual([]);
+});
+
+test("a photo that cannot be loaded is reported and does not block the settings", async ({
+  page,
+}) => {
+  const meter = await prepareMeter(page, "water-dials", true);
+  await photo(page, meter.id);
+  await openPage(page, `#/meters/${meter.id}/settings`);
+  await expect(status(page)).toContainText("Preview · 1", { timeout: 20_000 });
+  await page.route("**/captures/*/image*", (route) =>
+    route.fulfill({ status: 200, contentType: "image/jpeg", body: "broken" }),
+  );
+  const take = page.getByRole("button", { name: "Take new photo" });
+  await take.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Could not load the new reference photo.",
+    { timeout: 15_000 },
+  );
+  await expect(page.locator(".image-stage .busy-status")).toHaveCount(0);
+  await expect(take).toBeEnabled();
+});
+
 test("the meter page and the settings keep the photo steady", async ({
   page,
 }) => {
+  // The page looks for new photos only every few seconds.
+  test.setTimeout(60_000);
   const meter = await prepareMeter(page, "water-dials", true);
   await turnCamera(page, meter.device_id, 180);
   await photo(page, meter.id);
