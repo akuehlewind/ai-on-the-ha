@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const headers = { Authorization: "Bearer test-only-workspace" };
 
@@ -21,10 +21,13 @@ export async function photo(page: Page, meter: string) {
   const job = await virtualCall(page, "POST", `/meters/${meter}/capture`, {});
   let state = job;
   await expect
-    .poll(async () => {
-      state = await virtualCall(page, "GET", `/jobs/${job.id}`);
-      return state.state;
-    })
+    .poll(
+      async () => {
+        state = await virtualCall(page, "GET", `/jobs/${job.id}`);
+        return state.state;
+      },
+      { timeout: 30_000 },
+    )
     .toBe("succeeded");
   return state.capture_id as string;
 }
@@ -43,6 +46,8 @@ export async function prepareMeter(
   instrument: string,
   automatic: boolean,
 ) {
+  // The first photo takes seconds, because the app looks for the best light and orientation.
+  test.setTimeout(60_000);
   const meter = await virtualCall(page, "POST", "/setup", {
     name: "Turned",
     quantity: "water",

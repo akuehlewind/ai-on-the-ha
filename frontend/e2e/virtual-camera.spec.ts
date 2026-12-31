@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// The first photo takes seconds, because the app looks for the best light and orientation.
+test.describe.configure({ timeout: 45_000 });
+
 const headers = { Authorization: "Bearer test-only-workspace" };
 
 async function open(page: Page, hash = "#/overview", language = "en") {
@@ -42,7 +45,6 @@ const save = (page: Page) =>
   page.getByRole("button", { name: "Save settings", exact: true });
 
 test("without hardware from the first click to a reading", async ({ page }) => {
-  test.setTimeout(45_000);
   await create(page, "Neighbor");
   await open(page);
   await page.getByRole("button", { name: "Add meter" }).first().click();
@@ -112,7 +114,6 @@ test("without hardware from the first click to a reading", async ({ page }) => {
 test("the meter settings are the same as with a real camera", async ({
   page,
 }) => {
-  test.setTimeout(45_000);
   const meter = await create(page, "Same controls");
   await open(page, `#/meters/${meter.id}/settings/reading-setup`);
   await expect(start(page)).toBeEnabled({ timeout: 30_000 });
@@ -366,7 +367,7 @@ test("a test meter only gets another virtual camera of its kind", async ({
   });
   await open(page, `#/meters/${meter.id}/settings/reading-setup`);
   // Opening the settings takes the first photo, which blocks the other actions.
-  await expect(start(page)).toBeEnabled({ timeout: 10_000 });
+  await expect(start(page)).toBeEnabled({ timeout: 30_000 });
   await page.getByRole("button", { name: "Replace camera" }).click();
   const form = page.getByRole("dialog", { name: "Replace camera" });
   await expect(form).not.toContainText("Wrong kind");

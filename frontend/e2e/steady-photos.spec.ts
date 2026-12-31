@@ -173,8 +173,6 @@ test("a photo that cannot be loaded is reported and does not block the settings"
 test("the meter page and the settings keep the photo steady", async ({
   page,
 }) => {
-  // The page looks for new photos only every few seconds.
-  test.setTimeout(60_000);
   const meter = await prepareMeter(page, "water-dials", true);
   await turnCamera(page, meter.device_id, 180);
   await photo(page, meter.id);
