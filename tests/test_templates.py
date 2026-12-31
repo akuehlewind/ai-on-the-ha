@@ -1,8 +1,10 @@
 from io import BytesIO
 
-from PIL import Image, ImageDraw, ImageFont
+import pytest
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from backend.recognition.templates import read_digit, signature
+from backend.recognition.glyphs import read_wheel
+from backend.recognition.templates import read_digit, read_printed_digit, signature
 
 
 def glyph(digit: str) -> Image.Image:
@@ -85,3 +87,15 @@ def test_reference_match_follows_visible_ink_and_rejects_split_wheels():
         assert split_wheel(partial)
         assert not matches_reference_glyph(first, partial)
     assert not matches_reference_glyph(first, Image.new("RGB", first.size, "white"))
+
+
+@pytest.mark.parametrize(("frame", "blur"), ((9, 3), (9, 4), (12, 3)))
+def test_a_wide_blurred_frame_is_not_taken_for_a_zero(frame, blur):
+    for digit in range(10):
+        window = Image.new("L", (76, 102), 100)
+        pen = ImageDraw.Draw(window)
+        pen.rectangle((frame, frame, 75 - frame, 101 - frame), fill=226)
+        font = ImageFont.load_default(size=62)
+        pen.text((38, 51), str(digit), font=font, fill=30, anchor="mm")
+        photo = window.filter(ImageFilter.GaussianBlur(blur))
+        assert read_wheel(photo, read_printed_digit(photo)) == digit

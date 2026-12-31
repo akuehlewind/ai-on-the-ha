@@ -139,7 +139,18 @@ def match_digit(image: Image.Image) -> tuple[int, float] | None:
     smooth = cv2.GaussianBlur(gray, (0, 0), 1).astype(np.float32)
     dark, middle, light = np.percentile(smooth, (2, 50, 98))
     # The window is mostly paper, so its median tells dark ink from light ink.
-    page = smooth if middle > (dark + light) / 2 else 255 - smooth
+    dark_ink = bool(middle > (dark + light) / 2)
+    match = _match_page(smooth if dark_ink else 255 - smooth)
+    if match is not None and match[0] == 0 and not dark_ink:
+        # Beside a wide, blurred frame, the paper around a dark digit looks like a light zero.
+        inside = _match_page(smooth)
+        if inside is not None and inside[0] != 0:
+            return inside[0], 0.0
+    return match
+
+
+def _match_page(page: np.ndarray) -> tuple[int, float] | None:
+    """Compare the glyph that is darker than its page."""
     low, high = np.percentile(page, (2, 80))
     if high - low < 12:
         return None
@@ -156,6 +167,10 @@ def match_digit(image: Image.Image) -> tuple[int, float] | None:
     if closest - scores[digit] > 0.03:
         # Shape and enclosed areas contradict each other.
         return order[0], 0.0
+    if digit == 6 != order[0]:
+        # Blur closes the lower half of a 5 and the small upper area of an 8. Both then have the
+        # enclosed area of a 6, so the areas alone do not decide.
+        return digit, 0.0
     others = [float(scores[d]) - 0.2 * (d not in possible) for d in order if d != digit]
     return digit, float(scores[digit]) - max(others)
 

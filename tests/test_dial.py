@@ -168,3 +168,27 @@ def test_dial_proposals_require_a_central_needle():
         assert abs(measured - angle) <= 6
     assert dial_proposals(Image.new("L", (12, 12))) == []
     assert dial_proposals(Image.new("L", (250, 250))) == []
+
+
+def test_a_needle_too_blurred_for_an_outline_is_measured():
+    """The frame around the dial may sit a little beside its center."""
+    for blur in (3, 5, 7):
+        for angle in range(0, 360, 15):
+            photo = dial(angle).filter(ImageFilter.GaussianBlur(blur))
+            measured = pointer_angle(photo.crop((4, 0, 161, 157)))
+            assert measured is not None, (blur, angle)
+            assert abs((measured - angle + 180) % 360 - 180) <= 9, (blur, angle)
+
+
+def test_blurred_dials_without_one_clear_needle_are_unreadable():
+    two_needles = dial(8)
+    draw = ImageDraw.Draw(two_needles)
+    draw.line((80, 80, 149, 80), fill=(220, 20, 25), width=5)
+    opposite = dial(0)
+    draw = ImageDraw.Draw(opposite)
+    draw.line((80, 80, 80, 149), fill=(220, 20, 25), width=5)
+    hub = Image.new("RGB", (161, 161), "white")
+    ImageDraw.Draw(hub).ellipse((60, 60, 100, 100), fill=(220, 20, 25))
+    for image in (two_needles, opposite, hub, Image.new("RGB", (161, 161), "white")):
+        for blur in (3, 6, 9):
+            assert pointer_angle(image.filter(ImageFilter.GaussianBlur(blur))) is None

@@ -98,6 +98,55 @@ def _shape_direction(image: Image.Image) -> int | None:
     return round(found[0] + float(np.median(offsets))) % 360
 
 
+def _blurred_direction(image: Image.Image) -> int | None:
+    """Measure a red needle that is too blurred to have an outline.
+
+    Blur spreads the color evenly to all sides. It hides the edges, but neither the line along
+    which the color lies nor the side with the long tip changes.
+    """
+    small: np.ndarray = np.asarray(image.resize((96, 96), Image.Resampling.BILINEAR)).astype(
+        np.float32
+    )
+    # For the same reason, a little more blur does no harm. It removes noise.
+    small = cv2.GaussianBlur(small, (0, 0), 2)
+    y, x = np.mgrid[:96, :96] - 47.5
+    dial = np.hypot(x, y) < 43
+    red, green = small[..., 0], small[..., 1]
+    paper = float(np.percentile(green[dial], 70))
+    # Paper and printed numbers have the same tint, so only the needle remains.
+    color = red - float(np.median(red[dial] / (green[dial] + 1))) * green
+    noise = 1.5 * float(np.median(np.abs(color[dial] - np.median(color[dial]))))
+    color = np.where(dial, np.maximum(0, color - 3 * noise), 0)
+    peak = float(color.max())
+    if peak < max(12, 0.15 * paper, 25 * noise) or (color > peak / 2).sum() > 0.25 * dial.sum():
+        return None
+    weight = color / color.sum()
+    mx, my = float((weight * x).sum()), float((weight * y).sum())
+    dx, dy = x - mx, y - my
+    cross = float((weight * dx * dy).sum())
+    spread = [[float((weight * dx * dx).sum()), cross], [cross, float((weight * dy * dy).sum())]]
+    (narrow, wide), axes = np.linalg.eigh(spread)
+    if wide < 1.6 * narrow or wide - narrow < 5**2:
+        return None
+    ax, ay = axes[:, 1]
+    if mx * ax + my * ay < 0:
+        ax, ay = -ax, -ay
+    along = dx * ax + dy * ay
+    # The needle points to the side of the dial that holds most of the color. Either the color
+    # also reaches farther there than around the hub, or a thin needle lies far from the center.
+    beside = mx * ax + my * ay
+    lean = float((weight * along**3).sum()) / wide**1.5
+    if beside < (1.5 if lean > 0.15 else 10) or abs(mx * ay - my * ax) > 8:
+        return None
+    # Two needles also have an axis, but their color lies beside it.
+    across = dx * ay - dy * ax
+    for distance in (0.8, 1.1, 1.4):
+        part = np.where(np.abs(along - distance * wide**0.5) < 1.5, color, 0)
+        if abs(across.ravel()[part.argmax()]) > 4:
+            return None
+    return round(degrees(atan2(ax, -ay))) % 360
+
+
 def _difference(angle: int, other: int) -> int:
     return (angle - other + 180) % 360 - 180
 
@@ -156,6 +205,12 @@ def pointer_angle(image: Image.Image) -> int | None:
         return red_angle if abs(_difference(red_angle, shape_angle)) <= 15 else None
     if red_angle is not None or shape_angle is not None:
         return red_angle if red_angle is not None else shape_angle
+    blurred_angle = _blurred_direction(rgb)
+    if blurred_angle is not None:
+        # The dark outline of a bleached needle shows its direction too.
+        outline = _hub_direction(rgb)
+        contradiction = outline is not None and abs(_difference(blurred_angle, outline)) > 15
+        return None if contradiction else blurred_angle
 
     # Accumulate needle evidence by angle. Exclude the hub and outer rim.
     bins = [0] * 360
