@@ -15,5 +15,6 @@
 - A camera outside your home network can now be allowed with one click when you connect it. You no longer need to enter `camera_networks` for it.
 - **Download diagnostics** moved from **Cameras** to **Settings**.
 - A new photo no longer disappears from the meter settings for a few seconds when the connection is slow.
+- The advanced exposure settings no longer fold out. They appear when you turn off **Automatic exposure** or have already changed them.
 - The generic meter has a new symbol, because the needle now stands for gauges.
 - The database gets a new format on the first start. To return to 0.1.0, restore a Home Assistant backup from before this update.
