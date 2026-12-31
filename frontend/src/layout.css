@@ -662,8 +662,8 @@ button.card-action:focus-visible,
     transparent 1px 25%
   );
 }
-/* The course starts at the left in every language, and so do its times. */
-.course .axis {
+/* The course of a gauge starts at the left in every language, and so do its times. */
+.course:not(.labeled-plot) .axis {
   direction: ltr;
 }
 .course-lines svg {

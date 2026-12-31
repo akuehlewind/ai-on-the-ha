@@ -151,6 +151,11 @@ test("the flow follows the reading direction like the bars", async ({
   expect(center).toBeGreaterThan(bar.x - 1);
   expect(center).toBeLessThan(bar.x + bar.width + 1);
   expect((await marker.boundingBox())!.y).toBeLessThan(box.y + 2);
+  const times = page.locator(".flow-chart .axis span");
+  const [first, last] = await Promise.all(
+    [0, 3].map((index) => times.nth(index).boundingBox()),
+  );
+  expect(first!.x).toBeGreaterThan(last!.x);
 });
 
 test("a long heading stays on one line on phones", async ({ page }) => {
