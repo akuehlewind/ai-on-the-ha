@@ -3,7 +3,7 @@
 ## First reading
 
 1. Open the app through Home Assistant and choose **Add meter**. Select the type, name and unit.
-2. Choose **Set up a new camera over USB** for a new ESP32 camera. Check first that your board matches the picture. Installing erases the board. Connect it with a USB data cable to the computer that runs the browser. USB access needs Chrome or Edge and an HTTPS connection. Without it, download the firmware and follow the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#install-without-usb-access-in-the-browser).
+2. Choose **Set up a new camera over USB** for a new ESP32 camera. Check first that your board matches the picture. Installing erases the board. Connect it with a USB data cable to the computer that runs the browser. USB access needs Chrome, Edge or Firefox 151 or newer and an HTTPS connection. Without it, download the firmware and follow the [camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md#install-without-usb-access-in-the-browser).
 3. Enter your 2.4 GHz Wi-Fi details and build the firmware. The first build downloads its tools and can take a long time on a small system. Keep downloaded firmware private because it contains your Wi-Fi password.
 4. Wait for the test photo. Adjust the camera until the whole register is sharp and completely visible, including every dial, then choose **Use photo and mark reading areas**. If a dial is cut off at the edge of the photo, the decimal places of the reading can be wrong.
 5. The app turns the photo upright, finds the digits and dials and shows the detected values. Compare them and the decimal point with your meter, then choose **Looks right, start reading**. This starts automatic reading every five minutes. You can change the capture interval at any time.
@@ -34,7 +34,9 @@ For another broker, set `mqtt_host`, `mqtt_port`, `mqtt_user` and `mqtt_password
 
 ## Photos and storage
 
-`keep_per_meter` sets how many photos are kept per meter: 1, 3 (default) or 10. The reference photo and the latest photo that was read successfully are kept as well. Older photos are deleted, and all readings stay.
+`keep_per_meter` sets how many photos are kept per meter: 1, 3 (default) or 10. The reference photo and the latest photo that was read successfully are kept as well. Older photos are deleted, but their readings stay.
+
+Single readings are kept for 30 days and can be corrected during this time. The current reading, the consumption, the highest flow and the course of a gauge stay for longer periods. A paused meter keeps its last 30 days.
 
 The app stores photos, readings and camera keys in its data directory. Home Assistant backups include them, so protect your backups.
 

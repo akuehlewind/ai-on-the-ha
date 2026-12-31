@@ -17,6 +17,8 @@ Everything that belongs to a virtual camera is marked with **Test**. A meter sta
 
 Under **Cameras**, open the menu of the virtual camera and choose **Adjust virtual camera**. This is what the camera has in front of it. The photo at the top shows every change right away. The changes apply after **Save settings**, from the next photo on.
 
+<img src="../screenshots/virtual-camera.png" width="360" alt="Dialog with the drawn water meter, its value, the consumption per hour and the picture quality">
+
 - **Shown value** and **Consumption per hour**: a counter runs on by itself, also while the app is stopped. With a natural course, the consumption per hour is the average. If you set another value, the app takes it over as the current reading. It starts a new series, as after replacing a meter, so the jump is not counted as consumption.
 - **Natural course**: the values change as in everyday use, so you get real charts after a while. Water is used for short times with pauses. Gas and electricity go up and down over the day. The needle of a gauge moves slowly around its value. New virtual cameras have this turned on. Without it, a counter runs evenly and a needle stands still.
 - **Picture quality**: choose a typical fault, such as a dark, blurred or partly covered photo. **Adjust it yourself** shows the single controls.

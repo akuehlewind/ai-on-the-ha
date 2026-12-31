@@ -12,7 +12,7 @@ This guide covers the classic 4 MB ESP32-CAM with an AI Thinker pin layout and O
 
 On routed networks, allow the camera in the app when it asks and allow the server to initiate TCP connections to camera port 6053, including replies on those connections. USB reads the address. The server still fetches the photo over Wi-Fi. For initial discovery across VLANs, the camera name must resolve from the server. Otherwise, use the IP address supplied by DHCP or USB. After pairing, the app can reuse the saved address. A newly discovered address replaces it only after the camera identity matches.
 
-6. Inspect the test photo. Adjust the camera and choose **Take another photo** as needed. Each attempt that returns a valid image saves it to the selected meter’s history. Choose **Use photo and mark reading areas** to set up the meter on that exact frame. The app detects the reading areas by itself. Compare the values with your meter and choose **Save settings**. This starts automatic reading every five minutes. You can change the interval in the meter settings. Choose 1, 3 or 10 photos per meter in storage settings. Older JPEGs are cleaned up automatically while their readings are preserved. Single readings are kept for 30 days and can be corrected during this time. Consumption and the course of a gauge stay available for longer periods.
+6. Inspect the test photo. Adjust the camera and choose **Take another photo** as needed. Each attempt that returns a valid image saves it to the selected meter’s history. Choose **Use photo and mark reading areas** to set up the meter on that exact frame. The app detects the reading areas by itself. Compare the values with your meter and choose **Looks right, start reading**. This starts automatic reading every five minutes. You can change the interval in the meter settings. Choose 1, 3 or 10 photos per meter in storage settings. Older JPEGs are cleaned up automatically while their readings are preserved. Single readings are kept for 30 days and can be corrected during this time. Consumption and the course of a gauge stay available for longer periods.
 
 The USB process checks the chip family. Only a verified photo completes pairing. The camera card shows the last observed firmware version and check time. Check the camera again if its state is uncertain.
 
@@ -62,6 +62,10 @@ Choose **Gauge with a needle** for a round instrument with a scale whose value r
 3. Compare the value with the photo. If it is wrong, check the start and the end of the scale, or drag their points and the center of the needle in the photo. You can also enter the value that the needle shows. The app then knows which end of the needle is the tip.
 4. If the numbers are not evenly spaced, enter the value that the needle shows or change the scale. **More numbers on the scale** then appears, and you can add the missing ones.
 5. Choose **Looks right, start reading**. Automatic reading starts, and the photo becomes the reference for all later ones.
+
+![Settings of a pressure gauge with the detected scale, the needle and the value 6.2 bar](../screenshots/gauge.png)
+
+*A generated picture of a pressure gauge.*
 
 The app reads about a hundredth of the scale. It compares every new photo with the reference, so small movements of the camera do not matter. If the dial or the needle is not clear, it stores no value. A change of more than a quarter of the scale counts only after a second scheduled photo confirms it, so a short interval suits values that change quickly. After a larger movement of the camera, set up the scale again on a new photo.
 
