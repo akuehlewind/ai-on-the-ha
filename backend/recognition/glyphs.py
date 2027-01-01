@@ -1,5 +1,6 @@
 """Compare glyph shapes with printed digits, including the square numerals on meter wheels."""
 
+from collections.abc import Sequence
 from functools import lru_cache
 
 import cv2
@@ -31,6 +32,9 @@ _WHEEL_STROKES: tuple[tuple[tuple[tuple[int, int], ...], ...], ...] = (
         ((0, 1), (0, 5), (1, 6), (6, 6)),
     ),
 )
+
+# On some wheels the stem of the 4 starts just above the crossbar.
+_SHORT_STEM_4 = (((4.5, 0), (0, 7.5), (6, 7.5)), ((5, 6), (5, 10)))
 
 
 def normalized(tile: np.ndarray) -> np.ndarray:
@@ -79,10 +83,23 @@ def drawn_digits() -> tuple[tuple[np.ndarray, ...], ...]:
     return tuple(digits)
 
 
+def _wheel_numeral(lines: Sequence[Sequence[tuple[float, float]]], thickness: int) -> np.ndarray:
+    drawn = np.zeros((160, 128), np.uint8)
+    for line in lines:
+        points = np.array([(24 + 9 * x, 24 + 11 * y) for x, y in line])
+        cv2.polylines(drawn, [points.astype(np.int32)], False, 255, thickness)
+    x, y, w, h = cv2.boundingRect(drawn)
+    return drawn[y : y + h, x : x + w]
+
+
 @lru_cache(maxsize=1)
 def digit_templates() -> np.ndarray:
     """Return one row per template, with equally many templates for each digit in order."""
-    return np.array([glyph_tile(ink).ravel() for styles in drawn_digits() for ink in styles])
+    rows: list[np.ndarray] = []
+    for digit, styles in enumerate(drawn_digits()):
+        heavy = _wheel_numeral(_SHORT_STEM_4 if digit == 4 else _WHEEL_STROKES[digit], 23)
+        rows.extend(glyph_tile(ink).ravel() for ink in (*styles, heavy))
+    return np.array(rows)
 
 
 def _holes(glyph: np.ndarray) -> frozenset[int]:
@@ -125,6 +142,35 @@ def _open_like_six(glyph: np.ndarray, similar: int) -> bool:
     left = glyph[round(height * 0.6) : round(height * 0.85), :side].max(axis=1).min()
     right = glyph[round(height * 0.15) : round(height * 0.45), -side:].max(axis=1).min()
     return bool(left >= (0.7 if similar == 8 else 0.93) and right <= 0.4)
+
+
+def _bridged(ink: np.ndarray, level: float) -> np.ndarray:
+    """Keep the ink above the level and close a bright band that runs across a numeral.
+
+    The part behind the band is as wide as the numeral and lies close to it. The next digit on a
+    turning wheel is farther away or cut off by the window.
+    """
+    dark = np.where(ink > level, ink, 0).astype(np.float32)
+    _, _, stats, _ = cv2.connectedComponentsWithStats((dark > 0).astype(np.uint8))
+    height = ink.shape[0]
+    parts = sorted((int(y), int(x), int(w), int(h)) for x, y, w, h, _ in stats[1:])
+    for top, left, width, tall in parts:
+        for below, start, across, deep in parts:
+            gap = below - top - tall
+            whole = below + deep - top
+            if not 0 <= gap <= 0.14 * whole or not 0.38 * height <= whole <= 0.94 * height:
+                continue
+            if top == 0 or below + deep == height or max(tall, deep) < 0.5 * whole:
+                continue
+            first, last = max(left, start), min(left + width, start + across)
+            if last - first < 0.55 * max(width, across) or max(width, across) > 0.9 * whole:
+                continue
+            upper = dark[max(0, top + tall - 6) : top + tall, first:last].max(axis=0)
+            lower = dark[below : below + 3, first:last].max(axis=0)
+            band = np.where(np.minimum(upper, lower) > 0, np.maximum(upper, lower), 0)
+            rows = slice(top + tall - 2, below + 2)
+            dark[rows, first:last] = np.maximum(dark[rows, first:last], band)
+    return dark
 
 
 def _central_glyph(ink: np.ndarray) -> np.ndarray | None:
@@ -171,6 +217,14 @@ def match_digit(image: Image.Image) -> tuple[int, float] | None:
     if pages is None:
         return None
     page, smooth, dark_ink = pages
+    if not dark_ink:
+        # A bold numeral between dark edges can cover more of the window than the paper. The gap
+        # inside a bold 0 then looks like a light 1, but it is smaller than the 0 around it.
+        dark, middle, light = np.percentile(smooth, (2, 50, 98))
+        bold = _compare(smooth) if middle > dark + 0.35 * (light - dark) else None
+        gap = _compare(page) if bold is not None else None
+        if bold is not None and (gap is None or gap[0].shape[0] < bold[0].shape[0]):
+            return _match_page(smooth)
     match = _match_page(page)
     if match is not None and match[0] == 0 and not dark_ink:
         # Beside a wide, blurred frame, the paper around a dark digit looks like a light zero.
@@ -196,6 +250,12 @@ def likely_digits(image: Image.Image) -> frozenset[int]:
     return likely
 
 
+def shows_whole_digit(image: Image.Image) -> bool:
+    """Tell whether one clear numeral stands in the window, not the parts of two."""
+    match = match_digit(image)
+    return match is not None and match[1] >= 0.03
+
+
 def confirms_digit(image: Image.Image, digit: int) -> bool:
     """Tell whether the shape in the window is known and is this digit."""
     match = match_digit(image)
@@ -207,11 +267,31 @@ def _compare(page: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
     low, high = np.percentile(page, (2, 80))
     if high - low < 12:
         return None
-    glyph = _central_glyph(np.clip((high - page) / (high - low), 0, 1))
-    if glyph is None:
+    ink = np.clip((high - page) / (high - low), 0, 1)
+    # A reflection can cut a numeral in two. An 8 without its lower edge looks like a 9.
+    plain = _best_fit([_central_glyph(_bridged(ink, 0.45))])
+    if plain is not None:
+        return plain
+    # The shadow in a deep window touches the digit. It is not as dark as the print.
+    return _best_fit([_central_glyph(_bridged(ink, level)) for level in (0.6, 0.7, 0.8)])
+
+
+def _best_fit(glyphs: Sequence[np.ndarray | None]) -> tuple[np.ndarray, np.ndarray] | None:
+    """Return the glyph that is most similar to a digit, with its similarity to every digit."""
+    fits = []
+    for glyph in glyphs:
+        if glyph is not None:
+            scores = (digit_templates() @ glyph_tile(glyph).ravel()).reshape(10, -1).max(axis=1)
+            if scores.max() >= 0.86:
+                fits.append((glyph, scores))
+    if not fits:
         return None
-    scores = (digit_templates() @ glyph_tile(glyph).ravel()).reshape(10, -1).max(axis=1)
-    return (glyph, scores) if scores.max() >= 0.86 else None
+    best = max(fits, key=lambda fit: float(fit[1].max()))
+    digit = int(best[1].argmax())
+    # Only the stem of a blurred 3 is dark enough for a strict level. It then looks like a 1.
+    # The enclosed areas tell a 6 from an 8 later.
+    found = {digit, *(int(scores.argmax()) for _, scores in fits)}
+    return best if len(found) == 1 or found == {6, 8} else None
 
 
 def _match_page(page: np.ndarray) -> tuple[int, float] | None:

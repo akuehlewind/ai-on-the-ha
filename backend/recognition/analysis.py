@@ -14,7 +14,7 @@ from .alignment import AlignmentError, Area, align, registered_photo
 from .carry import settle_wheels
 from .dial import dial_digit, pointer_angle
 from .exposure import brightened
-from .glyphs import confirms_digit, likely_digits, read_wheel
+from .glyphs import confirms_digit, likely_digits, read_wheel, shows_whole_digit
 from .segments import read_segments
 from .templates import (
     matches_reference_glyph,
@@ -279,7 +279,7 @@ def analyze(frame: Frame) -> Estimate:
         elif area.kind == "segments":
             digit = read_segments(roi)
             guidance = "Frame one full seven-segment cell."
-        elif area.kind == "digit" and split_wheel(upright):
+        elif area.kind == "digit" and split_wheel(upright) and not shows_whole_digit(upright):
             digit = None
             guidance = WHEEL_MOVING
         elif area.kind == "digit":

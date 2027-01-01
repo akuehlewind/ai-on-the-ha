@@ -109,7 +109,12 @@ def _wheel_features(gray: Image.Image, *, complete: bool = False) -> Iterator[li
     # Ignore the surrounding wheel bezel and remove the local lighting gradient.
     cell = gray.crop((round(0.13 * w), round(0.12 * h), round(0.87 * w), round(0.84 * h)))
     smooth = cell.filter(ImageFilter.GaussianBlur(max(2, min(cell.size) / 4)))
-    for contrast in (ImageChops.subtract(smooth, cell), ImageChops.subtract(cell, smooth)):
+    contrasts = [ImageChops.subtract(smooth, cell), ImageChops.subtract(cell, smooth)]
+    dark, middle, light = np.percentile(np.asarray(gray), (2, 50, 98))
+    if middle > dark + 0.6 * (light - dark):
+        # The window is clearly mostly paper. A bright gap in a bold 0 is not a 1.
+        del contrasts[1]
+    for contrast in contrasts:
         peak = cast(tuple[int, int], contrast.getextrema())[1]
         if peak < 16:
             continue

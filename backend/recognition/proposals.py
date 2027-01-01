@@ -1,7 +1,7 @@
 """Conservative suggestions for reading regions in an oriented reference image."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from math import atan, degrees
 from uuid import uuid4
@@ -165,19 +165,37 @@ def _segment_rows(gray: np.ndarray) -> list[list[_Cell]]:
     return rows
 
 
+def _even(row: list[_Cell]) -> list[_Cell]:
+    """Widen single narrow cells. The closed outline of a bold 0 can look like its window."""
+    usual = round(float(np.median([cell.w for cell in row]))) if row else 0
+    return [
+        replace(cell, x=max(0, cell.x - (usual - cell.w) // 2), w=usual)
+        if cell.w < 0.7 * usual
+        else cell
+        for cell in row
+    ]
+
+
 def _separator(rgb: np.ndarray, row: list[_Cell]) -> int | None:
     """Number of whole-number wheels, when the fractional bank is visibly red."""
     red = []
+    # Colored light makes all wheels a little red. The first one is never a fraction.
+    x, y, end, bottom = row[0].box
+    first = np.median(rgb[y:bottom, x:end].astype(np.int16), axis=(0, 1))
+    tint = [max(0, int(first[0] - first[other])) for other in (1, 2)]
     for cell in row:
         x, y, end, bottom = cell.box
         tile = rgb[y:bottom, x:end].astype(np.int16)
-        strong = (tile[:, :, 0] > tile[:, :, 1] + 30) & (tile[:, :, 0] > tile[:, :, 2] + 30)
+        strong = (tile[:, :, 0] > tile[:, :, 1] + 30 + tint[0]) & (
+            tile[:, :, 0] > tile[:, :, 2] + 30 + tint[1]
+        )
         red.append(bool(strong.mean() > 0.08))
     if any(red) and not red[0]:
         boundary = red.index(True)
         if all(red[boundary:]):
             return boundary
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    marked = []
     for i, (left, right) in enumerate(zip(row, row[1:]), 1):
         x0, x1 = left.x + left.w, right.x
         if x1 - x0 < 3:
@@ -188,19 +206,25 @@ def _separator(rgb: np.ndarray, row: list[_Cell]) -> int | None:
         if gap.size == 0:
             continue
         background = float(np.median(gap))
+        smallest = max(2, left.h * 0.06)
+        above = gray[left.y : y0, x0:x1].astype(float)
         for sign in (-1, 1):
+            if ((above - background) * sign > 32).mean() > 0.12:
+                # A decimal point stands alone. Marks along the edge of a wheel do not.
+                continue
             ink = ((gap.astype(float) - background) * sign > 32).astype(np.uint8)
             _, _, stats, _ = cv2.connectedComponentsWithStats(ink)
             if any(
-                2 <= w <= left.h * 0.26
-                and 2 <= h <= left.h * 0.30
+                smallest <= w <= left.h * 0.26
+                and smallest <= h <= left.h * 0.30
                 and 0.45 <= w / h <= 2
                 and a >= 4
                 and 0 < x < gap.shape[1] - w
                 for x, _, w, h, a in stats[1:]
             ):
-                return i
-    return None
+                marked.append(i)
+    # Marks beside several wheels belong to the wheels.
+    return marked[0] if len(marked) == 1 else None
 
 
 def _red_dials(
@@ -382,7 +406,7 @@ def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
     dial_boxes.sort(reverse=True)
     # Closed frames give the most exact cells. Faint or broken frames leave gaps,
     # which evenly spaced digits fill.
-    candidates = _rows(_windows(gray))
+    candidates = [_even(row) for row in _rows(_windows(gray))]
     spaced = [
         _Cell(
             round(x * scale),
@@ -475,9 +499,14 @@ def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
                     a.x + a.width / 2 - (x + right) / 2,
                     a.y + a.height / 2 - (y + bottom) / 2,
                 )
-                < (min(a.width, a.height) + min(right - x, bottom - y)) / 2
+                < 0.9 * (min(a.width, a.height) + min(right - x, bottom - y)) / 2
                 if a.kind == "dial"
-                else a.x < right and a.x + a.width > x and a.y < bottom and a.y + a.height > y
+                # The corners of its frame can reach below the wheels, but not the dial itself.
+                else np.hypot(
+                    (x + right) / 2 - np.clip((x + right) / 2, a.x, a.x + a.width),
+                    (y + bottom) / 2 - np.clip((y + bottom) / 2, a.y, a.y + a.height),
+                )
+                < 0.9 * min(right - x, bottom - y) / 2
             )
             for a in areas
         ):

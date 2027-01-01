@@ -56,8 +56,8 @@ def _hub_direction(image: Image.Image, *, verify_center: bool = False) -> int | 
     return _needle_direction(ink, verify_center)
 
 
-def _red_direction(image: Image.Image) -> int | None:
-    """Measure a needle that is redder than its dial, whatever the light and its tint.
+def _red_ink(image: Image.Image) -> np.ndarray | None:
+    """Mark what is redder than the dial, whatever the light and its tint.
 
     Printed numbers have the tint of the dial, so they do not count where the needle covers them.
     """
@@ -70,7 +70,48 @@ def _red_direction(image: Image.Image) -> int | None:
     if hub < 1.15 * dial:
         return None
     ink = (redness > (hub + dial) / 2) & (center < 43**2)
-    return _needle_direction(ink.astype(np.uint8), verify_center=True)
+    return np.asarray(ink.astype(np.uint8))
+
+
+def _red_direction(image: Image.Image) -> int | None:
+    """Measure a red needle with a round hub and a narrow shaft, or a wide one by its tip."""
+    ink = _red_ink(image)
+    if ink is None:
+        return None
+    angle = _needle_direction(ink, verify_center=True)
+    return angle if angle is not None else _tip_direction(ink)
+
+
+def _tip_direction(ink: np.ndarray) -> int | None:
+    """Measure a wide needle that tapers from a blunt end to its tip."""
+    # A number printed on the glass can cut the tip off.
+    joined = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, np.ones((7, 7)))
+    _, labels = cv2.connectedComponents(cv2.morphologyEx(joined, cv2.MORPH_OPEN, np.ones((3, 3))))
+    hub = labels[38:58, 38:58]
+    label = int(np.bincount(hub[hub > 0], minlength=1).argmax()) if (hub > 0).any() else 0
+    if not label:
+        return None
+    y, x = np.nonzero(labels == label)
+    mx, my = float(x.mean()), float(y.mean())
+    dx, dy = x - mx, y - my
+    (short, long), axes = np.linalg.eigh(np.cov(dx, dy))
+    if long < 2 * short or long < 8**2:
+        return None
+    vx, vy = axes[:, 1]
+    along, across = dx * vx + dy * vy, dx * vy - dy * vx
+    low, high = np.percentile(along, (1, 99))
+    span = high - low
+    ends = [across[np.abs(along - at) < 2] for at in (low + 0.15 * span, high - 0.15 * span)]
+    widths = [float(np.ptp(end)) if end.size else 0.0 for end in ends]
+    if min(widths) > 0.72 * max(widths):
+        return None
+    if widths[0] < widths[1]:
+        vx, vy = -vx, -vy
+    # The needle turns around the middle of the dial. Its blunt end can be the heavier one.
+    aside = abs((47.5 - mx) * vy - (47.5 - my) * vx)
+    if aside > 8 or hypot(mx - 47.5, my - 47.5) > 16:
+        return None
+    return round(degrees(atan2(vx, -vy))) % 360
 
 
 def _shape_direction(image: Image.Image) -> int | None:

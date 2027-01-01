@@ -100,6 +100,21 @@ def test_dark_and_turned_photos_are_set_up_without_help(turn, mirror, light):
     assert read(orient(photo, rotation, flip)) == "482.1384"
 
 
+@pytest.mark.parametrize("turn", [0, 180])
+def test_digits_that_look_alike_upside_down_do_not_turn_the_photo(monkeypatch, turn):
+    """00808 reads as 80800 upside down. The dials below the wheels show which way is up."""
+    monkeypatch.setitem(globals(), "READING", "00808")
+
+    def scale(ink, dials, mirror):
+        """A blurred scale can resemble an upright one slightly more when it is upside down."""
+        upside_down = sum(dial.y for dial in dials) / len(dials) < ink.shape[0] / 2
+        return 0.5 + 0.05 * upside_down - 0.1 * mirror
+
+    monkeypatch.setattr("backend.recognition.layout._scale_score", scale)
+    photo = camera_photo(meter_face()).rotate(turn)
+    assert detect_orientation(photo) == (-turn, False)
+
+
 def test_unrelated_and_empty_photos_do_not_claim_an_orientation():
     noise = np.random.default_rng(3).normal(90, 25, (480, 640, 3)).clip(0, 255)
     for photo in (
