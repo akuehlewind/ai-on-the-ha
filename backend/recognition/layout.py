@@ -86,14 +86,35 @@ def _hubs(ink: Gray) -> list[tuple[float, float, float]]:
     return hubs
 
 
-def _rim(lines: Gray, x: float, y: float, radii: np.ndarray) -> tuple[float, float]:
-    """Score how completely a thin line surrounds a center, and return its radius."""
-    dark = _ring(lines, x, y, radii) > 8
-    around = (dark[:-2] | dark[1:-1] | dark[2:]).mean(axis=1)
+def _best_rim(
+    lines: Gray, x: float, y: float, shifts: Sequence[float], radii: np.ndarray
+) -> tuple[float, float, float, float]:
+    """Score how completely a thin line surrounds each shifted center.
+
+    Return the best score with its center and radius. All centers are sampled at once, because
+    this is the slowest part of the search.
+    """
+    centers = np.array([(x + dx, y + dy) for dx in shifts for dy in shifts])
+    angles = np.radians(np.arange(0, 360, 2))
+    map_x = centers[:, 0, None, None] + radii[:, None] * np.cos(angles)
+    map_y = centers[:, 1, None, None] + radii[:, None] * np.sin(angles)
+    rows = (-1, len(angles))
+    values = cv2.remap(
+        lines,
+        map_x.reshape(rows).astype(np.float32),
+        map_y.reshape(rows).astype(np.float32),
+        cv2.INTER_LINEAR,
+    )
+    dark = (values > 8).reshape(map_x.shape)
+    around = np.count_nonzero(dark[:, :-2] | dark[:, 1:-1] | dark[:, 2:], axis=2) / len(angles)
     # Prefer the center where the thin rim itself lines up.
-    total = (around + 0.5 * dark[1:-1].mean(axis=1)) / 1.5
-    at = int(total.argmax())
-    return float(total[at]), float(radii[at + 1])
+    thin = np.count_nonzero(dark[:, 1:-1], axis=2) / len(angles)
+    total = (around + 0.5 * thin) / 1.5
+    at = total.argmax(axis=1)
+    return max(
+        (float(scores[i]), float(a), float(b), float(radii[i + 1]))
+        for scores, i, (a, b) in zip(total, at, centers, strict=True)
+    )
 
 
 def find_dials(flat: Gray) -> list[Dial]:
@@ -106,20 +127,14 @@ def find_dials(flat: Gray) -> list[Dial]:
         low, high = max(14.0, long_side * 0.025, hub * 1.6), min(long_side * 0.1, hub * 5)
         if high < low + 4:
             continue
-        best = (0.0, hub_x, hub_y, 0.0)
-        for dx in np.arange(-0.9, 1, 0.3) * hub:
-            for dy in np.arange(-0.9, 1, 0.3) * hub:
-                rim = _rim(lines, hub_x + dx, hub_y + dy, np.arange(low, high))
-                best = max(best, (rim[0], hub_x + dx, hub_y + dy, rim[1]))
+        shifts = list(np.arange(-0.9, 1, 0.3) * hub)
+        best = _best_rim(lines, hub_x, hub_y, shifts, np.arange(low, high))
         if best[0] < 0.4:
             continue
         for step in (2, 1):
             _, x, y, radius = best
-            for dx in (-step, 0, step):
-                for dy in (-step, 0, step):
-                    radii = np.arange(radius * 0.92 - 1, radius * 1.08 + 2)
-                    rim = _rim(lines, x + dx, y + dy, radii)
-                    best = max(best, (rim[0], x + dx, y + dy, rim[1]))
+            radii = np.arange(radius * 0.92 - 1, radius * 1.08 + 2)
+            best = max(best, _best_rim(lines, x, y, (-step, 0, step), radii))
         score, x, y, radius = best
         if score < 0.57:
             continue
