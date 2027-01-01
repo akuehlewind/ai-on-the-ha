@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.2
+
+- A clearly visible 6 on a digit wheel is read reliably again. Since 0.1.1, photos with it were often refused.
+- If a digit on a wheel is unclear, the last reading helps to decide which of the similar digits is possible.
+- The meter page shows the detected value above each digit and dial in the photo. Select the photo to see it in large.
+- All charts show the time and value of the selected bar or point in the same way, in a small label inside the chart. The label moves to a free place, so the selected bar and its neighbours stay visible where possible.
+- On phones and tablets, a tap outside a chart clears the selection.
+- On phones, **Add meter** and **Add camera** are now small buttons beside the page title. On the meter page, the menu and the settings, now shown as a gear, are in the same corner. The gray line below the title is gone there, so the content starts with an even gap on every page.
+- On phones, the period (day, week, month, year) and its date now share one row, in the overview and on the meter page. Weeks of the current year and months use a shorter label there. Narrow phones show two rows.
+- The note you enter when correcting a reading now appears below it in the list of valid readings.
+- Later updates download less: new kernel headers alone, which the app only uses for compiling, no longer make Home Assistant download most of the app again.
+
 ## 0.1.1
 
 - Single readings are now deleted after 30 days, including older ones that are already stored. The current reading, the consumption and the charts stay complete, also for past months and years. A wrong reading can be corrected within these 30 days. A meter that is paused keeps its last 30 days.
