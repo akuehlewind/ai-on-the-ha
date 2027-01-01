@@ -28,7 +28,7 @@ To allow a whole network instead, open the **Configuration** tab and show the un
 
 Readings are sent through MQTT. With the Mosquitto broker app and Home Assistant's MQTT integration, leave `mqtt_host`, `mqtt_user` and `mqtt_password` empty. The app then uses the broker registered with Home Assistant. The sensor appears after the first valid reading and can be used in the **Energy** dashboard for water, gas and electricity.
 
-Water and gas meters also get a sensor for the current flow, in L/min for water and m³/h for gas. It is the average between the last photos, so a capture interval of 30 seconds or one minute follows changes faster than the usual five minutes. A shorter interval turns on the camera light more often. You can add this sensor to the water or gas meter in the **Energy** dashboard as its flow rate. If several photos in a row are missing, the sensor becomes unknown until the flow can be measured again. On the meter page, the day view also shows the flow over the day. A tap that runs all the time stands out there more clearly than in the consumption per hour.
+Water and gas meters also get a sensor for the current flow, in L/min for water and m³/h for gas. It is the average between the last photos, so a capture interval of 30 seconds or one minute follows changes faster than the usual five minutes. A shorter interval turns on the camera flash more often. You can add this sensor to the water or gas meter in the **Energy** dashboard as its flow rate. If several photos in a row are missing, the sensor becomes unknown until the flow can be measured again. On the meter page, the day view also shows the flow over the day. A tap that runs all the time stands out there more clearly than in the consumption per hour.
 
 For another broker, set `mqtt_host`, `mqtt_port`, `mqtt_user` and `mqtt_password`, and enable `mqtt_tls` for a TLS connection. Use plain MQTT only in a trusted private network. If the broker is unavailable, the app tries again with increasing delays of up to five minutes. MQTT is optional. The app also works without it.
 
@@ -42,7 +42,9 @@ The app stores photos, readings and camera keys in its data directory. Home Assi
 
 ## Light and picture
 
-You usually don't need to change anything here. To adjust the light or the picture, open **Meter settings → Light and picture**. When you release a slider, the app takes a trial photo and reads the meter again. Choose **Save settings** to keep the change. Adjustable light intensity requires camera firmware 0.1.0-alpha.2 or later.
+To align the camera, open **Cameras** and choose **⋯ → Take test photo** on the camera. **Take another photo** repeats it. You see the whole photo exactly as the camera sends it. **Flash intensity** lights up a dark housing and applies only to this view. These photos are not stored and create no reading.
+
+You usually don't need to change anything here. To adjust the light or the picture, open **Meter settings → Light and picture**. When you release a slider, the app takes a trial photo and reads the meter again. Choose **Save settings** to keep the change. An adjustable flash requires camera firmware 0.1.0-alpha.2 or later.
 
 When no new photo arrives for longer than the capture interval, the meter page shows a message and the app writes a log entry.
 
@@ -63,5 +65,15 @@ With MQTT, each camera also has an update entity in Home Assistant. Available fi
 Choose a language in the menu at the top. **Automatic** follows your browser and falls back to English.
 
 ## Help
+
+### Collect photos for diagnostics
+
+If a meter is not read or is read wrongly, collect photos under **Settings → Diagnostics** with **Collect photos for diagnostics**. The app collects for seven days and then stops by itself. You can download the file at any time, also before the seven days are over.
+
+The file contains photos and the result of every photo: the digits that were found, the reason if a photo could not be read, the rotation, the areas that are read, the light and the versions of the app and the camera. The app keeps about two photos an hour for a meter that is read well and up to six for one that is not, 500 MB at most. The collection is not part of backups and is deleted seven days after it ends, or right away with **Delete collected photos**.
+
+Names, addresses and Wi-Fi details are left out. The photos show what the camera sees, which can include the serial number, and the file contains your readings. Do not attach it to a public issue. Describe the problem in the issue and share the file privately with the person who helps you.
+
+### Report a problem
 
 [Camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md) · [Report a problem](https://github.com/akuehlewind/ai-on-the-ha/issues/new/choose). Issues are public. Remove serial numbers, addresses and Wi-Fi details from photos and logs.

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.3
+
+- Automatic setup and reading now support meters with light digits on black wheels, as found on many gas meters. A barcode next to the register is no longer mistaken for the digits.
+- A last wheel with a scale between its digits is now read even while it is turning.
+- Automatic setup now also finds the digits and dials of water meters with deep, shadowed digit windows and wide red pointers. It no longer mistakes the approval mark for the register.
+- A reflection across a digit no longer makes an 8 look like a 9. Digits that are partly covered are read only when the visible part clearly fits one digit. Otherwise the reading stays open.
+- Automatic setup no longer turns a photo upside down when the digits look similar both ways.
+- To align a camera, choose **⋯ → Take test photo** under **Cameras**, or select its photo. You see the whole photo as the camera sends it, can adjust the flash for dark housings and repeat the photo until it is sharp. This also works before the camera has any photo. These photos create no reading.
+- The camera light is now called **flash** everywhere in the app.
+- New under **Settings → Diagnostics**: collect photos for seven days and download them with the result of every photo. This helps to find out why a meter is not read or is read wrongly. The collection turns itself off.
+- In Safari, the consumption of a water meter stays in its place, in the overview and on the meter page. It could run out of the card or cover the date.
+
 ## 0.1.2
 
 - A clearly visible 6 on a digit wheel is read reliably again. Since 0.1.1, photos with it were often refused.
