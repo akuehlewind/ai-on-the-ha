@@ -95,7 +95,7 @@ def _tip_direction(ink: np.ndarray) -> int | None:
     mx, my = float(x.mean()), float(y.mean())
     dx, dy = x - mx, y - my
     (short, long), axes = np.linalg.eigh(np.cov(dx, dy))
-    if long < 2 * short or long < 8**2:
+    if long < 1.8 * short or long < 8**2:
         return None
     vx, vy = axes[:, 1]
     along, across = dx * vx + dy * vy, dx * vy - dy * vx

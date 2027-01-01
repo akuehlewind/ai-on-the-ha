@@ -9,9 +9,10 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from backend.app.imaging import orient
-from backend.recognition.analysis import Frame, analyze
+from backend.recognition.analysis import Frame, analyze, whole_digit
 from backend.recognition.dial import pointer_angle
 from backend.recognition.glyphs import _SHORT_STEM_4, _WHEEL_STROKES, _bridged, match_digit
+from backend.recognition.hidden import on_dark_wheel
 from backend.recognition.layout import detect_orientation, flatten
 from backend.recognition.proposals import _Cell, _even, suggest_regions
 from backend.recognition.scales import find_numbered_dials
@@ -51,7 +52,23 @@ def needle(pen: ImageDraw.ImageDraw, x: float, y: float, angle: float) -> None:
     pen.polygon(points, fill=(168, 24, 30))
 
 
-def meter() -> Image.Image:
+def flow_wheel(image: Image.Image, x: float, y: float, turn: float) -> None:
+    """Draw the silver wheel that shows a flow. Its red triangle is no needle."""
+    pen = ImageDraw.Draw(image)
+    for tooth in range(20):
+        a = radians(18 * tooth + turn)
+        ends = [(x + r * sin(a), y - r * cos(a)) for r in (70, 104)]
+        pen.line(ends, fill=(238, 240, 242), width=14)
+        ends = [(x + r * sin(a + 0.16), y - r * cos(a + 0.16)) for r in (70, 104)]
+        pen.line(ends, fill=(120, 92, 88), width=12)
+    pen.ellipse(
+        (x - 72, y - 72, x + 72, y + 72), fill=(150, 158, 160), outline=(70, 74, 76), width=4
+    )
+    corners = [radians(turn + 120 * i) for i in range(3)]
+    pen.polygon([(x + 58 * sin(a), y - 58 * cos(a)) for a in corners], fill=(168, 24, 30))
+
+
+def meter(fraction: str = FRACTION, flow: float | None = None) -> Image.Image:
     image = Image.new("RGB", (1400, 1200), (48, 48, 52))
     pen = ImageDraw.Draw(image)
     pen.ellipse((180, 60, 1230, 1110), fill=PAPER, outline=(120, 120, 120), width=8)
@@ -69,13 +86,15 @@ def meter() -> Image.Image:
         image.paste(window(int(digit), band, marks=i < 4), (430 + 116 * i, 334))
     small = ImageFont.load_default(size=30)
     for place, (x, y) in enumerate(DIALS):
-        turned = int(FRACTION[place:].ljust(4, "0")) / 1000
+        turned = int(fraction[place:].ljust(4, "0")) / 1000
         for digit in range(10):
             a = radians(36 * digit)
             spot = x + 73 * sin(a), y - 73 * cos(a)
             pen.text(spot, str(digit), font=small, fill=INK, anchor="mm")
             pen.line((x + 98 * sin(a), y - 98 * cos(a), x + 108 * sin(a), y - 108 * cos(a)), INK, 6)
         needle(pen, x, y, 36 * turned)
+    if flow is not None:
+        flow_wheel(image, 560, 560, flow)
     return image
 
 
@@ -103,6 +122,45 @@ def test_a_turned_photo_is_set_up_and_read_without_help(turn):
     assert not found[1]
     assert abs((found[0] + turn + 180) % 360 - 180) <= 3
     assert read(orient(image, *found)) == "3584.2695"
+
+
+@pytest.mark.parametrize("fraction", ["2613", "7613", "7638"])
+def test_a_flow_wheel_is_no_dial_and_every_needle_counts(fraction):
+    """An upright frame around a slanted needle is short, and so is a needle in the shadow."""
+    image = meter(fraction, 0)
+    light = np.ones((image.height, image.width, 1), np.float32)
+    for place, (x, y) in list(enumerate(DIALS))[1:3]:
+        a = radians(36 * int(fraction[place:].ljust(4, "0")) / 1000)
+        cv2.circle(light, (round(x + 92 * sin(a)), round(y - 92 * cos(a))), 50, 0.2, -1)
+    shaded = np.asarray(image) * cv2.GaussianBlur(light, (0, 0), 3)[..., None]
+    image = photo(Image.fromarray(shaded.astype(np.uint8)))
+    dials = [a for a in suggest_regions(image)[0] if a.kind == "dial"]
+    assert len(dials) == len(DIALS)
+    for a in dials:
+        middle = a.x + a.width / 2, a.y + a.height / 2
+        assert min(np.hypot(middle[0] - x, middle[1] - y) for x, y in DIALS) < 10
+    assert read(image) == f"3584.{fraction}"
+
+
+def test_a_red_spot_as_long_as_a_needle_is_no_dial():
+    """A warm lamp is reflected by the glass, next to the edge of its own light."""
+    image = meter()
+    pen = ImageDraw.Draw(image)
+    pen.arc((500, 480, 680, 680), 100, 300, fill=(150, 152, 150), width=10)
+    pen.ellipse((530, 540, 666, 616), fill=(214, 120, 120))
+    circles, _ = find_numbered_dials(image, 255 - flatten(image))
+    assert len(circles) == len(DIALS)
+    for x, y, _ in circles:
+        assert min(np.hypot(x - a, y - b) for a, b in DIALS) < 8
+
+
+def test_a_bold_zero_that_fills_its_frame_is_no_light_one():
+    image = Image.new("RGB", (74, 114), PAPER)
+    pen = ImageDraw.Draw(image)
+    pen.rounded_rectangle((3, 14, 70, 100), radius=22, fill=INK)
+    pen.rounded_rectangle((25, 32, 47, 82), radius=5, fill=PAPER)
+    assert on_dark_wheel(image)
+    assert whole_digit(image, dark=False) == 0
 
 
 def test_violet_light_does_not_move_the_decimal_point():

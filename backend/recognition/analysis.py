@@ -109,16 +109,22 @@ def upright_digit(image: Image.Image, box: tuple[int, int, int, int], tilt: floa
     return turned.crop((x, y, x + right - left, y + bottom - top))
 
 
-def whole_digit(image: Image.Image, samples: list[tuple[int, bytes]] | None = None) -> int | None:
-    """Read a wheel that shows one digit."""
-    if on_dark_wheel(image):
+def whole_digit(
+    image: Image.Image, samples: list[tuple[int, bytes]] | None = None, dark: bool = True
+) -> int | None:
+    """Read a wheel that shows one digit.
+
+    A bold 0 that fills its window looks like a light 1 on a dark wheel. So if most wheels of the
+    register are light, this one is light as well.
+    """
+    if dark and on_dark_wheel(image):
         return read_dark_wheel(image)
     return read_wheel(image, read_printed_digit(image, samples))
 
 
-def wheel_turns(image: Image.Image, last: bool) -> tuple[Turn, ...]:
+def wheel_turns(image: Image.Image, last: bool, dark: bool) -> tuple[Turn, ...]:
     """Return the positions between two digits that the wheel can have."""
-    if not on_dark_wheel(image):
+    if not (dark and on_dark_wheel(image)):
         return likely_turns(image)
     turn = read_hidden_turn(image, last)
     return () if turn is None else (turn,)
@@ -314,7 +320,8 @@ def analyze(frame: Frame) -> Estimate:
         for a in frame.areas:
             if a.kind == "digit":
                 crop = upright_digit(frame.reference, a.box(), tilt)
-                known = whole_digit(crop) if on_dark_wheel(crop) else read_printed_digit(crop)
+                on_dark = on_dark_wheel(crop)
+                known = whole_digit(crop, dark=dark) if on_dark else read_printed_digit(crop)
                 if known is not None and not split_wheel(crop):
                     reference_digits[a.id] = (known, crop)
                     reference_samples.extend(wheel_samples(crop, known))
@@ -351,7 +358,7 @@ def analyze(frame: Frame) -> Estimate:
             can_label = signature(roi) is not None
             digit = read_digit(roi, samples) if can_label else None
             if digit is None:
-                digit = whole_digit(upright, reference_samples)
+                digit = whole_digit(upright, reference_samples, dark)
             if digit is None and area.id in reference_digits:
                 known, crop = reference_digits[area.id]
                 if matches_reference_glyph(crop, upright):
@@ -368,7 +375,7 @@ def analyze(frame: Frame) -> Estimate:
         else:
             raise ValueError("Unsupported area kind.")
         if area.kind == "digit" and not covered and (digit is None or passing):
-            pairs = wheel_turns(upright, area.decimal_place == finest)
+            pairs = wheel_turns(upright, area.decimal_place == finest, dark)
             if not any(digit in (turn.digit, (turn.digit + 1) % 10) for turn in pairs):
                 if len(pairs) == 1:
                     turns[area.id] = pairs[0]

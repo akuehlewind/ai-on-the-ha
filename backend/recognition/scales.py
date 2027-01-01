@@ -9,6 +9,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 Gray = np.typing.NDArray[np.uint8]
 Circle = tuple[float, float, float]
+# Middle, length, direction in degrees, and how much redder it is than the meter.
+Needle = tuple[float, float, float, float, float]
 
 SIZE = 96
 # A false match still shares some strokes with a scale, but rarely more than this.
@@ -44,8 +46,8 @@ def numbered_ring() -> np.ndarray:
     return np.asarray((distance > 23) & (distance < 42))
 
 
-def _needles(image: Image.Image) -> tuple[list[tuple[float, float, float]], np.ndarray]:
-    """Return middle and length of everything that is redder than the meter, and its pixels."""
+def _needles(image: Image.Image) -> tuple[list[Needle], np.ndarray]:
+    """Return everything that is redder than the meter as needles, and its pixels."""
     rgb = np.asarray(image.convert("RGB")).astype(np.float32)
     # Measure against the brightest paper, so that a dark photo shows the same needles.
     paper = max(1.0, float(np.percentile(rgb.max(axis=2), 95)))
@@ -58,20 +60,33 @@ def _needles(image: Image.Image) -> tuple[list[tuple[float, float, float]], np.n
     for other, share in ((1, 1.5), (2, 1.25)):
         ratio = rgb[..., 0] / rgb[..., other]
         red &= ratio > share * np.median(ratio[lit])
-    mask = cv2.morphologyEx((red & lit).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-    _, _, stats, _ = cv2.connectedComponentsWithStats(mask)
+    # Blue is the noisiest color of a camera, so green alone tells how red something is.
+    ratio = rgb[..., 0] / rgb[..., 1]
+    redder = ratio / np.median(ratio[lit]) - 1
+    bright = cv2.morphologyEx((red & lit).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3)))
+    # The tip of a needle can lie in the shadow of the rim and is still red there.
+    lit = rgb.max(axis=2) > 0.13
+    mask = cv2.morphologyEx((red & lit).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3)))
     long_side = max(image.size)
-    needles = [
-        (float(x + w / 2), float(y + h / 2), float(max(w, h)))
-        for x, y, w, h, area in stats[1:]
-        if 0.03 * long_side < max(w, h) < 0.16 * long_side and area > 0.15 * max(w, h) ** 2
-    ]
-    return sorted(needles, key=lambda needle: needle[2], reverse=True)[:12], mask > 0
+    needles: list[Needle] = []
+    for outline in cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
+        # A needle has one length, wherever it points. An upright frame around it is shorter when
+        # it points to a corner.
+        (middle_x, middle_y), (width, height), turn = cv2.minAreaRect(outline)
+        length = max(width, height) + 1
+        if 0.03 * long_side < length < 0.16 * long_side:
+            x, y, w, h = cv2.boundingRect(outline)
+            inside = mask[y : y + h, x : x + w] > 0
+            if np.count_nonzero(inside) > 0.15 * length**2:
+                direction = turn if width >= height else turn + 90
+                color = float(np.median(redder[y : y + h, x : x + w][inside]))
+                needles.append((middle_x, middle_y, length, direction, color))
+    return sorted(needles, key=lambda needle: needle[2], reverse=True)[:12], bright > 0
 
 
-def _match(ink: Gray, needle: tuple[float, float, float], radius: float) -> tuple[float, Circle]:
+def _match(ink: Gray, needle: Needle, radius: float) -> tuple[float, Circle]:
     """Return how well a scale of this size fits around the needle, and where."""
-    x, y, length = needle
+    x, y, length, direction, _ = needle
     zoom = SIZE / 2 / radius
     # The needle reaches from the hub to one side, so the hub is not in its middle.
     half = int(radius + 0.35 * length)
@@ -81,11 +96,19 @@ def _match(ink: Gray, needle: tuple[float, float, float], radius: float) -> tupl
     method = cv2.INTER_AREA if zoom < 1 else cv2.INTER_LINEAR
     patch = cv2.resize(patch.astype(np.float32), (side, side), interpolation=method)
     patch = cv2.GaussianBlur(patch, (0, 0), 1.6)
+    # A scale that is turned by one number looks similar beside the needle, but the hub lies on
+    # the needle. Seen from the side, the numbers on the glass move a little.
+    down, right = np.indices((side - SIZE + 1, side - SIZE + 1))
+    across = (right + 48.5) / exact - half, (down + 48.5) / exact - half
+    off = np.abs(across[1] * cos(radians(direction)) - across[0] * sin(radians(direction)))
+    allowed = off < 0.17 * length
     best = (0.0, (x, y, radius))
     for face in scale_faces():
         ring = numbered_ring().astype(np.float32)
         match = cv2.matchTemplate(patch, face, cv2.TM_CCOEFF_NORMED, mask=ring)
-        _, score, _, (left, top) = cv2.minMaxLoc(np.nan_to_num(match, posinf=0, neginf=0))
+        _, score, _, (left, top) = cv2.minMaxLoc(
+            np.where(allowed, np.nan_to_num(match, posinf=0, neginf=0), 0)
+        )
         if score > best[0]:
             best = (
                 float(score),
@@ -98,8 +121,10 @@ def find_numbered_dials(image: Image.Image, ink: Gray) -> tuple[list[Circle], fl
     """Return equal dials in an upright photo and how similar their numbers are to a scale."""
     needles, red = _needles(image)
     # The needles of a meter have one length. A red wheel or a label beside them has another.
-    groups = [[n for n in needles if abs(n[2] / first[2] - 1) < 0.14] for first in needles]
+    groups = [[n for n in needles if abs(n[2] / first[2] - 1) < 0.16] for first in needles]
     group = max(groups, key=len, default=[])
+    # They also have one color. The light of a lamp can be as long, but it is paler.
+    group = [n for n in group if n[4] > 0.67 * np.median([other[4] for other in group])]
     if len(group) < 2:
         return [], 0.0
     # A wide needle is darker than the numbers and would pull the scale towards itself.
@@ -114,11 +139,14 @@ def find_numbered_dials(image: Image.Image, ink: Gray) -> tuple[list[Circle], fl
     ]
     found = max(sizes, key=lambda matches: sum(score for score, _ in matches))
     usual = found[0][1][2]
-    # A camera seldom looks straight at the meter, so the dials differ a little.
-    found = [
-        max(_match(ink, needle, usual * share) for share in (0.95, 0.975, 1, 1.025, 1.05))
-        for needle in group
-    ]
+    # A camera seldom looks straight at the meter, so the dials differ a little in size. That does
+    # not move them.
+    found = []
+    for needle in group:
+        first = _match(ink, needle, usual)
+        other = [_match(ink, needle, usual * share) for share in (0.95, 0.975, 1.025, 1.05)]
+        near = [m for m in other if hypot(m[1][0] - first[1][0], m[1][1] - first[1][1]) < usual / 8]
+        found.append(max([first, *near]))
     dials: list[Circle] = []
     for score, (x, y, radius) in sorted(found, reverse=True):
         if score >= SIMILAR and all(hypot(x - a, y - b) > 1.6 * radius for a, b, _ in dials):
