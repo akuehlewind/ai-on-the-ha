@@ -2888,6 +2888,79 @@
         }
       }
     },
+    "/api/v1/captures/{capture_id}/digits": {
+      "get": {
+        "summary": "Photo Digits",
+        "operationId": "photo_digits_api_v1_captures__capture_id__digits_get",
+        "parameters": [
+          {
+            "name": "capture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Capture Id"
+            }
+          },
+          {
+            "name": "meter_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meter Id"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Revision"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDigits"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/captures/{capture_id}/aligned-image": {
       "get": {
         "summary": "Aligned Image",
@@ -7135,6 +7208,30 @@
           "ssid"
         ],
         "title": "NetworkName"
+      },
+      "PhotoDigits": {
+        "properties": {
+          "digits": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Digits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "digits"
+        ],
+        "title": "PhotoDigits",
+        "description": "The digit of each reading area in a photo, or nothing where it is unclear."
       },
       "PhotoOrientation": {
         "properties": {

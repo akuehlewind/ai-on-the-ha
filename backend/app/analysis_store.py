@@ -244,6 +244,26 @@ class AnalysisStore:
             auto_register=bool(profile["auto_register"]),
         )
 
+    def digits(self, meter_id: str, capture_id: str, revision: int) -> dict[str, int | None]:
+        """Return what each area of a saved photo showed, without changing its result."""
+        frame = self.load(meter_id, capture_id)
+        if frame.revision != revision:
+            raise AnalysisError(409, "revision_conflict", "Refresh to see the new reading areas.")
+        known = self.store.one(
+            "SELECT candidate FROM estimates WHERE capture_id=? AND revision=? "
+            "AND candidate IS NOT NULL",
+            (capture_id, revision),
+        )
+        if not known:
+            return {region.id: region.digit for region in analyze(frame).regions}
+        # Later readings could change the decision about a turning wheel, so keep the first one.
+        value = Decimal(known["candidate"])
+        return {
+            area.id: int(value.scaleb(-area.decimal_place)) % 10
+            for area in frame.areas
+            if area.kind != "anchor"
+        }
+
     def evaluate_snapshot(self, meter_id: str, capture_id: str) -> None:
         frame = self.load(meter_id, capture_id)
         self.save(frame, analyze(frame), accept_snapshot=True)

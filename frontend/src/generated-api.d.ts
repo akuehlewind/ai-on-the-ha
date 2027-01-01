@@ -683,6 +683,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/captures/{capture_id}/digits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Photo Digits */
+        get: operations["photo_digits_api_v1_captures__capture_id__digits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/captures/{capture_id}/aligned-image": {
         parameters: {
             query?: never;
@@ -1933,6 +1950,16 @@ export interface components {
         NetworkName: {
             /** Ssid */
             ssid: string;
+        };
+        /**
+         * PhotoDigits
+         * @description The digit of each reading area in a photo, or nothing where it is unclear.
+         */
+        PhotoDigits: {
+            /** Digits */
+            digits: {
+                [key: string]: number | null;
+            };
         };
         /** PhotoOrientation */
         PhotoOrientation: {
@@ -4209,6 +4236,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PhotoPlacement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    photo_digits_api_v1_captures__capture_id__digits_get: {
+        parameters: {
+            query: {
+                meter_id: string;
+                revision: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoDigits"];
                 };
             };
             /** @description Validation Error */

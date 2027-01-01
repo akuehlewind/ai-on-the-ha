@@ -510,6 +510,12 @@ class PhotoPlacement(BaseModel):
     review: bool
 
 
+class PhotoDigits(BaseModel):
+    """The digit of each reading area in a photo, or nothing where it is unclear."""
+
+    digits: dict[str, int | None]
+
+
 class ProfileOut(BaseModel):
     auto_register: bool = False
     rotation: int = 0
@@ -2738,6 +2744,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return asdict(analysis.placement(meter_id, capture_id, revision, search=search))
         except AlignmentError as exc:
             raise AnalysisError(422, "alignment_failed", str(exc)) from exc
+
+    @app.get(
+        "/api/v1/captures/{capture_id}/digits",
+        response_model=PhotoDigits,
+        dependencies=[Depends(auth)],
+    )
+    def photo_digits(capture_id: str, meter_id: str, revision: int):
+        return {"digits": analysis.digits(meter_id, capture_id, revision)}
 
     @app.get("/api/v1/captures/{capture_id}/aligned-image", dependencies=[Depends(auth)])
     def aligned_image(capture_id: str, meter_id: str, revision: int):

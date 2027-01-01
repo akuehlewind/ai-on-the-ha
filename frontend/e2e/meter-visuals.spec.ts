@@ -43,7 +43,7 @@ async function fixturePhoto(page: Page) {
       ctx.fill();
       ctx.fillStyle = "#202421";
       ctx.fillRect(102, 150, 296, 94);
-      ctx.font = "64px monospace";
+      ctx.font = "64px sans-serif";
       ctx.textAlign = "center";
       [..."0125"].forEach((digit, index) => {
         const x = 119 + 69 * index;

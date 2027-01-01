@@ -231,7 +231,7 @@ export function Photo({
   onFailed,
 }: {
   showStatus?: boolean;
-  onSize?: (size: { width: number; height: number }) => void;
+  onSize?: (size: { width: number; height: number; src: string }) => void;
   onFailed?: () => void;
   id?: string | null;
   path?: string;
@@ -274,6 +274,7 @@ export function Photo({
           onSize({
             width: currentTarget.naturalWidth,
             height: currentTarget.naturalHeight,
+            src,
           }))
       }
     />

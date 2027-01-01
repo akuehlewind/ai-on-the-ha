@@ -144,13 +144,38 @@
   width: 100%;
   height: 100%;
   fill: none;
-  stroke: var(--digit-frame);
   pointer-events: none;
 }
-.reading-photo-areas ellipse {
-  stroke: var(--dial-frame);
+.digit-area {
+  --result: var(--digit-frame);
+}
+.dial-area {
+  --result: var(--dial-frame);
+}
+.unclear:is(.digit-area, .dial-area) {
+  --result: #ff9f5a;
+}
+.reading-photo-areas :is(rect, ellipse) {
+  stroke: var(--result);
+}
+.reading-photo-areas .unclear {
+  stroke-dasharray: 4 3;
+}
+.area-value {
+  position: absolute;
+  pointer-events: none;
+}
+/* The photo of the meter page is as small on a desktop as on a phone. */
+.reading-photo > .image-surface .roi-value {
+  font-size: 16px;
+  -webkit-text-stroke-width: 2.5px;
+}
+.reading-photo > .camera-photo-open {
+  position: absolute;
+  inset: 0;
 }
 .reading-photo {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -180,6 +205,7 @@
 }
 .photo-timestamp {
   display: none;
+  pointer-events: none;
   position: absolute;
   inset-block-end: 12px;
   inset-inline-end: 12px;
@@ -190,7 +216,8 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.reading-photo:has(.camera-photo) ~ .photo-timestamp {
+.reading-photo:has(.camera-photo) ~ .photo-timestamp,
+.lightbox-photo > .photo-timestamp {
   display: block;
 }
 .logbook > .reading-history-row {

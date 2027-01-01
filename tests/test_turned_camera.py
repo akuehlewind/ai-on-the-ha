@@ -172,3 +172,34 @@ def test_the_angle_and_the_section_survive_a_restart(tmp_path):
         moved = upload(client, path, photo(178))
         place = placement(client, meter, moved["id"]).json()
         assert (abs(place["turn"]), place["width"], place["height"]) == (180, 800, 600)
+
+
+def test_values_of_each_area_in_a_photo(client):
+    """The meter page shows them in the photo. Looking at them never changes a result."""
+    regions, _ = suggest_regions(photo(0))
+    meter, path = set_up(client, METER, photo(0), regions, auto_register=True)
+    places = {region.id: region.decimal_place for region in regions}
+
+    def values(capture, revision=1):
+        params = {"meter_id": meter, "revision": revision}
+        return client.get(f"/api/v1/captures/{capture}/digits", params=params)
+
+    taken = upload(client, path, photo(180))
+    digits = values(taken["id"]).json()["digits"]
+    assert sum(digit * 10.0 ** places[area] for area, digit in digits.items()) == pytest.approx(
+        1234.5678
+    )
+    # A dial without a visible pointer leaves the other areas readable.
+    covered = photo(0)
+    dial = next(region for region in regions if region.kind == "dial")
+    covered.paste((225, 225, 220), (dial.x, dial.y, dial.x + dial.width, dial.y + dial.height))
+    unclear = upload(client, path, covered)
+    assert unclear["candidate_value"] is None
+    assert values(unclear["id"]).json()["digits"] == {**digits, dial.id: None}
+    captures = client.get(path + "/captures").json()["items"]
+    assert captures[0] == unclear
+    # A photo in which the meter is not found has no values.
+    assert values(upload(client, path, Image.new("RGB", covered.size))["id"]).json() == {
+        "digits": {}
+    }
+    assert values(taken["id"], revision=2).status_code == 409

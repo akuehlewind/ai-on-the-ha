@@ -25,6 +25,38 @@ export function surfaceStyle(view: PhotoView, { width, height }: PhotoSize) {
   };
 }
 
+/** Place the same part in a frame of any shape. Only the sides may be cut, never an area. */
+export function enlargedStyle(
+  view: PhotoView,
+  areas: Box[],
+  size: PhotoSize,
+  frame: PhotoSize,
+) {
+  const height = fittedHeight(size) / view.zoom;
+  const center = size.width / 2 + view.x;
+  // A meter face is round, so its width is the height of the part.
+  const width = Math.min(
+    height * stageRatio,
+    Math.max(
+      height,
+      ...areas.map(
+        (area) => 2.2 * Math.max(center - area.x, area.x + area.width - center),
+      ),
+    ),
+  );
+  const scale = Math.min(frame.width / width, frame.height / height);
+  const reach = (photo: number, room: number, place: number) => {
+    const most = Math.max(0, (photo - room / scale) / 2);
+    return Math.max(-most, Math.min(most, place));
+  };
+  const x = reach(size.width, frame.width, view.x);
+  const y = reach(size.height, frame.height, view.y);
+  return {
+    width: size.width * scale,
+    transform: `translate(${(-x / size.width) * 100}%, ${(-y / size.height) * 100}%)`,
+  };
+}
+
 /** The saved form of a view. Nobody sees smaller differences. */
 export function roundView({ zoom, x, y }: PhotoView): PhotoView {
   return {

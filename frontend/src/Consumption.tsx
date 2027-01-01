@@ -4,6 +4,7 @@ import { MeasurementChart } from "./MeasurementChart";
 import { ReadingHistory } from "./ReadingHistory";
 import { PhotoTimestamp } from "./PhotoTimestamp";
 import { Photo } from "./Frame";
+import { PhotoAreas, PhotoLightbox, placeAreas } from "./PhotoAreas";
 import { UsageChart, UsagePeriodControls, useUsagePeriod } from "./UsageChart";
 import { locale, t, reading } from "./i18n";
 import {
@@ -52,28 +53,40 @@ const clamp = (value: number, most: number) =>
 function ReadingPhoto({
   meter,
   captureId,
+  at,
   revision,
   api,
   state,
   onReady,
   onFailed,
+  enlarged = false,
+  onEnlarge,
 }: {
   meter: Meter;
   captureId: string;
+  at: string | null;
   revision: number;
   api: Api;
   /** A newer photo loads out of sight and then fades in over the old one. */
   state?: "loading" | "entering";
   onReady?: () => void;
   onFailed?: () => void;
+  enlarged?: boolean;
+  onEnlarge?: (open: boolean) => void;
 }) {
   const [areasDone, setAreasDone] = useState(false);
-  const [size, setSize] = useState<{ width: number; height: number }>();
+  const [size, setSize] = useState<{
+    width: number;
+    height: number;
+    src: string;
+  }>();
   const [placed, setPlaced] = useState<Schema["PhotoPlacement"]>();
   const [overlay, setOverlay] = useState<{
     regions: Schema["ProfileOut"]["regions"];
-    transform?: string;
+    matrix?: Schema["PhotoPlacement"]["matrix"];
   }>();
+  // Nothing until the answer is there, and no digits if there is none.
+  const [digits, setDigits] = useState<Schema["PhotoDigits"]["digits"]>();
   // The part to show is unknown until the meter was searched in the photo.
   const [fit, setFit] = useState<{
     areas: Schema["ProfileOut"]["regions"];
@@ -100,6 +113,14 @@ function ReadingPhoto({
         setFit({ areas: profile.regions, outline: null });
         return;
       }
+      void api<Schema["PhotoDigits"]>(
+        `/captures/${captureId}/digits?meter_id=${meter.id}&revision=${revision}`,
+        options,
+      )
+        .catch(() => ({ digits: {} }))
+        .then(({ digits }) => {
+          if (!controller.signal.aborted) setDigits(digits);
+        });
       let place: Schema["PhotoPlacement"] | undefined;
       if (profile.reference_capture_id !== captureId)
         place = await api<Schema["PhotoPlacement"]>(
@@ -154,9 +175,8 @@ function ReadingPhoto({
                 outline,
               });
           });
-      const transform = place && `matrix(${a} ${c} ${b} ${d} ${x} ${y})`;
       if (!controller.signal.aborted)
-        setOverlay({ regions: profile.regions, transform });
+        setOverlay({ regions: profile.regions, matrix: place?.matrix });
     }
     void loadAreas()
       .catch(() => {
@@ -205,7 +225,8 @@ function ReadingPhoto({
       : fit === undefined
         ? !known || !areasDone
         : !!fit && !found);
-  const ready = areasDone && !waiting;
+  // The next photo brings its values along instead of showing them a moment later.
+  const ready = areasDone && !waiting && (!overlay || !!digits);
   useEffect(() => {
     if (ready) onReady?.();
   }, [ready]);
@@ -227,37 +248,33 @@ function ReadingPhoto({
       >
         <Photo id={captureId} load={api} onSize={setSize} onFailed={onFailed} />
         {size && overlay && (
-          <svg
-            className="reading-photo-areas"
-            aria-hidden="true"
-            viewBox={`0 0 ${size.width} ${size.height}`}
-          >
-            <g transform={overlay.transform}>
-              {overlay.regions
-                .filter((r) => r.kind !== "anchor")
-                .map((r) =>
-                  r.kind === "dial" ? (
-                    <ellipse
-                      key={r.id}
-                      cx={r.x + r.width / 2}
-                      cy={r.y + r.height / 2}
-                      rx={r.width / 2}
-                      ry={r.height / 2}
-                    />
-                  ) : (
-                    <rect
-                      key={r.id}
-                      x={r.x}
-                      y={r.y}
-                      width={r.width}
-                      height={r.height}
-                    />
-                  ),
-                )}
-            </g>
-          </svg>
+          <PhotoAreas {...overlay} size={size} digits={digits} />
         )}
       </div>
+      {size && !waiting && !state && (
+        <button
+          type="button"
+          className="camera-photo-open"
+          aria-label={t("Enlarge photo of {name}", { name: meter.name })}
+          onClick={() => onEnlarge?.(true)}
+        />
+      )}
+      {size && enlarged && (
+        <PhotoLightbox
+          title={t("Latest photo of {name}", { name: meter.name })}
+          at={at}
+          size={size}
+          view={view || wholePhoto}
+          areas={
+            overlay
+              ? placeAreas(overlay.regions, overlay.matrix)
+              : (fit?.areas ?? [])
+          }
+          onClose={() => onEnlarge?.(false)}
+        >
+          {overlay && <PhotoAreas {...overlay} size={size} digits={digits} />}
+        </PhotoLightbox>
+      )}
     </div>
   );
 }
@@ -283,11 +300,18 @@ function LatestPhoto({
   const [next, setNext] = useState<typeof latest>();
   const [entering, setEntering] = useState(false);
   const [failed, setFailed] = useState("");
+  const [enlarged, setEnlarged] = useState(false);
   useEffect(() => {
+    // The photo stays the same while a person looks at it in large.
+    if (enlarged) {
+      setNext(undefined);
+      setEntering(false);
+      return;
+    }
     // One photo at a time, so that a slow one still gets its turn.
     if (!next && latest.key !== shown.key && latest.key !== failed)
       setNext(latest);
-  }, [latest.key, next, shown, failed]);
+  }, [latest.key, next, shown, failed, enlarged]);
   useEffect(() => {
     if (!next || !entering) return;
     const timer = window.setTimeout(() => {
@@ -308,8 +332,11 @@ function LatestPhoto({
           key={photo.key}
           meter={meter}
           captureId={photo.captureId}
+          at={photo.at}
           revision={photo.revision}
           api={api}
+          enlarged={enlarged && photo === shown}
+          onEnlarge={setEnlarged}
           {...(photo === next && {
             state: entering ? "entering" : "loading",
             onReady: () => setEntering(true),
