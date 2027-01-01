@@ -284,6 +284,7 @@ export const deApp: Record<string, string> = {
     "Derzeit nur ein oder aus. Aktualisiere die Firmware unter „Kameras“, um das Blitzlicht zu dimmen.",
   Contrast: "Kontrast",
   Sharpness: "Schärfe",
+  "Take test photo": "Testfoto aufnehmen",
   "Take new photo": "Neues Kamerafoto aufnehmen",
   "Reset controls": "Regler zurücksetzen",
   "Automatic updates": "Automatische Updates",

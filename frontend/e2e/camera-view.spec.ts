@@ -164,10 +164,13 @@ test("a camera without a photo takes one when its view opens", async ({
     { times: 1 },
   );
   await openPage(page, "#/cameras");
-  await page
+  const placeholder = page
     .locator(`#camera-${meter.device_id}`)
-    .getByRole("button", { name: "Take new photo" })
-    .click();
+    .getByRole("button", { name: "Take test photo" });
+  const around = (await placeholder.boundingBox())!;
+  const icon = (await placeholder.locator("svg").boundingBox())!;
+  expect(icon.y + icon.height / 2).toBeCloseTo(around.y + around.height / 2, 0);
+  await placeholder.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("alert")).toBeVisible();
   await expect(
@@ -179,7 +182,7 @@ test("a camera without a photo takes one when its view opens", async ({
   // Opening it again takes the photo without another click.
   await page
     .locator(`#camera-${meter.device_id}`)
-    .getByRole("button", { name: "Take new photo" })
+    .getByRole("button", { name: "Take test photo" })
     .click();
   await expect(dialog.locator("img")).toBeVisible();
   await expect(dialog.locator("time")).toBeVisible();
@@ -188,4 +191,25 @@ test("a camera without a photo takes one when its view opens", async ({
   ).toBeInViewport({ ratio: 1 });
   const { items } = await call(page, "GET", `/meters/${meter.id}/captures`);
   expect(items).toEqual([]);
+});
+
+test("the camera menu takes a test photo", async ({ page }) => {
+  const meter = await prepareMeter(page, "water-dials", true);
+  await openPage(page, "#/cameras");
+  const card = page.locator(`#camera-${meter.device_id}`);
+  const menu = card.getByRole("button", { name: "More camera actions" });
+  await menu.click();
+  const taken = page.waitForResponse(/\/current-photo/);
+  await page.getByRole("menuitem").first().click();
+  expect((await taken).ok()).toBe(true);
+  const dialog = page.getByRole("dialog");
+  const image = dialog.locator("img");
+  await expect(image).toBeVisible();
+  await expect(dialog.locator(".busy-status")).toHaveCount(0);
+  const source = await image.getAttribute("src");
+  await dialog.getByRole("button", { name: "Take another photo" }).click();
+  await expect(image).not.toHaveAttribute("src", source!);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(menu).toBeFocused();
 });

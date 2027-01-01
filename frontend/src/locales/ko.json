@@ -466,6 +466,7 @@
   "On or off only. Update the firmware under Cameras to dim the flash.": "플래시는 현재 켜기와 끄기만 가능합니다. 세기를 조절하려면 카메라 메뉴에서 펌웨어를 업데이트하세요.",
   "Contrast": "대비",
   "Sharpness": "선명도",
+  "Take test photo": "테스트 사진 촬영",
   "Take new photo": "새 사진 촬영",
   "Reset controls": "초기화 제어",
   "Automatic updates": "자동 업데이트",

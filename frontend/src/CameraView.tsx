@@ -19,6 +19,7 @@ type Schema = components["schemas"];
 export function CameraView({
   camera,
   path,
+  takeNow,
   at,
   title,
   updating,
@@ -26,9 +27,11 @@ export function CameraView({
   close,
 }: {
   camera?: Schema["DeviceOut"];
-  /** Missing while the camera has no stored photo. The view then takes one right away. */
+  /** Missing while the camera has no stored photo. */
   path?: string;
   at: string | null;
+  /** Take a photo as soon as the view opens. */
+  takeNow: boolean;
   title: string;
   updating: boolean;
   api: <T>(path: string, init?: RequestInit) => Promise<T>;
@@ -83,7 +86,7 @@ export function CameraView({
   const takeRef = useRef(take);
   takeRef.current = take;
   useEffect(() => {
-    if (!path && !updating) void takeRef.current();
+    if (takeNow && !updating) void takeRef.current();
   }, []);
   const waiting = pending || updating || blocked;
   // Show the effect once the slider was released. Quick changes give one photo.

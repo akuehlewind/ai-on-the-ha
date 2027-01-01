@@ -553,6 +553,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     path?: string;
     at: string | null;
     title: string;
+    takeNow: boolean;
   } | null>(null);
   const [deviceDetails, setDeviceDetails] = useState<Device | null>(null);
   const [updatingCameras, setUpdatingCameras] = useState<Set<string>>(
@@ -3701,6 +3702,16 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                       draftQuantity === "energy" ||
                       draftQuantity === "gauge" ||
                       draftQuantity === "generic");
+                  const openPhoto = (takeNow: boolean) =>
+                    setCameraPhoto({
+                      camera: d.id,
+                      path: latestMeter
+                        ? `/captures/${latestMeter.last_capture_id}/image?rotation=0`
+                        : undefined,
+                      at: latestMeter?.last_capture_at ?? null,
+                      title: t("Latest photo of {name}", { name: d.name }),
+                      takeNow,
+                    });
                   return (
                     <article
                       className="panel device-row"
@@ -3716,16 +3727,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                               aria-label={t("Enlarge photo of {name}", {
                                 name: d.name,
                               })}
-                              onClick={() =>
-                                setCameraPhoto({
-                                  camera: d.id,
-                                  path: `/captures/${latestMeter.last_capture_id}/image?rotation=0`,
-                                  at: latestMeter.last_capture_at,
-                                  title: t("Latest photo of {name}", {
-                                    name: d.name,
-                                  }),
-                                })
-                              }
+                              onClick={() => openPhoto(false)}
                             >
                               <Photo
                                 load={api}
@@ -3738,21 +3740,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                           ) : isConnected(d) ? (
                             <button
                               type="button"
-                              className="camera-photo-open"
-                              aria-label={t("Take new photo")}
-                              onClick={() =>
-                                setCameraPhoto({
-                                  camera: d.id,
-                                  at: null,
-                                  title: t("Latest photo of {name}", {
-                                    name: d.name,
-                                  }),
-                                })
-                              }
+                              className="camera-photo-open camera-preview-placeholder"
+                              aria-label={t("Take test photo")}
+                              onClick={() => openPhoto(true)}
                             >
-                              <span className="camera-preview-placeholder">
-                                <Camera size="1.5rem" aria-hidden="true" />
-                              </span>
+                              <Camera size="1.5rem" aria-hidden="true" />
                             </button>
                           ) : (
                             <div
@@ -3789,6 +3781,15 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                           <OverflowMenu
                             label={t("More camera actions")}
                             actions={[
+                              ...(isConnected(d)
+                                ? [
+                                    {
+                                      label: t("Take test photo"),
+                                      disabled: updatingCameras.has(d.id),
+                                      run: () => openPhoto(true),
+                                    },
+                                  ]
+                                : []),
                               ...(phoneLayout
                                 ? [
                                     {

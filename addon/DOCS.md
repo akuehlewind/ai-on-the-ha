@@ -42,7 +42,7 @@ The app stores photos, readings and camera keys in its data directory. Home Assi
 
 ## Light and picture
 
-To align the camera, open **Cameras**, select its photo and choose **Take another photo**. You see the whole photo exactly as the camera sends it. **Flash intensity** lights up a dark housing and applies only to this view. These photos are not stored and create no reading.
+To align the camera, open **Cameras** and choose **⋯ → Take test photo** on the camera. **Take another photo** repeats it. You see the whole photo exactly as the camera sends it. **Flash intensity** lights up a dark housing and applies only to this view. These photos are not stored and create no reading.
 
 You usually don't need to change anything here. To adjust the light or the picture, open **Meter settings → Light and picture**. When you release a slider, the app takes a trial photo and reads the meter again. Choose **Save settings** to keep the change. An adjustable flash requires camera firmware 0.1.0-alpha.2 or later.
 

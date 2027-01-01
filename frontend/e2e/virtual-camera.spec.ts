@@ -165,6 +165,7 @@ test("the picture changes right away and is only saved on request", async ({
   await expect(card.getByText("Firmware")).toHaveCount(0);
   await card.getByRole("button", { name: "More camera actions" }).click();
   await expect(page.getByRole("menuitem")).toHaveText([
+    "Take test photo",
     "Adjust virtual camera",
     "Device details",
     "Delete camera",

@@ -466,6 +466,7 @@
   "On or off only. Update the firmware under Cameras to dim the flash.": "フラッシュは現在オンとオフのみ可能です。明るさを調整するには「カメラ」でファームウェアを更新してください。",
   "Contrast": "コントラスト",
   "Sharpness": "見た目を鋭くする",
+  "Take test photo": "テスト写真を撮影",
   "Take new photo": "新しい写真を撮影",
   "Reset controls": "リセットボタン",
   "Automatic updates": "自動更新",
