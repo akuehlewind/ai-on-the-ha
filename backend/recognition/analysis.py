@@ -14,8 +14,8 @@ from .alignment import AlignmentError, Area, align, registered_photo
 from .carry import settle_wheels
 from .dial import dial_digit, pointer_angle
 from .exposure import brightened
-from .glyphs import confirms_digit, likely_digits, read_light_digit, read_wheel, shows_whole_digit
-from .hidden import is_covered, on_dark_wheel, read_hidden
+from .glyphs import confirms_digit, likely_digits, read_wheel, shows_whole_digit
+from .hidden import on_dark_wheel, on_paper, read_dark_wheel, read_hidden_turn
 from .segments import read_segments
 from .templates import (
     matches_reference_glyph,
@@ -112,10 +112,13 @@ def upright_digit(image: Image.Image, box: tuple[int, int, int, int], tilt: floa
 def whole_digit(image: Image.Image, samples: list[tuple[int, bytes]] | None = None) -> int | None:
     """Read a wheel that shows one digit."""
     if on_dark_wheel(image):
-        # A covered part changes the outline, so only the visible part may decide.
-        clear = None if is_covered(image) else read_light_digit(image)
-        return read_hidden(image) if clear is None else clear
+        return read_dark_wheel(image)
     return read_wheel(image, read_printed_digit(image, samples))
+
+
+def wheel_turn(image: Image.Image, last: bool) -> Turn | None:
+    """Read a wheel between two digits."""
+    return read_hidden_turn(image, last) if on_dark_wheel(image) else read_turn(image)
 
 
 def plausibility(frame: Frame, value: Decimal) -> tuple[str, ...]:
@@ -263,6 +266,9 @@ def analyze(frame: Frame) -> Estimate:
             rest if finer is None else round(finer / 10)
         )
     tilt = register_tilt(frame.areas)
+    cells = [image.crop(a.box(dx, dy)) for a in frame.areas if a.kind == "digit"]
+    # A reflection can hide that a wheel is dark, but its neighbors still show it.
+    dark = 2 * sum(on_dark_wheel(cell) for cell in cells) > len(cells)
     reference_digits = {}
     reference_samples = []
     if frame.reference is not frame.image:
@@ -273,6 +279,7 @@ def analyze(frame: Frame) -> Estimate:
                 if known is not None and not split_wheel(crop):
                     reference_digits[a.id] = (known, crop)
                     reference_samples.extend(wheel_samples(crop, known))
+    finest = min((a.decimal_place for a in frame.areas if a.kind != "anchor"), default=0)
     regions = []
     turns: dict[str, Turn] = {}
     choices: dict[str, frozenset[int]] = {}
@@ -282,13 +289,17 @@ def analyze(frame: Frame) -> Estimate:
             continue
         roi = image.crop(area.box(dx, dy))
         upright = upright_digit(image, area.box(dx, dy), tilt)
-        can_label = False
+        can_label = covered = False
         if area.kind == "dial":
             digit = dial_digits.get(area.decimal_place)
             guidance = "Center the red pointer and include the whole dial."
         elif area.kind == "segments":
             digit = read_segments(roi)
             guidance = "Frame one full seven-segment cell."
+        elif area.kind == "digit" and dark and not (on_dark_wheel(upright) or on_paper(upright)):
+            digit = None
+            covered = True
+            guidance = "Check contrast and frame a single digit."
         elif area.kind == "digit" and split_wheel(upright) and not shows_whole_digit(upright):
             digit = None
             guidance = WHEEL_MOVING
@@ -314,8 +325,8 @@ def analyze(frame: Frame) -> Estimate:
             raise ValueError("Unsupported area kind.")
         # Next to a dial that is about to pass zero, a digit can be readable but cut off.
         passing = dial_digits.get(area.decimal_place - 1) in (9, 0)
-        if area.kind == "digit" and (digit is None or passing):
-            turn = read_turn(upright)
+        if area.kind == "digit" and not covered and (digit is None or passing):
+            turn = wheel_turn(upright, area.decimal_place == finest)
             if turn is not None and digit not in (turn.digit, (turn.digit + 1) % 10):
                 turns[area.id] = turn
         regions.append(

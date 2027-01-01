@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 
 from .glyphs import digit_templates, glyph_tile, normalized
+from .hidden import dark_wheel_templates
 from .scales import find_numbered_dials, numbered_ring, scale_faces
 
 Gray = np.typing.NDArray[np.uint8]
@@ -394,7 +395,9 @@ def _annulus(face: np.ndarray) -> np.ndarray:
     return values
 
 
-def _digit_score(ink: Gray, row: tuple[Glyph, ...], mirror: bool, half: bool = False) -> float:
+def _digit_score(
+    ink: Gray, row: tuple[Glyph, ...], mirror: bool, half: bool = False, on_dark: bool = False
+) -> float:
     """Return the mean similarity of the cells to their closest printed digits."""
     tiles = []
     for g in row:
@@ -402,7 +405,8 @@ def _digit_score(ink: Gray, row: tuple[Glyph, ...], mirror: bool, half: bool = F
         tile = ink[max(0, y) : y + round(g.height), max(0, x) : x + round(g.width)]
         tile = tile[:: -1 if half else 1, :: -1 if mirror != half else 1]
         tiles.append(glyph_tile(tile).ravel())
-    return float((np.array(tiles) @ digit_templates().T).max(axis=1).mean())
+    templates = dark_wheel_templates() if on_dark else digit_templates()
+    return float((np.array(tiles) @ templates.T).max(axis=1).mean())
 
 
 def _scale_score(ink: Gray, dials: Sequence[Dial], mirror: bool) -> float:
@@ -420,8 +424,10 @@ def _scale_score(ink: Gray, dials: Sequence[Dial], mirror: bool) -> float:
     return float(np.mean(scores))
 
 
-def _upright_score(ink: Gray, row: tuple[Glyph, ...], dials: Sequence[Dial], mirror: bool) -> float:
-    digits = _digit_score(ink, row, mirror) if row else 0.0
+def _upright_score(
+    ink: Gray, row: tuple[Glyph, ...], dials: Sequence[Dial], mirror: bool, on_dark: bool
+) -> float:
+    digits = _digit_score(ink, row, mirror, on_dark=on_dark) if row else 0.0
     return digits + (_scale_score(ink, dials, mirror) if dials else 0.0)
 
 
@@ -487,7 +493,7 @@ def rank_orientations(image: Image.Image) -> tuple[tuple[int, bool], bool] | Non
         for mirror in (False, True):
             # Mirrored photos are rare. Require clearer evidence for them.
             page = _rotate(light, turn) if on_dark else turned
-            score = _upright_score(255 - page, cells, moved, mirror) - 0.008 * mirror
+            score = _upright_score(255 - page, cells, moved, mirror, on_dark) - 0.008 * mirror
             score += 0.08 * below
             scores.append((score, turn, mirror))
     scores.sort(key=lambda item: item[0], reverse=True)

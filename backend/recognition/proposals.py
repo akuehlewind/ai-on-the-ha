@@ -12,11 +12,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .alignment import Area
 from .dial import dial_proposals
-from .hidden import on_dark_wheel
+from .hidden import clear_pair, hidden_pair_scores, on_dark_wheel
 from .layout import find_layout, rank_orientations
 from .segments import read_segments
 from .templates import read_printed_digit
-from .turning import pair_scores, read_turn
 
 
 @dataclass(frozen=True)
@@ -255,8 +254,8 @@ def _with_last_wheel(
             continue
         x, y, right, bottom = (round(value / scale) for value in cell.box)
         tile = image.crop((x, y, right, bottom))
-        scores = pair_scores(tile) if on_dark_wheel(tile) else None
-        if scores is not None and read_turn(tile) is not None:
+        scores = hidden_pair_scores(tile, True) if on_dark_wheel(tile) else None
+        if scores is not None and clear_pair(*scores) is not None:
             found.append((float(scores[0].max()), cell))
     return [*row, max(found, key=lambda item: item[0])[1]] if found else row
 

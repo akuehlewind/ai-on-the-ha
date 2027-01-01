@@ -9,7 +9,12 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from backend.app.imaging import orient
 from backend.recognition.analysis import Frame, analyze, whole_digit
-from backend.recognition.hidden import is_covered, on_dark_wheel, read_hidden
+from backend.recognition.hidden import (
+    hidden_pair_scores,
+    on_dark_wheel,
+    read_dark_wheel,
+    read_hidden_turn,
+)
 from backend.recognition.layout import detect_orientation
 from backend.recognition.proposals import suggest_regions
 from backend.simulator.meters import METERS, photograph
@@ -56,7 +61,7 @@ def test_a_covered_digit_is_read_or_left_open(cover):
     for digit in range(10):
         image = wheel(digit, frame=cover in (spot, streak))
         cover(image)
-        found.append(read_hidden(finished(image)))
+        found.append(read_dark_wheel(finished(image)))
     assert all(value in (None, digit) for digit, value in enumerate(found))
     assert sum(value is not None for value in found) >= 6
 
@@ -70,7 +75,7 @@ def test_the_lines_of_a_scale_are_no_part_of_the_digit():
         for y in range(4, 90, 14):
             pen.rectangle((0, y, 10, y + 2), fill=LIGHT)
             pen.rectangle((81, y, 91, y + 2), fill=LIGHT)
-        found.append(read_hidden(finished(image)))
+        found.append(read_dark_wheel(finished(image)))
     assert all(value in (None, digit) for digit, value in enumerate(found))
     assert sum(value is not None for value in found) >= 8
 
@@ -78,28 +83,97 @@ def test_the_lines_of_a_scale_are_no_part_of_the_digit():
 def test_parts_of_two_digits_are_no_digit():
     for digit in range(10):
         for part in (0.35, 0.5, 0.65):
-            assert read_hidden(finished(wheel(digit, part))) is None
+            assert read_dark_wheel(finished(wheel(digit, part))) is None
 
 
 def test_only_light_ink_on_a_dark_wheel_is_compared():
     paper = Image.fromarray(255 - np.asarray(wheel(4)))
     assert on_dark_wheel(wheel(4)) and not on_dark_wheel(paper)
-    assert read_hidden(paper) is None
+    assert read_dark_wheel(paper) is None
     assert whole_digit(paper) == 4
     for image in (Image.new("RGB", (8, 8)), Image.new("RGB", (70, 90)), Image.new("RGB", (9, 90))):
         assert not on_dark_wheel(image)
-        assert read_hidden(image) is None
+        assert read_dark_wheel(image) is None
 
 
 def test_a_mostly_covered_digit_stays_open():
     image = wheel(8)
     ImageDraw.Draw(image).rectangle((0, 0, 69, 50), fill=LAMP)
-    assert is_covered(image) and not is_covered(wheel(8))
     assert whole_digit(image) is None
     image = wheel(8)
     ImageDraw.Draw(image).rectangle((0, 0, 30, 89), fill=LAMP)
     ImageDraw.Draw(image).rectangle((38, 0, 69, 89), fill=LAMP)
     assert whole_digit(image) is None
+
+
+def glare(image: Image.Image, center: int, thick: int, slant: int = 0) -> Image.Image:
+    """Draw a lamp that is mirrored along the highest line of the wheel."""
+    page = np.asarray(image).astype(np.float32)
+    rows = np.arange(page.shape[0])[:, None] - center
+    rows = rows - slant * np.linspace(-0.5, 0.5, page.shape[1])
+    line = np.exp(-(np.abs(rows / thick) ** 3))[:, :, None]
+    return Image.fromarray(np.clip(page + line * (215 - 0.6 * page), 0, 255).astype(np.uint8))
+
+
+@pytest.mark.parametrize("thick", (2, 4))
+@pytest.mark.parametrize("slant", (0, 5))
+def test_a_mirrored_line_never_changes_a_digit(thick, slant):
+    found = []
+    for digit in range(10):
+        for center in (40, 48):
+            image = glare(finished(wheel(digit)), center, thick, slant)
+            found.append((digit, whole_digit(image)))
+    assert all(value in (None, digit) for digit, value in found)
+    # The more the line covers, the more digits stay open.
+    assert sum(value is not None for _, value in found) >= {2: 14, 4: 8}[thick]
+
+
+def scale_wheel(digit: int, part: float, mirror: int | None = None) -> Image.Image:
+    """Draw the last wheel between two digits, with an optional mirror in its 6."""
+    image = Image.new("RGB", (70, 90), BLACK)
+    pen = ImageDraw.Draw(image)
+    font = ImageFont.load_default(size=72)
+    for row in (-1, 0, 1, 2):
+        center = 45 + (row - part) * 74
+        pen.text((35, center), str((digit + row) % 10), font=font, fill=LIGHT, anchor="mm")
+        if mirror is not None and (digit + row) % 10 == 6:
+            pen.ellipse((20, center - 7, 50, center + 27), fill=(mirror,) * 3)
+    return finished(image)
+
+
+@pytest.mark.parametrize("lamp", (False, True))
+def test_a_wheel_between_two_digits_shows_the_upper_one(lamp):
+    found = []
+    for digit in range(10):
+        for part in (0.35, 0.5, 0.65):
+            image = scale_wheel(digit, part)
+            turn = read_hidden_turn(glare(image, 45, 2) if lamp else image, True)
+            found.append((digit, part, turn))
+    clear = [(digit, part, turn) for digit, part, turn in found if turn is not None]
+    assert all(turn.digit == digit for digit, _, turn in clear)
+    assert all(abs(turn.part - part) < 0.15 for _, part, turn in clear)
+    assert len(clear) >= 20
+
+
+def test_the_mirror_for_sensors_does_not_hide_the_last_digit():
+    found = []
+    for light in (60, 110, 200):
+        for digit in (5, 6):
+            for part in (0.5, 0.65):
+                image = scale_wheel(digit, part, light)
+                scores = hidden_pair_scores(image, True)
+                assert scores is not None and scores[0].max() <= 1.01
+                turn = read_hidden_turn(image, True)
+                found.append((digit, None if turn is None else turn.digit))
+    assert all(value in (None, digit) for digit, value in found)
+    assert sum(value is not None for _, value in found) >= 10
+
+
+def test_a_covered_wheel_between_two_digits_stays_open():
+    image = scale_wheel(3, 0.5)
+    ImageDraw.Draw(image).rectangle((0, 12, 69, 78), fill=LAMP)
+    assert read_hidden_turn(image, True) is None
+    assert read_hidden_turn(Image.new("RGB", (70, 90)), True) is None
 
 
 def reading(image: Image.Image) -> tuple[list[int], str | None]:
@@ -116,6 +190,42 @@ def test_the_register_is_found_beside_a_barcode(turn):
     found = detect_orientation(photo)
     assert found is not None and abs((found[0] - turn + 180) % 360 - 180) <= 3 and not found[1]
     assert reading(orient(photo, *found, False)) == (PLACES, str(value))
+
+
+@pytest.mark.parametrize("turn", (0, 90))
+def test_a_dim_photo_is_enough_to_find_and_read_the_register(turn):
+    value = Decimal("12078.516")
+    photo = photograph(METER, value, NORMAL)
+    dim = photo.point(lambda light: round(0.35 * light)).rotate(turn, expand=True)
+    found = detect_orientation(dim)
+    assert found is not None and abs((found[0] - turn + 180) % 360 - 180) <= 3 and not found[1]
+    assert reading(orient(dim, *found, False)) == (PLACES, str(value))
+
+
+def test_a_mirrored_line_across_the_register_gives_no_wrong_value():
+    value = Decimal("80308.508")
+    photo = photograph(METER, value, NORMAL)
+    areas, _ = suggest_regions(photo)
+    first, last = areas[0], areas[-1]
+    box = first.x, first.y, last.x + last.width, last.y + last.height
+    lit = glare(photo.crop(box), first.height // 2, 2)
+    photo.paste(lit, box[:2])
+    frame = Frame("m", "c", 1, tuple(areas), photo, photo, (), datetime.now(UTC), None, None)
+    digits = [region.digit for region in analyze(frame).regions]
+    assert all(a in (None, int(b)) for a, b in zip(digits, "80308508", strict=True))
+    assert sum(digit is not None for digit in digits) >= 4
+
+
+def test_a_wheel_behind_a_wide_reflection_stays_open():
+    photo = photograph(METER, Decimal("12078.516"), NORMAL)
+    areas, _ = suggest_regions(photo)
+    covered = areas[2]
+    # The reflection is not white, so only the neighbors show that this wheel is dark.
+    photo.paste((150, 155, 160), covered.box())
+    frame = Frame("m", "c", 1, tuple(areas), photo, photo, (), datetime.now(UTC), None, None)
+    estimate = analyze(frame)
+    assert estimate.candidate_value is None
+    assert [region.digit for region in estimate.regions][:5] == [1, 2, None, 7, 8]
 
 
 @pytest.mark.parametrize("value", ("14427.2509", "92675.6582", "48573.8843", "61353.8868"))

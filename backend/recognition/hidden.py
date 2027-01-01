@@ -4,14 +4,18 @@ Hidden pixels are left out of the comparison instead of counting as paper or ink
 is compared with the same visible pixels, so a hidden part can never speak for one of them.
 """
 
+from collections.abc import Sequence
 from functools import lru_cache
 
 import cv2
 import numpy as np
 from PIL import Image
 
-from .glyphs import drawn_digits
+from .glyphs import digit_templates, drawn_digits, glyph_tile, read_light_digit
+from .turning import Turn
 
+# Ink, visible pixels, and the upper, lower and right end of the digit.
+Part = tuple[np.ndarray, np.ndarray, int, int, int]
 # Center lines of the round, narrow numerals on dark wheels, on a grid 6 units wide and 10 high.
 # An arc has a center, two radii and the angles of both ends, clockwise from the right.
 Line = tuple[tuple[float, float], ...]
@@ -40,18 +44,28 @@ _ROUND_STROKES: tuple[tuple[tuple[Line, ...], tuple[Arc, ...]], ...] = (
 )
 
 ROWS = 40
+LAMP = 0.35  # A mirrored line is lighter than this beside the digit, compared with the digit.
 GLARE = 236
+CONTRAST = 25.0
 PAPER = 0.55  # Brightness around the digit, between the dark and the light pixels.
 ROOM = 10  # Digits may reach beyond the sides of the window.
 FAMILIES = (0, 0, 1, 1, 2, 2, 2, 3, 3, 3)  # Styles that belong to the same numerals.
 ASPECTS = (0.45, 0.53, 0.61, 0.69)
 INK = 0.45
+SHINE = 1.35  # Brighter than this, compared with the digit, is no paint.
 HAZE = 11  # Wider than any line of a digit.
 SIMILAR = 0.82
-LEAD = 0.03  # Over the similarity of every other digit.
-CLEAR = 0.24  # How far the pixels are on the side of the digit, where another one differs.
+LEAD = 0.02  # Over the similarity of every other digit.
+CLEAR = 0.1  # How far the pixels are on the side of the digit, where another one differs.
 SPEAKS = 5  # The same, added up over these pixels.
-SHARE = 0.55  # Part of the digit that has to be visible.
+PAIR = 0.8
+PAIR_LEAD = 0.05
+PAIR_HEIGHTS = (26, 28, 30)
+MIRROR = 10  # The 6 whose lower part is a mirror.
+LESS = 0.03  # Without its lower part, a 6 also fits to other digits.
+UPPER = [*range(10), 5, MIRROR]
+LOWER = [*range(1, 10), 0, MIRROR, 7]
+SHARE = 0.5  # Part of the digit that has to be visible.
 
 
 @lru_cache(maxsize=1)
@@ -73,6 +87,19 @@ def _round_digits() -> tuple[tuple[np.ndarray, ...], ...]:
             styles.append(page[y : y + h, x : x + w])
         digits.append(tuple(styles))
     return tuple(digits)
+
+
+@lru_cache(maxsize=1)
+def dark_wheel_templates() -> np.ndarray:
+    """Return one row per template, including the numerals that only dark wheels have."""
+    tiles = []
+    for styles in _round_digits():
+        for drawn in styles:
+            height = drawn.shape[0]
+            for width in {min(drawn.shape[1], round(height * aspect)) for aspect in ASPECTS}:
+                narrow = cv2.resize(drawn, (width, height), interpolation=cv2.INTER_AREA)
+                tiles.append(glyph_tile(narrow / 255).ravel())
+    return np.vstack((digit_templates(), tiles))
 
 
 @lru_cache(maxsize=32)
@@ -111,25 +138,30 @@ def _visible(image: Image.Image) -> tuple[np.ndarray, np.ndarray] | None:
     if hidden.mean() > 0.55:
         return None
     dark, middle, light = np.percentile(gray[hidden == 0], (10, 50, 97))
-    if light - dark < 40 or middle > (dark + light) / 2:
+    if light - dark < CONTRAST or middle > (dark + light) / 2:
         return None
     # Haze from a lamp is wider than the lines of a digit.
     haze = cv2.morphologyEx(gray, cv2.MORPH_OPEN, np.ones((HAZE, HAZE), np.uint8))
     haze = cv2.GaussianBlur(haze, (0, 0), HAZE / 4)
     lines = np.maximum(gray - haze, 0)
     strong = float(np.percentile(lines[hidden == 0], 97))
-    if strong < 40:
+    if strong < CONTRAST:
         return None
     ink = np.clip(lines / strong, 0, 1)
+    # Paint is evenly light. A brighter line across it is a light source in the mirror.
+    paint = float(np.median(lines[(hidden == 0) & (ink > INK)]))
+    mirror = ((lines > SHINE * paint) & (hidden == 0)).astype(np.uint8)
+    if mirror.any():
+        ink = np.clip(lines / max(CONTRAST, min(strong, 1.2 * paint)), 0, 1)
+        hidden = np.maximum(hidden, cv2.dilate(mirror, np.ones((3, 3), np.uint8)))
     # A light source is mirrored as a thin line across the whole wheel.
     thick = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((4, 1), np.uint8))
     thin = np.where(hidden == 0, ink - thick, 0)
     columns = np.flatnonzero(hidden.mean(axis=0) < 0.5)
     if len(columns) < ROWS // 4:
         return ink.astype(np.float32), np.zeros_like(ink, np.float32)
-    line = thin[:, columns] > 0.12
-    ends = line[:, :4].all(axis=1) & line[:, -3:].all(axis=1)
-    mirrored = ends & (line.mean(axis=1) > 0.7)
+    hidden[_mirror_line(lines / max(CONTRAST, paint), columns)] = 1
+    mirrored = np.zeros(ROWS, bool)
     for side in (columns[1:6], columns[-6:-1]):
         rows = np.flatnonzero(np.median(thin[:, side], axis=1) > 0.12)
         marks = np.count_nonzero(np.diff(rows, prepend=-9) > 1)
@@ -147,6 +179,42 @@ def _visible(image: Image.Image) -> tuple[np.ndarray, np.ndarray] | None:
     upright = ((ink > INK).mean(axis=0) > 0.9).astype(np.uint8)
     hidden = np.maximum(hidden, cv2.dilate(upright[None], np.ones((1, 3), np.uint8)))
     return ink.astype(np.float32), (hidden == 0).astype(np.float32)
+
+
+def _mirror_line(light: np.ndarray, columns: np.ndarray) -> np.ndarray:
+    """Return the pixels of a straight line of light across the whole wheel.
+
+    A wheel is round, so a lamp is mirrored along its highest line. Inside the digit it looks
+    like ink, but only a mirrored line also reaches both sides of the window.
+    """
+    hidden = np.zeros(light.shape, bool)
+    solid = cv2.morphologyEx(light, cv2.MORPH_OPEN, np.ones((7, 1), np.uint8))
+    thin = light - solid
+    wide = cv2.dilate(thin, np.ones((3, 1), np.uint8))
+    across = (np.arange(light.shape[1]) - columns.mean()) / max(1, np.ptp(columns))
+    found = (0.0, 0, 0)
+    for slope in range(-4, 5):
+        offsets = np.rint(slope * across).astype(int)
+        for row in range(4, ROWS - 4):
+            values = wide[np.clip(row + offsets[columns], 0, ROWS - 1), columns]
+            ends = min(values[:3].min(), values[-3:].min())
+            if ends > 0.12 and (values > 0.12).mean() > 0.6 and values.sum() > found[0]:
+                found = (float(values.sum()), row, slope)
+    if not found[0]:
+        return hidden
+    _, row, slope = found
+    center = row + np.rint(slope * across).astype(int)
+    # The line is equally thick everywhere. Beside the digit, nothing else is light.
+    beside = np.concatenate((columns[:3], columns[-3:]))
+    reach = [
+        k
+        for k in range(-6, 7)
+        if np.median(light[np.clip(center[beside] + k, 0, ROWS - 1), beside]) > LAMP
+    ]
+    low, high = min(reach, default=0), max(reach, default=0)
+    rows = np.arange(ROWS)[:, None]
+    hidden[(rows >= center + low) & (rows <= center + high)] = True
+    return hidden
 
 
 def _scale_end(ink: np.ndarray, left: bool) -> slice:
@@ -183,7 +251,7 @@ def _glyph(ink: np.ndarray, seen: np.ndarray, level: float) -> tuple[int, int, i
 
 
 def _similarity(
-    ink: np.ndarray, seen: np.ndarray, top: int, height: int
+    ink: np.ndarray, seen: np.ndarray, top: int, heights: tuple[int, ...]
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return how well every digit fits to the visible pixels, and how it would look there.
 
@@ -197,9 +265,9 @@ def _similarity(
     spread = float((((ink - mean) ** 2) * seen).sum())
     best = np.full((10, max(FAMILIES) + 1), -1.0)
     drawn = np.zeros((*best.shape, *values.shape), np.float32)
-    for tall in (height, height - 1, height + 1):
+    for tall in heights:
         # The exact height only matters for the digits that can still win.
-        near = best >= best.max() - 0.25
+        near = best >= best.max() - 0.15
         # The margin of a shape is 3 pixels. Its upper end can be one pixel off.
         first = ROOM + top - 4
         rows = slice(first, first + tall + 8)
@@ -221,36 +289,31 @@ def _similarity(
     return best, drawn[:, :, inner, inner]
 
 
-def _stands_out(ink: np.ndarray, seen: np.ndarray, scores: np.ndarray, drawn: np.ndarray) -> bool:
-    """Compare the best digit with every similar one, only where the two look different."""
+def _advantage(
+    ink: np.ndarray, seen: np.ndarray, scores: np.ndarray, drawn: np.ndarray
+) -> tuple[float, float]:
+    """Return the visible part of the best digit, and its advantage over every similar one.
+
+    Only the pixels count where two digits look different. 1 means exactly the best digit, -1
+    exactly another one.
+    """
     digit, family = np.unravel_index(int(scores.argmax()), scores.shape)
     shape = drawn[digit, family]
-    if (seen * shape).sum() < SHARE * shape.sum():
-        return False
-    if scores.max() - np.delete(scores, digit, axis=0).max() < LEAD:
-        return False
+    share = float((seen * shape).sum() / shape.sum())
+    lowest = 1.0
     for other, numerals in zip(*np.nonzero(scores > scores.max() - 0.15), strict=True):
         if other == digit:
             continue
         gap = seen * (shape - drawn[other, numerals])
         weight = float((gap**2).sum())
-        # 1 means exactly this digit, -1 exactly the other one.
+        if weight < SPEAKS:
+            return share, -1.0
         side = 2 * float((gap * (ink - (shape + drawn[other, numerals]) / 2)).sum()) / weight
-        if side < CLEAR or side * weight < SPEAKS:
-            return False
-    return True
+        lowest = min(lowest, side)
+    return share, lowest
 
 
-def is_covered(image: Image.Image) -> bool:
-    """Tell whether a bright reflection lies on the window."""
-    gray = np.asarray(image.convert("L").resize((ROWS, ROWS), Image.Resampling.BOX))
-    spot = cv2.morphologyEx(
-        (gray > GLARE).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)
-    )
-    return bool(spot.any())
-
-
-def _on_paper(image: Image.Image) -> bool:
+def on_paper(image: Image.Image) -> bool:
     """Tell whether light paper surrounds the digit, which a blurred dark frame can hide."""
     gray = np.asarray(image.convert("L").resize((ROWS, ROWS), Image.Resampling.BOX), np.float32)
     clear = gray[gray <= GLARE]
@@ -271,11 +334,45 @@ def _on_paper(image: Image.Image) -> bool:
 
 def on_dark_wheel(image: Image.Image) -> bool:
     """Tell whether the window shows light ink on a dark wheel."""
-    return not _on_paper(image) and _visible(image) is not None
+    return not on_paper(image) and _visible(image) is not None
 
 
-def read_hidden(image: Image.Image) -> int | None:
-    """Return a light digit on a dark wheel only if its visible part fits to no other digit."""
+def read_dark_wheel(image: Image.Image) -> int | None:
+    """Return the digit of a dark wheel, which a reflection may cover in part.
+
+    A light source in the mirror looks like ink, for example like the middle of an 8 in a 0. So
+    a digit that seems clear only counts if the pixels without reflections do not disagree.
+    """
+    clear = None if _has_spot(image) else read_light_digit(image)
+    part = _visible_part(image)
+    if part is None:
+        return clear
+    ink, seen, top, bottom, right = part
+    if clear is not None:
+        scores, _ = _similarity(ink, seen, top, (bottom - top,))
+        if scores.max(axis=1).argmax() == clear:
+            return clear
+    parts = [part]
+    width, height = image.size
+    for left, upper in ((1, 0), (0, 1), (1, 1), (0, 0)):
+        # One pixel decides about a thin line, so the other pixels have a say as well.
+        moved = image.crop((left, upper, width - 1 + left, height - 1 + upper))
+        if (other := _visible_part(moved)) is not None:
+            parts.append(other)
+    return _read_parts(parts) if len(parts) > 2 else None
+
+
+def _has_spot(image: Image.Image) -> bool:
+    """Tell whether a bright reflection lies on the window."""
+    gray = np.asarray(image.convert("L").resize((ROWS, ROWS), Image.Resampling.BOX))
+    spot = cv2.morphologyEx(
+        (gray > GLARE).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)
+    )
+    return bool(spot.any())
+
+
+def _visible_part(image: Image.Image) -> Part | None:
+    """Return the ink, the pixels that show the digit, and its upper, lower and right end."""
     visible = _visible(image)
     if visible is None:
         return None
@@ -288,13 +385,145 @@ def read_hidden(image: Image.Image) -> int | None:
     # The neighbors on the wheel say nothing about this digit.
     seen[: max(0, top - 2)] = 0
     seen[bottom + 2 :] = 0
-    # The right side of a digit can end at the edge of the window, which nothing else shows.
-    # So the digit has to be the same with and without a hidden side.
-    covered = seen.copy()
-    covered[:, right:] = 0
-    plain, _ = _similarity(ink, seen, top, bottom - top)
-    scores, drawn = _similarity(ink, covered, top, bottom - top)
-    digit = int(scores.max(axis=1).argmax())
-    if scores.max() < SIMILAR or plain.max(axis=1).argmax() != digit:
+    return ink, seen, top, bottom, right
+
+
+def _read_parts(parts: Sequence[Part]) -> int | None:
+    """Return the digit only if all samples show it and no other one fits on average."""
+    found: list[tuple[np.ndarray, tuple[float, float]]] = []
+    for ink, seen, top, bottom, right in parts:
+        # The right side of a digit can end at the edge of the window, which nothing else shows.
+        # So the digit has to be the same with and without a hidden side.
+        covered = seen.copy()
+        covered[:, right:] = 0
+        height = bottom - top
+        scores, drawn = _similarity(ink, covered, top, (height, height - 1, height + 1))
+        best = scores.max(axis=1)
+        if found and best.argmax() != found[0][0].argmax():
+            return None
+        found.append((best, _advantage(ink, covered, scores, drawn)))
+    mean = np.mean([best for best, _ in found], axis=0)
+    digit = int(mean.argmax())
+    if mean[digit] < SIMILAR or mean[digit] - np.delete(mean, digit).max() < LEAD:
         return None
-    return digit if _stands_out(ink, covered, scores, drawn) else None
+    share, advantage = np.mean([clarity for _, clarity in found], axis=0)
+    if share < SHARE or advantage < CLEAR:
+        return None
+    ink, seen, top, bottom, _ = parts[0]
+    plain, _ = _similarity(ink, seen, top, (bottom - top,))
+    return digit if plain.max(axis=1).argmax() == digit else None
+
+
+def read_hidden_turn(image: Image.Image, last: bool = False) -> Turn | None:
+    """Return the two digits between which a dark wheel stands, from their visible parts only.
+
+    The last wheel never rests on a digit, so there all positions count.
+    """
+    scores = hidden_pair_scores(image, last)
+    return None if scores is None else clear_pair(*scores)
+
+
+def clear_pair(best: np.ndarray, parts: np.ndarray) -> Turn | None:
+    """Return the position between two digits only if no other pair fits nearly as well."""
+    digit = int(best.argmax())
+    part = float(parts[digit])
+    # A digit right in the middle belongs to both pairs.
+    same = (digit + 1) % 10 if part > 0.8 else (digit - 1) % 10 if part < 0.2 else digit
+    if best[digit] < PAIR or best[digit] - np.delete(best, [digit, same]).max() < PAIR_LEAD:
+        return None
+    return Turn(digit, part)
+
+
+def hidden_pair_scores(
+    image: Image.Image, last: bool = False
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Return for each upper digit how well its pair fits, and how far the wheel has moved."""
+    visible = _visible(image)
+    if visible is None:
+        return None
+    ink, seen = visible
+    if seen.mean() < 0.35:
+        return None
+    rows, columns = PAIR_HEIGHTS[-1] + 8, ROOM
+    border = (rows, rows, columns, columns)
+    values = cv2.copyMakeBorder(ink * seen, *border, cv2.BORDER_CONSTANT, value=0)
+    mask = cv2.copyMakeBorder(seen, *border, cv2.BORDER_CONSTANT, value=0)
+    pages = (mask, values, values * values)
+    sums = np.array([float(page.sum()) for page in pages])
+    least = 0.0 if last else 0.1
+    best, parts = np.full(10, -1.0), np.zeros(10)
+    for height in PAIR_HEIGHTS:
+        # The middle of the window as a position of the upper edge of a digit.
+        center = rows + ROWS / 2 - 3 - height / 2
+        for shapes, unknown in _wheel_shapes(height):
+            width = shapes.shape[2]
+            # The digits stand near the middle of the window.
+            left = max(0, (values.shape[1] - width) // 2 - 5)
+            near = slice(left, left + width + 10)
+            maps = np.array([_fits([page[:, near] for page in pages], shape) for shape in shapes])
+            blank = np.zeros((len(shapes), 3, *maps.shape[2:]), np.float32)
+            blank[MIRROR] = [
+                cv2.matchTemplate(page[:, near], unknown, cv2.TM_CCORR) for page in pages
+            ]
+            maps = np.concatenate((maps, blank), axis=1)
+            for pitch in range(round(1.02 * height), round(1.4 * height) + 1):
+                tops = np.arange(
+                    round(center - (1 - least) * pitch), round(center - least * pitch) + 1
+                )
+                tops = tops[tops >= 0]
+                lower = np.minimum(tops + pitch, maps.shape[2] - 1)
+                both = maps[UPPER][:, :, tops] + maps[LOWER][:, :, lower]
+                fit, total, power = both[:, 0], both[:, 1], both[:, 2]
+                pixels, light, squares = (sums[k] - both[:, 3 + k] for k in range(3))
+                pixels = np.maximum(pixels, 1)
+                norm = np.sqrt(
+                    np.maximum(1e-2, power - total**2 / pixels)
+                    * np.maximum(1e-2, squares - light**2 / pixels)
+                )
+                scores = (fit - light * total / pixels) / norm
+                scores[10:] -= LESS
+                scores = scores.max(axis=2)
+                at = scores.argmax(axis=1)
+                for pair, digit in enumerate(UPPER):
+                    digit = 6 if digit == MIRROR else digit
+                    if scores[pair, at[pair]] > best[digit]:
+                        best[digit] = scores[pair, at[pair]]
+                        parts[digit] = (center - tops[at[pair]]) / pitch
+    return best, parts
+
+
+def _fits(pages: list[np.ndarray], shape: np.ndarray) -> list[np.ndarray]:
+    """Return the sums of a masked comparison for every position of the shape."""
+    mask, values, _ = pages
+    return [
+        cv2.matchTemplate(page, kernel, cv2.TM_CCORR)
+        for page, kernel in ((values, shape), (mask, shape), (mask, shape * shape))
+    ]
+
+
+@lru_cache(maxsize=8)
+def _wheel_shapes(height: int) -> tuple[tuple[np.ndarray, np.ndarray], ...]:
+    """Return all digits with a common width, and the pixels hidden by the mirror in the 6.
+
+    Gas meters can have a small mirror in the 6 of the last wheel, which sensors use to count
+    the turns. Its brightness depends on the light, so the 6 exists with and without it.
+    """
+    groups = []
+    numerals = [*zip(*_round_digits(), strict=True), *list(zip(*drawn_digits(), strict=True))[:1]]
+    for style in numerals:
+        for aspect in (0.45, 0.53, 0.61):
+            width = round(height * aspect)
+            digits = []
+            for digit, drawn in enumerate(style):
+                wide = width if digit != 1 else max(3, width // 2)
+                page = np.zeros((height + 6, width + 6), np.float32)
+                left = 3 + (width - wide) // 2
+                page[3:-3, left : left + wide] = cv2.resize(
+                    drawn.astype(np.float32) / 255, (wide, height), interpolation=cv2.INTER_AREA
+                )
+                digits.append(cv2.GaussianBlur(page, (0, 0), 0.9))
+            mirror = np.zeros_like(digits[6])
+            # The next digit begins right below it.
+            mirror[3 + round(0.38 * height) : height + 2, 2:-2] = 1
+            groups.append((np.array([*digits, digits[6] * (1 - mirror)]), mirror))
+    return tuple(groups)
