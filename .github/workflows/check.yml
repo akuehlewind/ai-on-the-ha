@@ -82,7 +82,7 @@ jobs:
             -v "$PWD/frontend:/workspace/frontend" -w /workspace/frontend \
             -e CI=1 -e METER_E2E_URL=http://127.0.0.1:18791 \
             "mcr.microsoft.com/playwright:v${version}-noble" \
-            ./node_modules/.bin/playwright test chart-selection.spec.ts live-values.spec.ts \
+            ./node_modules/.bin/playwright test camera-view.spec.ts chart-selection.spec.ts live-values.spec.ts \
             photo-values.spec.ts session.spec.ts steady-photos.spec.ts storage.spec.ts \
             turned-camera.spec.ts \
             --browser=webkit --reporter=list

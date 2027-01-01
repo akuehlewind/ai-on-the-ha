@@ -1891,6 +1891,50 @@ def test_trial_photos_show_other_settings_without_saving_anything(tmp_path, monk
         assert client.get(meter + "/captures").json()["items"] == []
 
 
+def test_current_photo_is_exactly_what_the_camera_sends(tmp_path, monkeypatch):
+    from backend.app.builds import FIRMWARE_VERSION
+    from backend.app.imaging import encode_jpeg
+
+    sent = encode_jpeg(Image.new("RGB", (160, 120), (60, 70, 80)))
+    lights = []
+    failures: list[Exception] = []
+
+    def snapshot(*args, flash=0, parameters=None, expected_mac=None):
+        if parameters is not None:
+            lights.append(parameters["flash_percent"])
+            if failures:
+                raise failures.pop(0)
+        return native_camera.CameraFrame(sent, FIRMWARE_VERSION, "abc")
+
+    monkeypatch.setattr(native_camera, "probe", AsyncMock(return_value="abc"))
+    monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    app = create_app(Settings(data_dir=tmp_path, api_token="secret", local_camera=True))
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        device, meter = setup(client)
+        current = device + "/current-photo"
+        assert client.post(current).status_code == 409
+        app.state.builds.identity(device.split("/")[-1], create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        saved = client.get(device + "/photo-settings").json()
+        saved |= {"flash": 60, "brightness": 200, "sharpness": 300}
+        client.put(device + "/photo-settings", json=saved).raise_for_status()
+
+        assert client.post(current).content == sent
+        # Another light is only tried.
+        assert client.post(current, params={"flash": 90}).content == sent
+        assert lights == [60, 90]
+        assert client.post(current, params={"flash": 101}).status_code == 422
+        failures.append(native_camera.CameraUnavailable("Away"))
+        assert client.post(current).content == sent
+        failures.append(native_camera.PhotoTimeout("No photo"))
+        failed = client.post(current)
+        assert failed.status_code == 502
+        assert failed.json()["error"]["code"] == "photo_timeout"
+
+        assert client.get(device + "/photo-settings").json() == saved
+        assert client.get(meter + "/captures").json()["items"] == []
+
+
 def test_first_photo_tries_other_light_until_the_meter_is_found(tmp_path, monkeypatch):
     from backend.app.builds import FIRMWARE_VERSION
     from backend.app.imaging import encode_jpeg

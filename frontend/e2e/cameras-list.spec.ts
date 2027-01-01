@@ -327,12 +327,13 @@ test("shows the camera's latest oriented photo and cached connection badge", asy
           image.clientHeight / image.naturalHeight,
         );
         return {
+          // Here the photo is not turned, so it stays as the camera sent it.
+          natural: [image.naturalWidth, image.naturalHeight],
           width: fit * image.naturalWidth,
-          height: fit * image.naturalHeight,
         };
       });
-    expect(dimensions.width).toBeGreaterThan(width === 375 ? 260 : 380);
-    expect(dimensions.height).toBeGreaterThan(400);
+    expect(dimensions.natural).toEqual([160, 100]);
+    expect(dimensions.width).toBeGreaterThan(width === 375 ? 300 : 900);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.keyboard.press("Escape");

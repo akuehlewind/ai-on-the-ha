@@ -90,6 +90,12 @@ def test_photo_from_a_network_camera(tmp_path, path, error):
         with sqlite3.connect(tmp_path / "meter.sqlite3") as db:
             db.execute("UPDATE devices SET snapshot_url=?", (address + path,))
         db.close()
+        current = client.post(f"/api/v1/devices/{response.json()['device_id']}/current-photo")
+        if error:
+            assert current.status_code == 502
+            assert current.json()["error"]["code"] == error
+        else:
+            assert current.content == jpeg()
         job = client.post(f"/api/v1/meters/{response.json()['id']}/capture").json()
         deadline = time.monotonic() + 20
         while job["state"] in {"queued", "running"} and time.monotonic() < deadline:
@@ -102,3 +108,19 @@ def test_photo_from_a_network_camera(tmp_path, path, error):
         assert job["state"] == "succeeded"
         photo = client.get(f"/api/v1/captures/{job['capture_id']}/image")
         assert photo.content == jpeg()
+
+
+def test_current_photo_needs_permission_for_an_unknown_address(tmp_path):
+    settings = Settings(data_dir=tmp_path, api_token="secret", camera_networks=["127.0.0.1/32"])
+    with TestClient(create_app(settings), headers={"Authorization": "Bearer secret"}) as client:
+        device = {
+            "name": "Hall",
+            "board": "external-camera",
+            "snapshot_url": "http://192.168.10.1/snapshot.jpg",
+        }
+        meter = client.post(
+            "/api/v1/setup", json={"name": "Water", "quantity": "water", "device": device}
+        ).json()
+        current = client.post(f"/api/v1/devices/{meter['device_id']}/current-photo")
+        assert current.status_code == 502
+        assert current.json()["error"]["code"] == "camera_network_denied"

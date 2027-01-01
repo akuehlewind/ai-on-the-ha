@@ -1133,21 +1133,84 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if raw and raw[0] == body.device_parameters(0) and monotonic() - raw[1] < 300:
             image = body.enhance(decode_jpeg(raw[2]))
         else:
-            for attempt in range(2):
-                try:
-                    _, image, _ = camera_image(device_id, host, settings=body)
-                    break
-                except native_camera.CameraError as exc:
-                    brief = (native_camera.PhotoDisconnected, native_camera.CameraUnavailable)
-                    if attempt or not isinstance(exc, brief):
-                        code = capture_error_code(exc)
-                        raise HTTPException(502, {"code": code, "message": str(exc)}) from exc
+            try:
+                _, image, _ = requested_photo(device_id, host, body)
+            except native_camera.CameraError as exc:
+                raise failed_photo(exc) from exc
         if trial_id:
             trial_photos[device_id] = TrialPhoto(trial_id, body, encode_jpeg(image))
         return Response(
             encode_jpeg(orient(image, rotation, flip_horizontal, flip_vertical)),
             media_type="image/jpeg",
         )
+
+    def requested_photo(device_id, host, settings: PhotoSettings):
+        """Take a photo for somebody who is waiting, and repeat it after a brief interruption."""
+        try:
+            return camera_image(device_id, host, settings=settings)
+        except (native_camera.PhotoDisconnected, native_camera.CameraUnavailable):
+            return camera_image(device_id, host, settings=settings)
+
+    def failed_photo(exc: Exception) -> HTTPException:
+        return HTTPException(502, {"code": capture_error_code(exc), "message": str(exc)})
+
+    async def network_photo(url: str) -> bytes:
+        async with asyncio.timeout(15):
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(8.0), follow_redirects=False, trust_env=False
+            ) as client:
+                async with client.stream("GET", url) as resp:
+                    resp.raise_for_status()
+                    payload = bytearray()
+                    async for part in resp.aiter_bytes():
+                        payload.extend(part)
+                        if len(payload) > 8 * 1024 * 1024:
+                            raise RuntimeError("image_too_large")
+        return bytes(payload)
+
+    @app.post(
+        "/api/v1/devices/{device_id}/current-photo",
+        dependencies=[Depends(auth)],
+        response_class=Response,
+        responses={200: {"content": {"image/jpeg": {}}}},
+    )
+    async def current_photo(
+        device_id: str, flash: Annotated[int | None, Query(ge=0, le=100)] = None
+    ):
+        """Show what the camera sees, unchanged and without storing the photo or reading it.
+
+        Another light than the saved one only applies to this photo.
+        """
+        device = item("devices", device_id, "Device")
+        if not camera_connected(device_id):
+            raise HTTPException(409, "Connect a camera first.")
+        # The light belongs to the camera. Everything else is added by the app.
+        untouched = photo_settings(device_id).model_copy(
+            update={"brightness": 100, "contrast": 100, "sharpness": 100}
+        )
+        if flash is not None:
+            untouched = untouched.model_copy(update={"flash": flash})
+            check_photo_settings(device_id, untouched)
+        host = native_host(device_id)
+        url = None if host else device["snapshot_url"]
+        address = host or urlsplit(url or "").hostname
+        try:
+            if address and not (host and local_pairing) and not allowed(address):
+                raise RuntimeError("camera_network_denied")
+            if url:
+                data = await network_photo(url)
+                await asyncio.to_thread(decode_jpeg, data)
+            else:
+                data, _, _ = await asyncio.to_thread(requested_photo, device_id, host, untouched)
+        except (
+            native_camera.CameraError,
+            httpx.HTTPError,
+            ImageError,
+            RuntimeError,
+            TimeoutError,
+        ) as exc:
+            raise failed_photo(exc) from exc
+        return Response(data, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
     def current_trial(meter_id, trial_id) -> TrialPhoto:
         trial = trial_photos.get(item("meters", meter_id, "Meter")["device_id"])
@@ -3311,18 +3374,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                 raise
                             await asyncio.sleep(2)
                 else:
-                    async with asyncio.timeout(15):
-                        async with httpx.AsyncClient(
-                            timeout=httpx.Timeout(8.0), follow_redirects=False, trust_env=False
-                        ) as client:
-                            async with client.stream("GET", url) as resp:
-                                resp.raise_for_status()
-                                payload = bytearray()
-                                async for part in resp.aiter_bytes():
-                                    payload.extend(part)
-                                    if len(payload) > 8 * 1024 * 1024:
-                                        raise RuntimeError("image_too_large")
-                    image_data = bytes(payload)
+                    image_data = await network_photo(url)
                     image = await asyncio.to_thread(decode_jpeg, image_data)
                 frame_ready = monotonic()
                 cap = await asyncio.to_thread(

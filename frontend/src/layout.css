@@ -183,6 +183,72 @@ button.card-action:focus-visible,
   height: calc(100dvh - 128px);
   object-fit: contain;
 }
+.modal.camera-view,
+.camera-view .dialog-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.modal.camera-view {
+  max-height: calc(100dvh - 32px);
+}
+/* The photo takes the remaining room, so that the button always stays visible. */
+.camera-view .camera-photo {
+  flex: 0 1 auto;
+  min-height: 0;
+  height: auto;
+  image-orientation: none;
+}
+.camera-view .camera-view-empty {
+  display: grid;
+  place-items: center;
+  height: min(60vw, 50dvh);
+  color: var(--muted);
+  background: var(--soft);
+  border-radius: 12px;
+}
+.camera-view .dialog-content > :not(.camera-photo) {
+  flex: none;
+}
+.camera-view .modal-actions {
+  flex-wrap: nowrap;
+  margin-top: 14px;
+  align-items: center;
+}
+.camera-view .modal-actions > .button {
+  flex: none;
+}
+.camera-view-light {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+  font-size: 14px;
+}
+.camera-view-light > span {
+  flex: none;
+}
+.camera-view-light output {
+  display: inline-block;
+  min-width: 4ch;
+  color: var(--muted);
+}
+.camera-view-light input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  max-width: 360px;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.camera-view .modal-actions > time {
+  margin-inline-end: auto;
+  color: var(--muted);
+  font-size: 14px;
+}
+.camera-view .modal-actions > .busy-status {
+  font-size: 14px;
+  flex-basis: auto;
+}
 .lightbox-stage,
 .lightbox-photo {
   display: flex;

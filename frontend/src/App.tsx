@@ -44,6 +44,9 @@ import { TestBadge } from "./TestBadge";
 import { VirtualCamera } from "./VirtualCamera";
 import { isConnected, isManagedBoard, isVirtual } from "./virtualCameraKind";
 import { CameraCards } from "./CameraCards";
+import { CameraView } from "./CameraView";
+import { captureFailure } from "./captureFailure";
+import { withDeadline } from "./withDeadline";
 import { OverflowMenu } from "./OverflowMenu";
 import { PhotoTimestamp } from "./PhotoTimestamp";
 import { CameraRegistration, type CameraChoice } from "./CameraRegistration";
@@ -187,19 +190,6 @@ function isNewTurn(meterId: string, revision: number, turn: number) {
   } catch {
     return !!turn;
   }
-}
-/** Ends waiting with an error when a request gets no answer. */
-function withDeadline<T>(request: Promise<T>, seconds: number) {
-  let timer = 0;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = window.setTimeout(
-      () => reject(new Error("No answer in time")),
-      seconds * 1000,
-    );
-  });
-  return Promise.race([request, deadline]).finally(() =>
-    window.clearTimeout(timer),
-  );
 }
 const Setup = lazy(() => import("./Setup"));
 const apiBase = "api/v1";
@@ -559,7 +549,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   });
   const [newSetupDeviceId, setNewSetupDeviceId] = useState("");
   const [cameraPhoto, setCameraPhoto] = useState<{
-    path: string;
+    camera: string;
+    path?: string;
+    at: string | null;
     title: string;
   } | null>(null);
   const [deviceDetails, setDeviceDetails] = useState<Device | null>(null);
@@ -3726,7 +3718,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                               })}
                               onClick={() =>
                                 setCameraPhoto({
-                                  path: `/captures/${latestMeter.last_capture_id}/image?revision=${latestMeter.profile_revision}`,
+                                  camera: d.id,
+                                  path: `/captures/${latestMeter.last_capture_id}/image?rotation=0`,
+                                  at: latestMeter.last_capture_at,
                                   title: t("Latest photo of {name}", {
                                     name: d.name,
                                   }),
@@ -3740,6 +3734,25 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                   name: d.name,
                                 })}
                               />
+                            </button>
+                          ) : isConnected(d) ? (
+                            <button
+                              type="button"
+                              className="camera-photo-open"
+                              aria-label={t("Take new photo")}
+                              onClick={() =>
+                                setCameraPhoto({
+                                  camera: d.id,
+                                  at: null,
+                                  title: t("Latest photo of {name}", {
+                                    name: d.name,
+                                  }),
+                                })
+                              }
+                            >
+                              <span className="camera-preview-placeholder">
+                                <Camera size="1.5rem" aria-hidden="true" />
+                              </span>
                             </button>
                           ) : (
                             <div
@@ -4700,18 +4713,13 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         />
       )}
       {cameraPhoto && (
-        <Modal
-          title={cameraPhoto.title}
-          className="camera-photo-lightbox"
-          onClose={() => setCameraPhoto(null)}
-        >
-          <Photo
-            load={api}
-            path={cameraPhoto.path}
-            alt={cameraPhoto.title}
-            showStatus
-          />
-        </Modal>
+        <CameraView
+          {...cameraPhoto}
+          camera={devices.find((d) => d.id === cameraPhoto.camera)}
+          updating={updatingCameras.has(cameraPhoto.camera)}
+          api={api}
+          close={() => setCameraPhoto(null)}
+        />
       )}
       {showBaseline && meter && (
         <Modal
@@ -4964,31 +4972,5 @@ const unusualReading =
   "The reading is unusual. The app checks it with the next photos.";
 const CAMERA_OFFLINE =
   "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.";
-function captureFailure(code: string | null) {
-  switch (code) {
-    case "camera_unreachable":
-      return "The camera did not respond to the encrypted connection. Restart the camera and try again.";
-    case "camera_identity_mismatch":
-      return "This address belongs to a different camera setup.";
-    case "camera_key_rejected":
-      return "The camera rejected the saved key. Install firmware from this setup.";
-    case "camera_invalid_jpeg":
-      return "The camera connected but sent an invalid JPEG.";
-    case "capture_deadline":
-      return "The camera did not finish the photo request in time. Check its connection and try again.";
-    case "photo_disconnected":
-      return "The camera connection closed before a complete photo arrived. Check Wi-Fi and retry.";
-    case "photo_timeout":
-      return "The camera connected but did not send a complete photo.";
-    case "lit_photo_timeout":
-      return "The camera did not send a complete lit photo before its light switched off.";
-    case "light_capture_failed":
-      return "The camera light could not be controlled. Check the installed firmware and light settings.";
-    case "camera_network_denied":
-      return "The app is not allowed to use this camera yet. Try again to allow it.";
-    default:
-      return "Capture failed. Check camera power and Wi-Fi.";
-  }
-}
 
 export default App;
