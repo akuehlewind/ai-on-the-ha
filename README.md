@@ -55,7 +55,7 @@ The name “AI on the HA” is a nod to [AI-on-the-edge-device](https://github.c
 
 In **AI on the HA**, the camera’s job is to light the meter, take a photo and deliver it. The Home Assistant add-on (or the same app on your own server) finds the reading areas during setup, then reads the digits and dials in subsequent photos. This happens on your own hardware, without a cloud service. The host keeps the reading history and can publish accepted readings over MQTT.
 
-![Water meter in AI on the HA showing consumption, valid readings and the latest photo with its reading areas](docs/screenshots/meter-history.png)
+![Water meter in AI on the HA showing consumption, flow, valid readings and the latest photo with the detected values](docs/screenshots/meter-history.png)
 
 *The running app with a generated picture of a meter. Consumption and history are example data.*
 
