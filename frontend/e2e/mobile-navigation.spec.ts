@@ -47,6 +47,75 @@ test.describe("on a phone", () => {
     });
   }
 
+  test("page actions keep the same corner beside the title", async ({
+    page,
+  }) => {
+    const headers = { Authorization: `Bearer ${token}` };
+    const created = await page.request.post("/api/v1/setup", {
+      headers,
+      data: {
+        name: "Corner test meter behind the house",
+        quantity: "water",
+        device: {
+          name: "Corner test camera",
+          board: "esp32cam-ai-thinker",
+          snapshot_url: "http://192.168.10.8/image.jpg",
+        },
+      },
+    });
+    expect(created.ok()).toBe(true);
+    await page.goto("/");
+    await page.locator('input[type="password"]').first().fill(token);
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    const main = page.getByRole("main");
+    const title = main.getByRole("heading", { level: 1 });
+    const place = async (name: string) => {
+      const button = main.getByRole("button", { name, exact: true });
+      await expect(button).toBeVisible();
+      const box = (await button.boundingBox())!;
+      const heading = (await title.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(heading.x + heading.width);
+      return { ...box, end: box.x + box.width };
+    };
+
+    const meter = await place("Add meter");
+    expect(meter.width).toBeLessThan(200);
+    await page.getByRole("button", { name: "Cameras", exact: true }).click();
+    const camera = await place("Add camera");
+    expect(camera.width).toBeLessThan(200);
+    const description = main.locator(".page-description");
+    await expect(description).toBeHidden();
+    await page.getByRole("button", { name: "Overview", exact: true }).click();
+    await page
+      .locator(".usage-card")
+      .filter({ hasText: "Corner test meter" })
+      .locator(".card-action")
+      .tap();
+    // The gear keeps its name for screen readers.
+    const settings = await place("Meter settings");
+    const more = await place("More meter actions");
+    expect(settings.width).toBeCloseTo(settings.height, 0);
+    expect(more.end).toBeLessThan(settings.x);
+    for (const box of [camera, settings]) {
+      expect(box.y).toBeCloseTo(meter.y, 0);
+      expect(box.end).toBeCloseTo(meter.end, 0);
+    }
+    expect(more.y).toBeCloseTo(meter.y, 0);
+    await expect(description).toBeHidden();
+
+    await page.getByRole("button", { name: "Edit meter name" }).tap();
+    await expect(
+      main.getByRole("button", { name: "Meter settings", exact: true }),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1024, height: 852 });
+    await expect(
+      main.getByText("Meter settings", { exact: true }),
+    ).toBeVisible();
+    expect((await place("Meter settings")).width).toBeGreaterThan(100);
+    await expect(description).toBeVisible();
+  });
+
   test("renaming is offered on the meter page, not in the overview", async ({
     page,
   }) => {

@@ -3534,9 +3534,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                 editing ? undefined : detail ? (
                   <>
                     {meter?.test && <TestBadge />}
-                    {isGauge || meter?.quantity === "generic"
-                      ? t("Reading history")
-                      : t("Consumption and readings")}
+                    <span>
+                      {isGauge || meter?.quantity === "generic"
+                        ? t("Reading history")
+                        : t("Consumption and readings")}
+                    </span>
                   </>
                 ) : tab === "device" ? (
                   devices.some((d) => d.update_available) ? (
@@ -3567,10 +3569,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                           ]}
                         />
                         <button
-                          className="button secondary"
+                          className="button secondary header-settings"
                           onClick={openSettings}
                         >
-                          <Settings size="1.0625rem" /> {t("Meter settings")}
+                          <Settings size="1.0625rem" />
+                          <span>{t("Meter settings")}</span>
                         </button>
                       </>
                     )}

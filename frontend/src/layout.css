@@ -1618,17 +1618,49 @@ img.brand-mark {
   background: #0c8b7f26;
   pointer-events: none;
 }
+/* Actions keep the same corner on every page, also beside a long name. */
 @media (max-width: 820px) {
   .content .page-head {
-    grid-template:
-      "title" minmax(38px, auto)
-      "description" minmax(24px, auto)
-      "actions" auto
-      / minmax(0, 1fr);
+    grid-template-rows: minmax(38px, auto) minmax(24px, auto);
+    column-gap: 12px;
   }
   .content .page-head .head-actions {
-    justify-content: flex-start;
-    margin-top: 8px;
+    align-self: start;
+    align-items: center;
+    flex-wrap: nowrap;
+    min-height: 38px;
+  }
+}
+@media (max-width: 560px) {
+  .content .page-head .header-settings {
+    aspect-ratio: 1;
+    padding-inline: 0;
+    border-radius: 50%;
+    flex: none;
+  }
+  .header-settings > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Only the test mark stays below the title. The rest repeats the page. */
+  .content .page-head {
+    grid-template-rows: minmax(38px, auto) auto;
+    margin-bottom: calc(var(--section-gap) + 24px);
+  }
+  .page-description:not(:has(.test-badge)),
+  .page-description > :not(.test-badge) {
+    display: none;
+  }
+  /* The name field uses the whole row while editing. */
+  .page-head:has(.inline-title-form) .page-title {
+    grid-column: 1 / -1;
+  }
+  .page-head:has(.inline-title-form) .head-actions {
+    display: none;
   }
 }
 @media (max-width: 460px) {
