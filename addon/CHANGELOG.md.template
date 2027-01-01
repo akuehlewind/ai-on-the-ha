@@ -2,30 +2,7 @@
 
 ## {{ version }}
 
-- Single readings are now deleted after 30 days, including older ones that are already stored. The current reading, the consumption and the charts stay complete, also for past months and years. A wrong reading can be corrected within these 30 days. A meter that is paused keeps its last 30 days.
-- New meter type **Gauge with a needle** for round instruments with a scale, such as a pressure gauge or a thermometer. The app finds the scale, its numbers and the unit in the photo by itself, shows the course of the values and sends them to Home Assistant as a measurement. This is new and experimental, so compare the values with your instrument for a while.
-- Try the app without hardware: **Virtual camera for trying out** draws a water, gas or electricity meter, an operating hours counter or a gauge and takes photos of it. You can set the value, the consumption and typical faults of a photo. With **Natural course**, the values change as in everyday use, so you get real charts after a while. These meters are marked with **Test** and send nothing to Home Assistant unless you allow it.
-- The day view of water and gas meters now also shows the flow over the day, below the consumption. Missing photos stay visible as a gap.
-- The app now shows the photo of a turned camera upright, on the meter page, in the overview and in the settings, and moves the frames along. Detected reading areas need no action. For areas you placed yourself, the settings offer to save the new position.
-- Blurred photos: the pointers of a water meter are read even when their outline is no longer visible. Blurred digits are mixed up less often.
-- Water meters with pointer dials: a digit wheel that already turns to the next number no longer adds a whole unit to the reading. Wheels between two digits can now be read, too. If wheel, pointers and the last value do not fit together, the app waits for the next photo.
-- Unusual readings are checked with the next photos before they are stored. If a stored reading turns out to be wrong, the app corrects it by itself and keeps reading.
-- New readings no longer make the page flicker. The chart, the readings and the photo stay visible and only the changed parts are replaced, on the meter page, in the overview, in the camera list and in the meter settings.
-- On phones and small tablets, the meter page shows the current reading and the latest photo above the list of readings.
-- In the overview, the label of a chart now appears at the selected bar instead of always in the middle.
-- The lines in the consumption charts now show their value, for example 50 L and 100 L.
-- Opening the settings of a counter now takes a new photo if the latest one is older than 30 seconds. This photo creates no reading.
-- The app remembers which part of the photo it shows for each meter. Photos appear in place right away and no longer turn or zoom when a page is opened or refreshed. The part changes only when the camera or the meter has really moved.
-- The preview and the button that saves the meter settings are now above the photo, next to the current camera. **Replace camera** is below the photo. During the first setup, the button says that it starts the automatic reading.
-- **Valid readings** shows the current reading only once, with the time of the latest photo that confirmed it.
-- The list of valid readings shows the 20 newest entries. "Show older" adds more below instead of switching pages.
-- On phones, you rename a camera from the menu on its card. The pencil next to the name stays on larger screens.
-- While there is no meter or camera yet, the overview and the camera page show a drawing and a clear next step.
-- If USB does not work on the current page, the app now says why before the firmware is built. It also shows how to install the firmware with ESPHome Web instead.
-- A camera outside your home network can now be allowed with one click when you connect it. You no longer need to enter `camera_networks` for it.
-- **Download diagnostics** moved from **Cameras** to **Settings**.
-- When Home Assistant ends the session of a page that was open for a long time, the app reconnects or reloads by itself instead of asking for a local key. Unsaved changes stay on the page.
-- A new photo no longer disappears from the meter settings for a few seconds when the connection is slow.
-- The advanced exposure settings no longer fold out. They appear when you turn off **Automatic exposure** or have already changed them.
-- The generic meter has a new symbol, because the needle now stands for gauges.
-- The database gets a new format on the first start. To return to 0.1.0, restore a Home Assistant backup from before this update.
+- On phones, **Add meter** and **Add camera** are now small buttons beside the page title. On the meter page, the menu and the settings, now shown as a gear, are in the same corner. The gray line below the title is gone there, so the content starts with an even gap on every page.
+- On phones, the period (day, week, month, year) and its date now share one row, in the overview and on the meter page. Weeks of the current year and months use a shorter label there. Narrow phones show two rows.
+- The note you enter when correcting a reading now appears below it in the list of valid readings.
+- Later updates download less: new kernel headers alone, which the app only uses for compiling, no longer make Home Assistant download most of the app again.
