@@ -234,6 +234,13 @@ def match_digit(image: Image.Image) -> tuple[int, float] | None:
     return match
 
 
+def read_light_digit(image: Image.Image) -> int | None:
+    """Return a clear digit with light ink, where the paper is known to be dark."""
+    pages = _pages(image)
+    match = None if pages is None or pages[2] else _match_page(pages[0])
+    return match[0] if match is not None and match[1] >= 0.03 else None
+
+
 def likely_digits(image: Image.Image) -> frozenset[int]:
     """Return the digits that an unclear wheel can show. Without a known shape, there are none."""
     pages = _pages(image)

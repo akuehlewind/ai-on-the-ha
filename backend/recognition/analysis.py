@@ -14,7 +14,8 @@ from .alignment import AlignmentError, Area, align, registered_photo
 from .carry import settle_wheels
 from .dial import dial_digit, pointer_angle
 from .exposure import brightened
-from .glyphs import confirms_digit, likely_digits, read_wheel, shows_whole_digit
+from .glyphs import confirms_digit, likely_digits, read_light_digit, read_wheel, shows_whole_digit
+from .hidden import is_covered, on_dark_wheel, read_hidden
 from .segments import read_segments
 from .templates import (
     matches_reference_glyph,
@@ -106,6 +107,15 @@ def upright_digit(image: Image.Image, box: tuple[int, int, int, int], tilt: floa
     turned = around.rotate(tilt, resample=Image.Resampling.BICUBIC, center=center)
     x, y = left - outer[0], top - outer[1]
     return turned.crop((x, y, x + right - left, y + bottom - top))
+
+
+def whole_digit(image: Image.Image, samples: list[tuple[int, bytes]] | None = None) -> int | None:
+    """Read a wheel that shows one digit."""
+    if on_dark_wheel(image):
+        # A covered part changes the outline, so only the visible part may decide.
+        clear = None if is_covered(image) else read_light_digit(image)
+        return read_hidden(image) if clear is None else clear
+    return read_wheel(image, read_printed_digit(image, samples))
 
 
 def plausibility(frame: Frame, value: Decimal) -> tuple[str, ...]:
@@ -259,7 +269,7 @@ def analyze(frame: Frame) -> Estimate:
         for a in frame.areas:
             if a.kind == "digit":
                 crop = upright_digit(frame.reference, a.box(), tilt)
-                known = read_printed_digit(crop)
+                known = whole_digit(crop) if on_dark_wheel(crop) else read_printed_digit(crop)
                 if known is not None and not split_wheel(crop):
                     reference_digits[a.id] = (known, crop)
                     reference_samples.extend(wheel_samples(crop, known))
@@ -286,7 +296,7 @@ def analyze(frame: Frame) -> Estimate:
             can_label = signature(roi) is not None
             digit = read_digit(roi, samples) if can_label else None
             if digit is None:
-                digit = read_wheel(upright, read_printed_digit(upright, reference_samples))
+                digit = whole_digit(upright, reference_samples)
             if digit is None and area.id in reference_digits:
                 known, crop = reference_digits[area.id]
                 if matches_reference_glyph(crop, upright):

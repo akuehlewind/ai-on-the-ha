@@ -20,9 +20,15 @@ def settle_wheels(
     """
     clear = {place: digit for place, digit in wheels.items() if isinstance(digit, int)}
     turning = len(clear) < len(wheels)
+    lowest = min(wheels)
+    last = wheels[lowest]
+    if not dials and isinstance(last, Turn) and len(wheels) > 2:
+        # The last wheel never stops on a digit, so it shows its place just like a dial.
+        upper = {place: digit for place, digit in wheels.items() if place != lowest}
+        settled = settle_wheels(upper, {lowest: last.digit}, previous)
+        return None if settled is None else {**settled, lowest: last.digit}
     if not dials:
         return None if turning else clear
-    lowest = min(wheels)
     tenth, hundredth = dials.get(lowest - 1), dials.get(lowest - 2)
     if tenth != 9 and not (turning and tenth == 0):
         return None if turning else clear

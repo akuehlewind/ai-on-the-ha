@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
-from math import atan2, cos, degrees, hypot, radians, sin
+from math import atan2, ceil, cos, degrees, hypot, radians, sin
 
 import cv2
 import numpy as np
@@ -35,12 +35,15 @@ class Dial:
     radius: float
 
 
-def flatten(image: Image.Image) -> Gray:
+def flatten(image: Image.Image, light_ink: bool = False) -> Gray:
     """Return ink on an evenly lit page, independent of brightness and color cast.
 
-    The green channel shows black print and red needles equally dark.
+    The green channel shows black print and red needles equally dark. Light digits on
+    dark wheels become dark ink as well if `light_ink` is set.
     """
     channel = np.asarray(image.convert("RGB"))[:, :, 1]
+    if light_ink:
+        channel = 255 - channel
     green = cv2.GaussianBlur(channel.astype(np.float32), (0, 0), max(channel.shape) / 900)
     span = max(15, round(max(green.shape) / 14)) | 1
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (span, span))
@@ -247,6 +250,65 @@ def _best_row(flat: Gray, dials: Sequence[Dial]) -> tuple[float, tuple[Glyph, ..
     return max(rows, key=lambda item: item[0], default=(0.0, ()))
 
 
+def _light_row(flat: Gray) -> tuple[float, tuple[Glyph, ...]]:
+    """Find light digits on dark wheels, where reflections can hide parts of some digits.
+
+    Every pair of equally high digits is tried as the two ends of a register. Wheels that
+    are about to turn sit a little higher or lower, so neighbors alone do not show its tilt.
+    """
+    glyphs = _glyphs(flat, ())
+    if len(glyphs) < 4:
+        return 0.0, ()
+    center_x, center_y, widths, heights = glyphs.T
+    found: list[tuple[float, tuple[Glyph, ...], tuple[Glyph, ...]]] = []
+    for index, (x, y, _, h) in enumerate(glyphs):
+        whole = np.abs(heights / h - 1) < 0.15
+        ends = whole & (center_x - x > 2.8 * h) & (np.abs(center_y - y) < 0.3 * (center_x - x))
+        for end in np.flatnonzero(ends):
+            length = center_x[end] - x
+            slope = (center_y[end] - y) / length
+            above = np.abs(center_y - y - (center_x - x) * slope)
+            near = above < 0.3 * h
+            for steps in range(max(3, ceil(length / (2.2 * h))), 10):
+                pitch = length / steps
+                if pitch < 1.1 * h:
+                    break
+                place = (center_x - x) / pitch
+                off = np.abs(place - np.rint(place))
+                complete, row = [], []
+                for step in range(steps + 1):
+                    here = near & (np.rint(place) == step)
+                    fits = np.flatnonzero(here & whole & (off < 0.16))
+                    if len(fits):
+                        nearest = fits[off[fits].argmin()]
+                        row.append(Glyph(*map(float, glyphs[nearest])))
+                        complete.append((row[-1], off[nearest]))
+                    elif (here & (off < 0.25) & (heights > 0.45 * h)).any():
+                        # A reflection or a turning wheel leaves only a part of a digit.
+                        row.append(Glyph(x + step * pitch, y + step * pitch * slope, 0.6 * h, h))
+                    else:
+                        break
+                if len(row) <= steps or len(complete) < max(4, 0.6 * len(row)):
+                    continue
+                between = (place > 0) & (place < steps) & (off > 0.3) & near & whole
+                if (between & (widths > 0.3 * h)).any():
+                    continue
+                digits = tuple(glyph for glyph, _ in complete)
+                score = len(complete) - 6 * float(np.mean([error for _, error in complete]))
+                score += min(0.6, h / 120)
+                found.append((score, tuple(row), digits))
+    ink = 255 - flat
+    for score, cells, digits in sorted(found, key=lambda item: item[0], reverse=True)[:20]:
+        likeness = max(
+            _digit_score(ink, digits, mirror, half)
+            for mirror in (False, True)
+            for half in (False, True)
+        )
+        if likeness >= 0.86:
+            return score, cells
+    return 0.0, ()
+
+
 def _rotate(image: Gray, angle: float) -> Gray:
     """Turn clockwise on a canvas that holds the whole image."""
     turned = Image.fromarray(image).rotate(
@@ -255,20 +317,24 @@ def _rotate(image: Gray, angle: float) -> Gray:
     return np.asarray(turned)
 
 
-def _complete(row: tuple[Glyph, ...], glyphs: np.ndarray, width: int) -> tuple[Glyph, ...]:
+def _complete(
+    row: tuple[Glyph, ...], glyphs: np.ndarray, width: int, on_dark: bool = False
+) -> tuple[Glyph, ...]:
     """Add neighbors in the same rhythm whose outline merged with a frame or half-turned digit."""
     height = float(np.median([g.height for g in row]))
     step_x = (row[-1].x - row[0].x) / (len(row) - 1)
     step_y = (row[-1].y - row[0].y) / (len(row) - 1)
     cells = list(row)
     for side in (-1, 1):
+        # A part of the first digit is enough, because its place must not get lost.
+        smallest = 0.45 if on_dark and side < 0 else 0.78
         while len(cells) < 10:
             edge = cells[0] if side < 0 else cells[-1]
             x, y = edge.x + side * step_x, edge.y + side * step_y
             near = (
                 (np.abs(glyphs[:, 0] - x) < 0.22 * step_x)
                 & (np.abs(glyphs[:, 1] - y) < 0.2 * height)
-                & (glyphs[:, 3] > 0.78 * height)
+                & (glyphs[:, 3] > smallest * height)
                 & (glyphs[:, 3] < 2.2 * height)
             )
             if not near.any() or not step_x / 2 < x < width - step_x / 2:
@@ -276,6 +342,21 @@ def _complete(row: tuple[Glyph, ...], glyphs: np.ndarray, width: int) -> tuple[G
             cell = Glyph(x, y, height * 0.7, height)
             cells.insert(0, cell) if side < 0 else cells.append(cell)
     return tuple(cells)
+
+
+def _last_wheel(row: tuple[Glyph, ...], glyphs: np.ndarray) -> tuple[Glyph, ...]:
+    """Place the frame of the last wheel, which can be wider and stand farther away."""
+    step = (row[-2].x - row[0].x) / (len(row) - 2)
+    height = float(np.median([g.height for g in row]))
+    last = row[-1]
+    for base, cells in ((last, row), (row[-2], row[:-1])):
+        x, y, w, h = glyphs.T
+        here = (x - base.x > 0.8 * step) & (x - base.x < 1.35 * step)
+        here &= (np.abs(y - base.y) < 0.3 * height) & (np.abs(h / height - 1) < 0.15)
+        if (here & (w < 0.9 * height)).any():
+            index = np.flatnonzero(here & (w < 0.9 * height))[0]
+            return (*cells, Glyph(*map(float, glyphs[index])))
+    return row
 
 
 def _turn(dial: Dial, before: tuple[int, ...], after: tuple[int, ...], angle: float) -> Dial:
@@ -329,10 +410,12 @@ def _upright_score(ink: Gray, row: tuple[Glyph, ...], dials: Sequence[Dial], mir
     return digits + (_scale_score(ink, dials, mirror) if dials else 0.0)
 
 
-def _prepare(image: Image.Image) -> tuple[Gray, float]:
+def _prepare(image: Image.Image) -> tuple[Gray, Gray, float]:
+    """Return the pages with dark and with light ink, and their scale."""
     scale = min(2.0, WORKING_SIZE / max(image.size))
     size = max(1, round(image.width * scale)), max(1, round(image.height * scale))
-    return flatten(image.resize(size, Image.Resampling.LANCZOS)), scale
+    small = image.resize(size, Image.Resampling.LANCZOS)
+    return flatten(small), flatten(small, light_ink=True), scale
 
 
 def rank_orientations(image: Image.Image) -> tuple[tuple[int, bool], bool] | None:
@@ -342,7 +425,7 @@ def rank_orientations(image: Image.Image) -> tuple[tuple[int, bool], bool] | Non
     """
     if min(image.size) < 30:
         return None
-    flat, _ = _prepare(image)
+    flat, light, _ = _prepare(image)
     dials = find_dials(flat)
 
     def turned_by(angle: float) -> tuple[Gray, list[Dial]]:
@@ -350,15 +433,21 @@ def rank_orientations(image: Image.Image) -> tuple[tuple[int, bool], bool] | Non
         return turned, [_turn(d, flat.shape, turned.shape, angle) for d in dials]
 
     # A row reads equally well in both directions here, so half a turn is enough.
-    rows = [(*_best_row(*turned_by(angle)), angle) for angle in range(0, 180, 15)]
-    _, row, coarse = max(rows, key=lambda found: found[0])
+    light_rows = [(*_light_row(_rotate(light, angle)), angle) for angle in range(0, 180, 15)]
+    best = max(light_rows, key=lambda found: found[0])
+    # Light digits on a dark strip are wheels, while dark print and barcodes are everywhere.
+    on_dark = bool(best[1])
+    if not on_dark:
+        rows = [(*_best_row(*turned_by(angle)), angle) for angle in range(0, 180, 15)]
+        best = max(rows, key=lambda found: found[0])
+    _, row, coarse = best
     angle = float(coarse)
     if row:
         angle -= _slope(row)
         # Leave photos that already sit on a quarter turn free of resampling and borders.
         if abs(angle - 90 * round(angle / 90)) < 2:
             angle = 90.0 * round(angle / 90)
-        row = _best_row(*turned_by(angle))[1]
+        row = (_light_row(_rotate(light, angle)) if on_dark else _best_row(*turned_by(angle)))[1]
     if not row and len(dials) < 2:
         return None
     if not row:
@@ -382,7 +471,8 @@ def rank_orientations(image: Image.Image) -> tuple[tuple[int, bool], bool] | Non
         )
         for mirror in (False, True):
             # Mirrored photos are rare. Require clearer evidence for them.
-            score = _upright_score(255 - turned, cells, moved, mirror) - 0.008 * mirror
+            page = _rotate(light, turn) if on_dark else turned
+            score = _upright_score(255 - page, cells, moved, mirror) - 0.008 * mirror
             score += 0.08 * below
             scores.append((score, turn, mirror))
     scores.sort(key=lambda item: item[0], reverse=True)
@@ -433,15 +523,25 @@ def _upright_dials(image: Image.Image, flat: Gray) -> list[Dial]:
 
 def find_layout(image: Image.Image) -> tuple[list[Box], list[Box]]:
     """Return digit cells from left to right and dials in an upright photo."""
-    flat, scale = _prepare(image)
+    flat, light, scale = _prepare(image)
     dials = _upright_dials(image, flat)
-    _, row = _best_row(flat, dials)
+    _, row = _light_row(light)
+    on_dark = bool(row)
+    if on_dark:
+        flat = light
+    else:
+        _, row = _best_row(flat, dials)
     cells = []
     if row:
-        row = _complete(row, _glyphs(flat, dials), flat.shape[1])
+        glyphs = _glyphs(flat, dials)
+        row = _complete(row, glyphs, flat.shape[1], on_dark)
+        if on_dark:
+            row = _last_wheel(row, glyphs)
         height = float(np.median([g.height for g in row]))
         pitch = (row[-1].x - row[0].x) / (len(row) - 1)
-        width, height = min(0.9 * height, 0.92 * pitch), 1.4 * height
+        # Beside a partly covered digit, the frame needs room for the covered part.
+        width = min(1.1 * height, 0.8 * pitch) if on_dark else min(0.9 * height, 0.92 * pitch)
+        height *= 1.4
         cells = [
             (g.x - width / 2, g.y - height / 2, g.x + width / 2, g.y + height / 2) for g in row
         ]

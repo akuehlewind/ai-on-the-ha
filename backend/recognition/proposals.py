@@ -12,9 +12,11 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .alignment import Area
 from .dial import dial_proposals
+from .hidden import on_dark_wheel
 from .layout import find_layout, rank_orientations
 from .segments import read_segments
 from .templates import read_printed_digit
+from .turning import pair_scores, read_turn
 
 
 @dataclass(frozen=True)
@@ -176,8 +178,11 @@ def _even(row: list[_Cell]) -> list[_Cell]:
     ]
 
 
-def _separator(rgb: np.ndarray, row: list[_Cell]) -> int | None:
-    """Number of whole-number wheels, when the fractional bank is visibly red."""
+def _separator(rgb: np.ndarray, row: list[_Cell], dark: bool = False) -> int | None:
+    """Number of whole-number wheels, when the fractional bank is visibly red.
+
+    The red frame around dark wheels is above and below the digits.
+    """
     red = []
     # Colored light makes all wheels a little red. The first one is never a fraction.
     x, y, end, bottom = row[0].box
@@ -185,14 +190,16 @@ def _separator(rgb: np.ndarray, row: list[_Cell]) -> int | None:
     tint = [max(0, int(first[0] - first[other])) for other in (1, 2)]
     for cell in row:
         x, y, end, bottom = cell.box
-        tile = rgb[y:bottom, x:end].astype(np.int16)
+        around = round(0.35 * cell.h) if dark else 0
+        tile = rgb[max(0, y - around) : bottom + around, x:end].astype(np.int16)
         strong = (tile[:, :, 0] > tile[:, :, 1] + 30 + tint[0]) & (
             tile[:, :, 0] > tile[:, :, 2] + 30 + tint[1]
         )
         red.append(bool(strong.mean() > 0.08))
     if any(red) and not red[0]:
         boundary = red.index(True)
-        if all(red[boundary:]):
+        # The window of the last wheel can be so wide that its frame is not beside the digit.
+        if all(red[boundary:]) or (sum(red) >= 2 and all(red[boundary:-1])):
             return boundary
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     marked = []
@@ -225,6 +232,33 @@ def _separator(rgb: np.ndarray, row: list[_Cell]) -> int | None:
                 marked.append(i)
     # Marks beside several wheels belong to the wheels.
     return marked[0] if len(marked) == 1 else None
+
+
+def _with_last_wheel(
+    image: Image.Image, rgb: np.ndarray, row: list[_Cell], boundary: int, scale: float
+) -> list[_Cell]:
+    """Add a wheel that stands between two digits at the end of the red bank.
+
+    A wheel that cannot be read stays out. The value is then less fine, but still right.
+    """
+    last = row[-1]
+    step = (last.center[0] - row[0].center[0]) / max(1, len(row) - 1)
+    rise = (last.center[1] - row[0].center[1]) / max(1, len(row) - 1)
+    if len(row) <= boundary or len(row) >= 10:
+        return row
+    found: list[tuple[float, _Cell]] = []
+    for distance in (1.0, 1.07, 1.14, 1.21, 1.28):
+        cell = _Cell(
+            round(last.x + distance * step), round(last.y + distance * rise), last.w, last.h
+        )
+        if cell.x + cell.w > rgb.shape[1] or _separator(rgb, [row[0], cell], True) != 1:
+            continue
+        x, y, right, bottom = (round(value / scale) for value in cell.box)
+        tile = image.crop((x, y, right, bottom))
+        scores = pair_scores(tile) if on_dark_wheel(tile) else None
+        if scores is not None and read_turn(tile) is not None:
+            found.append((float(scores[0].max()), cell))
+    return [*row, max(found, key=lambda item: item[0])[1]] if found else row
 
 
 def _red_dials(
@@ -395,8 +429,11 @@ def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
     source_gray = np.asarray(image.convert("L"))
     cells, faces = find_layout(image)
     dial_boxes = list(faces)
+    # Counters with light digits on dark wheels show all places on wheels. Dark print and screws
+    # beside them are no pointers.
+    dark = sum(on_dark_wheel(image.crop(cell)) for cell in cells) > len(cells) / 2
     # A group of equal faces is conclusive. Otherwise also accept weaker evidence.
-    if len(faces) < 2:
+    if len(faces) < 2 and not dark:
         for x, y, right, bottom, _ in dial_proposals(image) + _red_dials(rgb, gray, scale):
             if not any(
                 abs((x + right) - (a + c)) < right - x and abs((y + bottom) - (b + d)) < bottom - y
@@ -458,7 +495,9 @@ def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
         # The scales of the dials are turned as much as the row of digits.
         x, y = np.array([c.center for c in row]).T
         tilt = round(degrees(atan(float(np.polyfit(x, y, 1)[0]))))
-    boundary = _separator(rgb, row) if row else None
+    boundary = _separator(rgb, row, dark) if row else None
+    if dark and boundary is not None:
+        row = _with_last_wheel(image, rgb, row, boundary, scale)
     if boundary is not None:
         row = row[: boundary + 6]
     areas = []

@@ -24,6 +24,7 @@ class Meter:
     dials: int = 0  # Dials for the decimal places after the wheels.
     round: bool = False
     label: str = ""
+    dark: bool = False  # Light digits on black wheels. The last one turns steadily past a scale.
 
     @property
     def places(self) -> int:
@@ -62,9 +63,9 @@ class Pen:
     def shape(self, points: Sequence[tuple[float, float]], fill: Color) -> None:
         self.pen.polygon([(x * SUPERSAMPLE, y * SUPERSAMPLE) for x, y in points], fill=fill)
 
-    def text(self, x: float, y: float, text: str, size: int) -> None:
+    def text(self, x: float, y: float, text: str, size: int, fill: Color = INK) -> None:
         font = ImageFont.load_default(size=size * SUPERSAMPLE)
-        self.pen.text((x * SUPERSAMPLE, y * SUPERSAMPLE), text, font=font, fill=INK, anchor="mm")
+        self.pen.text((x * SUPERSAMPLE, y * SUPERSAMPLE), text, font=font, fill=fill, anchor="mm")
 
     def unit(self, x: float, y: float, unit: str, size: int) -> None:
         """The font has no superscript, so the exponent is a smaller digit."""
@@ -111,6 +112,54 @@ def draw_wheels(
     pen.unit(left + step * len(digits) + gap + 2, y + 18, unit, 34)
 
 
+def draw_dark_wheels(pen: Pen, digits: str, red: int, y: float, phase: float) -> None:
+    """Draw a black register. `phase` is how far the last wheel is on the way to the next digit."""
+    light, black = (214, 222, 224), (22, 23, 26)
+    width, height, step = WHEEL
+    size = 72
+    left = MIDDLE - step * (len(digits) - 1) / 2 - 20
+    pen.box(MIDDLE, y, step * len(digits) + 110, height + 26, black)
+    first_red = left + step * (len(digits) - red)
+    pen.box(first_red + step * (red - 1) / 2 + 8, y, step * red + 16, height + 26, RED)
+    pen.disc(first_red - step / 2 - 4, y + 32, 5, light)
+    # A wheel moves together with the last one when all wheels between them go from 9 to 0.
+    carry = max(0.0, (phase - 0.5) * 2)
+    for i, digit in enumerate(digits):
+        last = i == len(digits) - 1
+        x = left + step * i + 16 * last
+        wide = width + 20 if last else width - 6
+        window = Image.new("RGB", (wide * SUPERSAMPLE, height * SUPERSAMPLE), black)
+        drawing = ImageDraw.Draw(window)
+        shift = phase if last else carry if not digits[i + 1 :].strip("9") else 0.0
+        font = ImageFont.load_default(size=size * SUPERSAMPLE)
+        pitch = 0.9 * height
+        for row in (-1, 0, 1, 2):
+            middle = wide * SUPERSAMPLE / 2, (height / 2 + (row - shift) * pitch) * SUPERSAMPLE
+            shown = str((int(digit) + row) % 10)
+            drawing.text(middle, shown, font=font, fill=light, anchor="mm")
+            for mark in range(5 if last else 0):
+                level = round(middle[1] + mark * pitch / 5 * SUPERSAMPLE)
+                for start in (0, wide - 12):
+                    edge = start * SUPERSAMPLE, level - 2, (start + 12) * SUPERSAMPLE, level + 2
+                    drawing.rectangle(edge, fill=light)
+        pen.image.paste(
+            window, (round((x - wide / 2) * SUPERSAMPLE), round((y - height / 2) * SUPERSAMPLE))
+        )
+    for side in (-1, 1):
+        pen.box(left + step * (len(digits) - 1) + 16 + side * 46, y, 10, 5, light)
+
+
+def draw_sticker(pen: Pen, x: float, y: float) -> None:
+    """Draw the label of a supplier with a barcode, which resembles a row of ones."""
+    pen.box(x, y, 300, 150, (206, 208, 206))
+    edge = x - 115.0
+    for i, bar in enumerate("3121132311213211231123121"):
+        if i % 2 == 0:
+            pen.box(edge + int(bar) * 2.4, y - 20, int(bar) * 4.8, 70, INK)
+        edge += int(bar) * 4.8
+    pen.text(x, y + 42, "8051", 40)
+
+
 def draw_dial(pen: Pen, x: float, y: float, place: int, phase: float) -> None:
     pen.disc(x, y, 72, (238, 240, 236), 3)
     for digit in range(10):
@@ -146,7 +195,12 @@ def draw(
     digits = meter.shown(value)
     front = digits[: meter.wheels + meter.red]
     y = 290 if meter.round else 330
-    draw_wheels(pen, front, meter.red, y, rolling, meter.unit, carry)
+    if meter.dark:
+        past = float(value * 10**meter.places % 1)
+        draw_dark_wheels(pen, front, meter.red, 560, 0.5 if rolling else past)
+        draw_sticker(pen, 620, 380)
+    else:
+        draw_wheels(pen, front, meter.red, y, rolling, meter.unit, carry)
     pen.text(MIDDLE, y - 105, meter.label, 28)
     exact = value % 1 * 10**meter.red
     for place in range(1, meter.dials + 1):
@@ -159,6 +213,7 @@ METERS = {
     "water-dials": Meter("m³", 5, dials=4, round=True, label="Q3 4  R160"),
     "water-wheels": Meter("m³", 5, red=3, round=True, label="Q3 4  R160"),
     "gas-wheels": Meter("m³", 5, red=3, label="G4  Qmax 6 m³/h"),
+    "gas-dark": Meter("m³", 5, red=3, label="G6  pmax 0.1 bar", dark=True),
     "energy-wheels": Meter("kWh", 6, red=1, label="230 V  10(60) A"),
     "hours": Meter("h", 6, red=1, label="HOURS"),
 }

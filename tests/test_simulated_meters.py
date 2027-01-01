@@ -17,6 +17,7 @@ VALUES = {
     "water-dials": "4162.7385",
     "water-wheels": "4162.738",
     "gas-wheels": "2913.046",
+    "gas-dark": "12078.516",
     "energy-wheels": "31864.7",
     "hours": "5120.9",
 }
@@ -106,7 +107,7 @@ def test_bad_photos_never_give_a_higher_wrong_value(name, condition):
     assert found is None or found <= value + Decimal(1).scaleb(-meter.places)
 
 
-@pytest.mark.parametrize("name", ["water-wheels", "gas-wheels", "energy-wheels"])
+@pytest.mark.parametrize("name", ["water-wheels", "gas-wheels", "gas-dark", "energy-wheels"])
 def test_a_wheel_between_two_digits_gives_a_neighbor_or_nothing(name):
     value = Decimal(VALUES[name])
     found = read(name, value, NORMAL, rolling=True)

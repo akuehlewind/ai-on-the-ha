@@ -67,9 +67,16 @@ def settled(wheels, tenths, previous):
         # A single dial cannot tell how far the wheel is.
         ("4 1 6 8", "9", "4167.8", "4167"),
         ("4 1 6 8", "9", None, None),
-        # Without dials nothing changes.
+        # Without dials, wheels that stand still are read as they are.
         ("4 1 6 8", "", "4167", "4168"),
-        ("4 1 6 7|8", "", "4167", None),
+        # The last wheel of a gas meter never stops, so it has only passed its upper digit.
+        ("4 1 6 7|8", "", "4167", "4167"),
+        ("4 1 6 7|8", "", None, "4167"),
+        ("4 1 6|7 9|0", "", "4168", "4169"),
+        ("4 1 7 9|0", "", "4168", "4169"),
+        # The third wheel can only move together with the last one.
+        ("4 1 6|7 3|4", "", "4163", None),
+        ("4 1 6|7 9|0", "", None, None),
     ],
 )
 def test_wheels_and_dials_belong_to_the_same_number(wheels, tenths, previous, expected):
