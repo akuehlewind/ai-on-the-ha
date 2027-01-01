@@ -4,13 +4,17 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from functools import cache
 
+import cv2
+import numpy as np
 import pytest
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from backend.recognition.analysis import WHEEL_MOVING, Frame, analyze
+from backend.recognition.alignment import Area
+from backend.recognition.analysis import WHEEL_MOVING, Frame, Reading, analyze, choose_turns
 from backend.recognition.carry import settle_wheels
+from backend.recognition.glyphs import drawn_digits
 from backend.recognition.proposals import suggest_regions
-from backend.recognition.turning import Turn, read_turn
+from backend.recognition.turning import Turn, likely_turns, read_turn
 from backend.simulator.meters import METERS, photograph
 from backend.simulator.photo import NORMAL, Shot, moved
 
@@ -149,3 +153,75 @@ def test_a_full_carry_never_gives_a_wrong_value(shot):
         assert found is None or abs(Decimal(found) - value) <= Decimal("0.0002")
         correct += found is not None
     assert correct >= 0.7 * len(cases)
+
+
+def narrow_window(digit, part):
+    """Square numerals as on many water meters, where the upper half of an 8 has left."""
+    drawn = np.full((504, 124), 215, np.uint8)
+    for row in range(2):
+        top = round(168 * (row + 1 - part)) + 29
+        ink = cv2.resize(drawn_digits()[(digit + row) % 10][4], (72, 110))
+        drawn[top : top + 110, 26:98] -= (ink * 0.7).astype(np.uint8)
+    image = Image.fromarray(drawn[168:336]).resize((50, 80), Image.Resampling.LANCZOS)
+    return image.filter(ImageFilter.GaussianBlur(1.2))
+
+
+def test_the_closed_lower_half_tells_an_eight_from_a_nine():
+    turn = read_turn(narrow_window(8, 0.4))
+    assert turn is not None and turn.digit == 8
+    # A 9 is open at the bottom. Both pairs stay possible, and nothing is guessed.
+    assert {turn.digit for turn in likely_turns(narrow_window(9, 0.4))} >= {9}
+
+
+@pytest.mark.parametrize("part", (0.3, 0.4, 0.5, 0.6, 0.7))
+def test_the_right_pair_is_always_among_the_similar_ones(part):
+    for digit in range(10):
+        assert digit in {turn.digit for turn in likely_turns(narrow_window(digit, part))}
+
+
+def chosen(previous, minutes, limit="5", pairs=(8, 9), ten=1):
+    now = datetime.now(UTC)
+    places = {"ten": ten, "one": 0, "dial": -1}
+    areas = tuple(
+        Area(name, name, 0, 0, 9, 9, "dial" if place < 0 else "digit", place)
+        for name, place in places.items()
+    )
+    digits = {"ten": 1, "one": None, "dial": 9}
+    regions = [Reading(name, name, 9, 9, 0, digits[name], None, True, "") for name in places]
+    blank = Image.new("L", (9, 9))
+    frame = Frame("m", "c", 1, areas, blank, blank, (), now, Decimal(previous),
+                  now - timedelta(minutes=minutes), True, limit and Decimal(limit))  # fmt: skip
+    rivals = {"one": tuple(Turn(digit, 0.5) for digit in pairs)}
+    return {name: turn.digit for name, turn in choose_turns(frame, regions, {}, rivals).items()}
+
+
+def test_the_count_decides_between_similar_pairs():
+    assert chosen("18.9", 5) == {"one": 8}
+    assert chosen("19.9", 5) == {"one": 9}
+    # None of them continues the last value.
+    assert chosen("16.9", 5) == {}
+    # A turn can take hours. Only the lower number is possible then, so no unit is added.
+    assert chosen("18.9", 6 * 60) == {"one": 8}
+    assert chosen("18.2", 6 * 60) == {}
+    assert chosen("18.9", 25 * 60) == {}
+    assert chosen("18.9", -1) == {}
+    # The last value is in doubt, so it must not confirm itself.
+    assert chosen("18.9", 5, limit=None) == {}
+    # Areas with a gap between their decimal places give no value.
+    assert chosen("18.9", 5, ten=2) == {}
+
+
+@pytest.mark.parametrize("digit", range(10))
+def test_every_change_of_the_last_wheel_is_read(digit):
+    _, areas = reference("sharp")
+    wheel = next(area for area in areas if area.decimal_place == 0)
+    value = Decimal(4160 + digit) + Decimal("0.9427")
+    photo = photograph(METERS["water-dials"], value, SHOTS["sharp"])
+    now = datetime.now(UTC)
+    for part in (0.35, 0.5, 0.65):
+        shown = photo.copy()
+        window = narrow_window(digit, part).resize((wheel.width, wheel.height))
+        shown.paste(window.convert("RGB"), (wheel.x, wheel.y))
+        frame = Frame("m", "c", 1, areas, shown, shown, (), now, value - Decimal("0.01"),
+                      now - timedelta(minutes=5), True, Decimal(5))  # fmt: skip
+        assert analyze(frame).candidate_value == str(value)

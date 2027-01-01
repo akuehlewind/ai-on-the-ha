@@ -16,6 +16,7 @@ from .glyphs import drawn_digits
 ROWS, COLUMNS = 32, 16
 EDGE = 3  # Rows at the top and bottom that can belong to the frame of the window.
 SEEN = ROWS - 2 * EDGE
+LOOP = 12  # The smallest loop in pixels, at twice the number of rows.
 SHIFT = 1  # The digits can sit a little beside the middle.
 HEIGHTS = range(13, 26, 2)
 PITCHES = range(28, 53, 3)  # The distance of two digits on the wheel.
@@ -135,14 +136,48 @@ def pair_scores(image: Image.Image) -> tuple[np.ndarray, np.ndarray] | None:
     return best, parts
 
 
+def _shows_loop(image: Image.Image, part: float) -> bool:
+    """Tell whether the upper digit is closed at the bottom, like an 8 but unlike a 9."""
+    gray = np.asarray(image.convert("L"))
+    width = round(gray.shape[1] * 2 * ROWS / gray.shape[0])
+    small = cv2.resize(gray, (width, 2 * ROWS), interpolation=cv2.INTER_AREA)
+    seen = small[2 * EDGE : -2 * EDGE].astype(np.float32)
+    dark, paper, light = np.percentile(seen, (2, 50, 98))
+    if paper > (dark + light) / 2:
+        ink = seen < (dark + paper) / 2
+    else:
+        ink = seen > (paper + light) / 2
+    _, _, regions, _ = cv2.connectedComponentsWithStats((~ink).astype(np.uint8), connectivity=4)
+    return any(
+        left > 0
+        and top > 0
+        and left + wide < ink.shape[1]
+        and top + high < (1 - part) * len(ink)
+        and area >= LOOP
+        for left, top, wide, high, area in regions[1:]
+    )
+
+
+def likely_turns(image: Image.Image) -> tuple[Turn, ...]:
+    """Return the pairs of digits that fit about equally well, or none without a good one."""
+    found = pair_scores(image)
+    if found is None or found[0].max() < 0.8:
+        return ()
+    scores, parts = found
+    near = [Turn(int(i), float(parts[i])) for i in np.flatnonzero(scores >= scores.max() - 0.05)]
+    if len(near) > 1:
+        # Once the upper half has left the window, only these digits still have a loop.
+        near = [
+            turn
+            for turn in near
+            if turn.digit in (0, 4, 6, 8)
+            or not 0.3 <= turn.part <= 0.6
+            or not _shows_loop(image, turn.part)
+        ]
+    return tuple(near)
+
+
 def read_turn(image: Image.Image) -> Turn | None:
     """Return the pair of digits only when no other pair fits nearly as well."""
-    found = pair_scores(image)
-    if found is None:
-        return None
-    scores, parts = found
-    second, first = np.sort(scores)[-2:]
-    if first < 0.8 or first - second < 0.05:
-        return None
-    digit = int(scores.argmax())
-    return Turn(digit, float(parts[digit]))
+    turns = likely_turns(image)
+    return turns[0] if len(turns) == 1 else None

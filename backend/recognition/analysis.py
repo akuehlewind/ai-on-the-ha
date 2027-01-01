@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from itertools import product
-from math import atan, degrees
+from math import atan, degrees, prod
 from typing import Protocol
 
 import numpy as np
@@ -25,7 +25,7 @@ from .templates import (
     split_wheel,
     wheel_samples,
 )
-from .turning import Turn, read_turn
+from .turning import Turn, likely_turns
 from .validation import Position, assemble, exceeds_rate
 
 
@@ -116,9 +116,12 @@ def whole_digit(image: Image.Image, samples: list[tuple[int, bytes]] | None = No
     return read_wheel(image, read_printed_digit(image, samples))
 
 
-def wheel_turn(image: Image.Image, last: bool) -> Turn | None:
-    """Read a wheel between two digits."""
-    return read_hidden_turn(image, last) if on_dark_wheel(image) else read_turn(image)
+def wheel_turns(image: Image.Image, last: bool) -> tuple[Turn, ...]:
+    """Return the positions between two digits that the wheel can have."""
+    if not on_dark_wheel(image):
+        return likely_turns(image)
+    turn = read_hidden_turn(image, last)
+    return () if turn is None else (turn,)
 
 
 def plausibility(frame: Frame, value: Decimal) -> tuple[str, ...]:
@@ -225,6 +228,42 @@ def choose_likely(
     return next(iter(found.values())) if len(found) == 1 else regions
 
 
+def choose_turns(
+    frame: Frame,
+    regions: list[Reading],
+    turns: dict[str, Turn],
+    rivals: dict[str, tuple[Turn, ...]],
+) -> dict[str, Turn]:
+    """Decide between similar pairs of digits if only one of them continues the last value.
+
+    The dials have to fit as well, and the value may only grow by less than half a step, see
+    settle_wheels. So after a pause the result can be too low until the wheel has turned, but
+    never too high. After more than a day, a clear photo has to decide.
+    """
+    if frame.limit is None or frame.baseline is None or frame.baseline_at is None:
+        return {}
+    waited = frame.captured_at - frame.baseline_at
+    if not timedelta() < waited <= timedelta(days=1):
+        return {}
+    elapsed = waited // timedelta(microseconds=1)
+    if prod(len(pairs) for pairs in rivals.values()) > 64:
+        return {}
+    found = []
+    for pairs in product(*rivals.values()):
+        attempt = dict(zip(rivals, pairs, strict=True))
+        _, positions = settle(frame, list(regions), turns | attempt)
+        if len(positions) == len(regions):
+            try:
+                value = assemble(positions)
+            except ValueError:
+                return {}
+            if value >= frame.baseline and not exceeds_rate(
+                frame.baseline, value, elapsed, frame.limit
+            ):
+                found.append(attempt)
+    return found[0] if len(found) == 1 else {}
+
+
 def analyze(frame: Frame) -> Estimate:
     image = brightened(frame.image)
     same = frame.reference is frame.image
@@ -280,8 +319,13 @@ def analyze(frame: Frame) -> Estimate:
                     reference_digits[a.id] = (known, crop)
                     reference_samples.extend(wheel_samples(crop, known))
     finest = min((a.decimal_place for a in frame.areas if a.kind != "anchor"), default=0)
+    # While the first dial passes zero, several wheels can turn. Their digits can then be readable
+    # but cut off: the lower half of a 6 looks like a 0.
+    lowest = min((a.decimal_place for a in frame.areas if a.kind == "digit"), default=0)
+    passing = dial_digits.get(lowest - 1) in (9, 0)
     regions = []
     turns: dict[str, Turn] = {}
+    rivals: dict[str, tuple[Turn, ...]] = {}
     choices: dict[str, frozenset[int]] = {}
     wheels: list[tuple[Image.Image, int]] = []
     for area in frame.areas:
@@ -323,12 +367,13 @@ def analyze(frame: Frame) -> Estimate:
             )
         else:
             raise ValueError("Unsupported area kind.")
-        # Next to a dial that is about to pass zero, a digit can be readable but cut off.
-        passing = dial_digits.get(area.decimal_place - 1) in (9, 0)
         if area.kind == "digit" and not covered and (digit is None or passing):
-            turn = wheel_turn(upright, area.decimal_place == finest)
-            if turn is not None and digit not in (turn.digit, (turn.digit + 1) % 10):
-                turns[area.id] = turn
+            pairs = wheel_turns(upright, area.decimal_place == finest)
+            if not any(digit in (turn.digit, (turn.digit + 1) % 10) for turn in pairs):
+                if len(pairs) == 1:
+                    turns[area.id] = pairs[0]
+                elif pairs:
+                    rivals[area.id] = pairs
         regions.append(
             Reading(
                 area.id,
@@ -345,6 +390,8 @@ def analyze(frame: Frame) -> Estimate:
     # In a badly blurred photo, the other digits are not reliable either.
     if choices and all(confirms_digit(image, digit) for image, digit in wheels):
         regions = choose_likely(frame, regions, turns, choices)
+    if rivals:
+        turns |= choose_turns(frame, regions, turns, rivals)
     regions, positions = settle(frame, regions, turns)
     value = None
     warnings: tuple[str, ...] = ()
