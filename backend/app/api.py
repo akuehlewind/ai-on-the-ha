@@ -8,6 +8,7 @@ import ipaddress
 import json
 import logging
 import os
+import secrets
 from collections import Counter, defaultdict
 from contextlib import asynccontextmanager, contextmanager, suppress
 from dataclasses import asdict, dataclass
@@ -23,7 +24,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from PIL import ImageStat
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from starlette.staticfiles import StaticFiles
@@ -56,6 +57,7 @@ from .imaging import ImageError, crop, decode_jpeg, encode_jpeg, orient
 from .light_search import LightSearch
 from .mqtt import configured as mqtt_configured
 from .mqtt_settings import BrokerInput, BrokerSettings, BrokerStatus, BrokerTest
+from .photo_collection import PhotoCollection
 from .photo_settings import PhotoSettings
 from .publication import Publications
 from .store import Store, now
@@ -361,6 +363,23 @@ class StorageOut(BaseModel):
     capture_count: int
     artifact_bytes: int
     keep_per_meter: int
+
+
+class PhotoCollectionInput(InputModel):
+    active: bool
+
+
+class PhotoCollectionOut(BaseModel):
+    active: bool
+    until: str | None
+    deleted_at: str | None
+    photo_count: int
+    photo_bytes: int
+    full: bool
+
+
+class PhotoCollectionDownload(BaseModel):
+    ticket: str
 
 
 class CameraAddress(InputModel):
@@ -687,6 +706,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     analysis = AnalysisStore(store, artifacts)
     gauges = GaugeStore(store, artifacts)
     virtual = VirtualCameras(store)
+    collection = PhotoCollection(store, config.data_dir / "photo-collection", artifacts)
+    download_tickets: dict[str, float] = {}
     queue: asyncio.Queue[str] = asyncio.Queue(maxsize=32)
     stop = asyncio.Event()
     capture_config_changed = asyncio.Event()
@@ -850,6 +871,50 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         )
 
+    @app.get(
+        "/api/v1/photo-collection", response_model=PhotoCollectionOut, dependencies=[Depends(auth)]
+    )
+    def photo_collection():
+        return collection.status()
+
+    @app.put(
+        "/api/v1/photo-collection", response_model=PhotoCollectionOut, dependencies=[Depends(auth)]
+    )
+    def switch_photo_collection(body: PhotoCollectionInput):
+        collection.switch(body.active)
+        return collection.status()
+
+    @app.delete(
+        "/api/v1/photo-collection", response_model=PhotoCollectionOut, dependencies=[Depends(auth)]
+    )
+    def delete_photo_collection():
+        collection.remove()
+        return collection.status()
+
+    @app.post(
+        "/api/v1/photo-collection/download",
+        response_model=PhotoCollectionDownload,
+        dependencies=[Depends(auth)],
+    )
+    def prepare_photo_download():
+        """A browser can save a large file directly only from a link, which carries no key."""
+        moment = monotonic()
+        for ticket in [key for key, end in download_tickets.items() if end < moment]:
+            download_tickets.pop(ticket, None)
+        ticket = secrets.token_urlsafe(24)
+        download_tickets[ticket] = moment + 300
+        return {"ticket": ticket}
+
+    @app.get("/api/v1/photo-collection/download/{ticket}")
+    def download_photos(ticket: str):
+        if download_tickets.get(ticket, 0) < monotonic():
+            raise HTTPException(404, "This download link has expired. Start the download again.")
+        return StreamingResponse(
+            collection.archive(diagnostics.report(store, config.data_dir, APP_VERSION)),
+            media_type="application/zip",
+            headers={"Content-Disposition": 'attachment; filename="meter-diagnostics.zip"'},
+        )
+
     def storage_keep():
         if config.ingress:
             return config.keep_per_meter if config.keep_per_meter in (1, 3, 10) else 3
@@ -885,6 +950,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with store.lock:
             retention.prune(store, artifacts, storage_keep())
             retention.sweep_orphans(store, artifacts)
+        collection.expire()
         readings.forget_old(store, int(datetime_now().timestamp()))
 
     async def clean_storage():
@@ -2193,6 +2259,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 retention.remove_unused_artifacts(store, artifacts, names)
             builds.remove_camera_files(device_id)
             credentials.path(device_id).unlink(missing_ok=True)
+            collection.forget_removed_meters()
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
         finally:
@@ -2208,6 +2275,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc
             retention.remove_unused_artifacts(store, artifacts, names)
+        collection.forget_removed_meters()
         return Response(status_code=204)
 
     def profile_has_regions(meter_id: str, revision: int) -> bool:
@@ -2446,9 +2514,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 captured_at=captured_at,
             )
             store.inflight_photos.add(cap["id"])
+        estimate = None
         try:
-            analyze_saved_photo(meter_id, cap, accept_snapshot)
+            estimate = analyze_saved_photo(meter_id, cap, accept_snapshot)
         finally:
+            try:
+                collection.add(cap, data, estimate)
+            except OSError:
+                logger.warning("Collecting a photo failed")
             with store.lock:
                 store.inflight_photos.discard(cap["id"])
                 try:
@@ -2462,11 +2535,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if revision and profile_has_regions(meter_id, revision):
             try:
                 if meter_row(meter_id)["quantity"] == "gauge":
-                    gauges.evaluate(meter_id, cap["id"], accept=accept_snapshot)
-                elif accept_snapshot:
-                    analysis.evaluate_snapshot(meter_id, cap["id"])
-                else:
-                    evaluate(analysis, meter_id, cap["id"])
+                    return gauges.evaluate(meter_id, cap["id"], accept=accept_snapshot)
+                if accept_snapshot:
+                    return analysis.evaluate_snapshot(meter_id, cap["id"])
+                return evaluate(analysis, meter_id, cap["id"])
             except AnalysisError as exc:
                 if exc.code == "dimensions_mismatch":
                     store.execute(
@@ -2483,6 +2555,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     logger.warning("Photo could not be evaluated", extra={"capture_id": cap["id"]})
             except Exception:
                 logger.exception("Photo analysis failed", extra={"capture_id": cap["id"]})
+        return None
 
     capture_query = """SELECT c.id,c.meter_id,c.width,c.height,c.sha256,c.created_at,c.source,
         c.rowid>COALESCE(mcc.previous_capture_rowid,0) AS current_camera,

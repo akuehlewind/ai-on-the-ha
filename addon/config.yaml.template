@@ -21,6 +21,7 @@ services:
   - mqtt:want
 backup_exclude:
   - workbench/compiler-cache
+  - workbench/photo-collection
 options:
   keep_per_meter: 3
   mqtt_host: ""

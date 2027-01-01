@@ -150,3 +150,24 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.photo-collection {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.photo-collection-result {
+  display: grid;
+  gap: 8px;
+}
+.photo-collection-result p {
+  margin: 0;
+  color: var(--muted);
+}
+.photo-collection-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}

@@ -270,9 +270,11 @@ class AnalysisStore:
             if area.kind != "anchor"
         }
 
-    def evaluate_snapshot(self, meter_id: str, capture_id: str) -> None:
+    def evaluate_snapshot(self, meter_id: str, capture_id: str) -> Estimate:
         frame = self.load(meter_id, capture_id)
-        self.save(frame, analyze(frame), accept_snapshot=True)
+        estimate = analyze(frame)
+        self.save(frame, estimate, accept_snapshot=True)
+        return estimate
 
     def save(self, frame: Frame, estimate: Estimate, *, accept_snapshot: bool = False) -> None:
         with self.store.lock, self.store.db:

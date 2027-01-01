@@ -386,6 +386,21 @@ export const deApp: Record<string, string> = {
   "Photo storage": "Fotospeicher",
   "photos ·": "Fotos ·",
   "Download diagnostics": "Diagnosedaten herunterladen",
+  "Collect photos for diagnostics": "Fotos für die Diagnose sammeln",
+  "For 7 days, photos and results of all meters are collected for troubleshooting. Then this turns off by itself. You can send the file to someone who helps you. It contains no names, addresses or Wi-Fi details, but photos can show a meter’s serial number.":
+    "7 Tage lang werden Fotos und Ergebnisse aller Zähler für die Fehlersuche gesammelt. Danach schaltet sich das von selbst aus. Du kannst die Datei jemandem schicken, der dir hilft. Sie enthält keine Namen, Adressen oder WLAN-Daten, aber auf Fotos kann die Seriennummer eines Zählers zu sehen sein.",
+  "Runs until {value}": "Läuft bis {value}",
+  "Will be deleted on {value}": "Wird am {value} gelöscht",
+  "The storage limit is reached. No more photos are collected.":
+    "Der Speicherplatz dafür ist voll. Es werden keine weiteren Fotos gesammelt.",
+  "Download photos and diagnostics": "Fotos und Diagnosedaten herunterladen",
+  "Delete collected photos": "Gesammelte Fotos löschen",
+  "All collected photos and results will be deleted. Your meters and readings stay.":
+    "Alle gesammelten Fotos und Ergebnisse werden gelöscht. Deine Zähler und Zählerstände bleiben.",
+  "Could not load the collected photos.":
+    "Die gesammelten Fotos konnten nicht geladen werden.",
+  "This did not work. Try again.":
+    "Das hat nicht geklappt. Versuche es noch einmal.",
   "Versions, storage and activity counts only. No photos, addresses or meter readings.":
     "Nur Versionen, Speicherplatz und Aktivitätszahlen. Keine Fotos, Adressen oder Zählerstände.",
   "Edit capture interval": "Aufnahmeintervall bearbeiten",

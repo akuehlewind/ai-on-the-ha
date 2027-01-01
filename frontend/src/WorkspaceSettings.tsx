@@ -25,7 +25,7 @@ export function WorkspaceSettings({ api }: { api: Api }) {
       <div className="panel">
         <PhotoStorageControl api={api} />
       </div>
-      <Diagnostics load={() => api<object>("/diagnostics")} />
+      <Diagnostics api={api} />
     </div>
   );
 }

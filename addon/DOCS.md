@@ -66,4 +66,14 @@ Choose a language in the menu at the top. **Automatic** follows your browser and
 
 ## Help
 
+### Collect photos for diagnostics
+
+If a meter is not read or is read wrongly, collect photos under **Settings → Diagnostics** with **Collect photos for diagnostics**. The app collects for seven days and then stops by itself. You can download the file at any time, also before the seven days are over.
+
+The file contains photos and the result of every photo: the digits that were found, the reason if a photo could not be read, the rotation, the areas that are read, the light and the versions of the app and the camera. The app keeps about two photos an hour for a meter that is read well and up to six for one that is not, 500 MB at most. The collection is not part of backups and is deleted seven days after it ends, or right away with **Delete collected photos**.
+
+Names, addresses and Wi-Fi details are left out. The photos show what the camera sees, which can include the serial number, and the file contains your readings. Do not attach it to a public issue. Describe the problem in the issue and share the file privately with the person who helps you.
+
+### Report a problem
+
 [Camera guide](https://github.com/akuehlewind/ai-on-the-ha/blob/main/docs/guides/camera.md) · [Report a problem](https://github.com/akuehlewind/ai-on-the-ha/issues/new/choose). Issues are public. Remove serial numbers, addresses and Wi-Fi details from photos and logs.

@@ -56,5 +56,5 @@ body:
     id: logs
     attributes:
       label: Diagnostics or log
-      description: Use "Download diagnostics" under Settings in the app, or copy the relevant lines from the app's Log tab. Remove addresses and names from log lines.
+      description: Use "Download diagnostics" under Settings in the app, or copy the relevant lines from the app's Log tab. Remove addresses and names from log lines. Do not attach the file from "Collect photos for diagnostics" here, because it contains photos and readings. Mention that you have one.
       render: text

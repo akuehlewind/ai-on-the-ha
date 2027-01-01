@@ -3,9 +3,12 @@ import { FileText } from "lucide-react";
 import { AlertBanner } from "./AlertBanner";
 import { BusyStatus } from "./BusyStatus";
 import { IconHeading } from "./IconHeading";
+import { PhotoCollection } from "./PhotoCollection";
 import { t } from "./i18n";
 
-export function Diagnostics({ load }: { load: () => Promise<object> }) {
+type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
+
+export function Diagnostics({ api }: { api: Api }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -13,7 +16,7 @@ export function Diagnostics({ load }: { load: () => Promise<object> }) {
     setBusy(true);
     setError("");
     try {
-      const report = await load();
+      const report = await api<object>("/diagnostics");
       const href = URL.createObjectURL(
         new Blob([JSON.stringify(report, null, 2)], {
           type: "application/json",
@@ -53,6 +56,7 @@ export function Diagnostics({ load }: { load: () => Promise<object> }) {
           dismiss={() => setError("")}
         />
       )}
+      <PhotoCollection api={api} />
     </section>
   );
 }

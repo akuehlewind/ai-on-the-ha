@@ -4,6 +4,7 @@ import type { components } from "../src/generated-api";
 type Broker = components["schemas"]["BrokerStatus"];
 type Preferences = components["schemas"]["GlobalUpdateInfo"];
 type Storage = components["schemas"]["StorageOut"];
+type Collection = components["schemas"]["PhotoCollectionOut"];
 
 for (const viewport of [
   { width: 1280, height: 900 },
@@ -45,6 +46,17 @@ for (const viewport of [
           keep_per_meter: 3,
           editable: true,
         };
+        const collection: Collection = {
+          active: enabled,
+          until: enabled ? "2026-01-22T12:00:00Z" : null,
+          deleted_at: null,
+          photo_count: enabled ? 112 : 0,
+          photo_bytes: enabled ? 17406361 : 0,
+          full: false,
+        };
+        await page.route("**/api/v1/photo-collection", (route) =>
+          route.fulfill({ json: collection }),
+        );
         await page.route("**/api/v1/devices", (route) =>
           route.fulfill({ json: { items: [] } }),
         );
@@ -92,8 +104,18 @@ for (const viewport of [
         await expect(settings.locator(".photo-storage")).toContainText("24");
         // Diagnostics stay available before the first camera exists.
         await expect(
-          settings.getByRole("button", { name: "Diagnosedaten herunterladen" }),
+          settings.getByRole("button", {
+            name: "Diagnosedaten herunterladen",
+            exact: true,
+          }),
         ).toBeEnabled();
+        const collecting = settings.locator(".photo-collection");
+        if (enabled) {
+          await expect(collecting.getByRole("switch")).toBeChecked();
+          await expect(collecting).toContainText("112 Fotos · 16,6 MB");
+        } else {
+          await expect(collecting.getByRole("switch")).toBeEnabled();
+        }
         expect(
           await page.evaluate(
             () =>
