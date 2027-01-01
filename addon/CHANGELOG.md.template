@@ -2,12 +2,11 @@
 
 ## {{ version }}
 
-- Automatic setup and reading now support meters with light digits on black wheels, as found on many gas meters. A barcode next to the register is no longer mistaken for the digits.
-- A last wheel with a scale between its digits is now read even while it is turning.
-- Automatic setup now also finds the digits and dials of water meters with deep, shadowed digit windows and wide red pointers. It no longer mistakes the approval mark for the register.
-- A reflection across a digit no longer makes an 8 look like a 9. Digits that are partly covered are read only when the visible part clearly fits one digit. Otherwise the reading stays open.
-- Automatic setup no longer turns a photo upside down when the digits look similar both ways.
-- To align a camera, choose **⋯ → Take test photo** under **Cameras**, or select its photo. You see the whole photo as the camera sends it, can adjust the flash for dark housings and repeat the photo until it is sharp. This also works before the camera has any photo. These photos create no reading.
-- The camera light is now called **flash** everywhere in the app.
-- New under **Settings → Diagnostics**: collect photos for seven days and download them with the result of every photo. This helps to find out why a meter is not read or is read wrongly. The collection turns itself off.
-- In Safari, the consumption of a water meter stays in its place, in the overview and on the meter page. It could run out of the card or cover the date.
+- A last digit wheel that stands between two digits is now read reliably, for example while it turns from 8 to 9. Such photos often gave no reading until the wheel had finished its turn, which could take hours.
+- Gas meters with light digits on black wheels: a bright reflection across the wheels no longer turns a 0 into an 8. If it covers too much of a digit, the reading stays open instead of showing a wrong value.
+- On these meters, a digit that rests a little lower or higher in its window is now read as well. The last wheel is found and read more often, and the register is also found in dim photos.
+- A bold 0 that fills its frame is no longer read as a 1.
+- Automatic setup no longer takes the small silver wheel that shows a flow for a dial. It also finds dials whose needle lies partly in the shadow.
+- **Take new photo** now always takes a new photo, also after you change the flash or other picture settings.
+- **Detect reading areas** now takes a new photo first. A new meter is no longer set up with an old photo.
+- After you discard or adjust the suggested reading areas, a new photo or a different flash no longer replaces them.
