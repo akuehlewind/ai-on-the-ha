@@ -10,6 +10,8 @@ from itertools import product
 
 from .turning import Turn
 
+REST = 0.3  # How far a digit can rest beside the middle, compared with the step to the next one.
+
 
 def settle_wheels(
     wheels: dict[int, int | Turn], dials: dict[int, int], previous: Decimal | None
@@ -83,6 +85,26 @@ def settle_wheels(
         return None
     number = finished(fitting[0])
     return {place: number // 10**i % 10 for i, place in enumerate(places)}
+
+
+def resting_digits(wheels: dict[int, int | Turn], scaled: bool) -> dict[int, int]:
+    """Return the digits of wheels that stand still beside the middle of their window.
+
+    Every digit of a wheel can rest at its own height, so a wheel can look as if it was turning.
+    But it only turns while all wheels below it show a 9. `scaled` tells that the last wheel has a
+    scale. Such a wheel never rests.
+    """
+    found: dict[int, int] = {}
+    lowest = min(wheels, default=0)
+    for place, wheel in wheels.items():
+        if not isinstance(wheel, Turn):
+            continue
+        finer = [w if isinstance(w, int) else w.digit for p, w in wheels.items() if p < place]
+        if scaled if place == lowest else all(digit == 9 for digit in finer):
+            continue
+        if min(wheel.part, 1 - wheel.part) <= REST:
+            found[place] = (wheel.digit + round(wheel.part)) % 10
+    return found
 
 
 def _shows(wheel: int | Turn, number: int, following: int, index: int) -> bool:

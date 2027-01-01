@@ -11,11 +11,18 @@ import numpy as np
 from PIL import Image, ImageStat
 
 from .alignment import AlignmentError, Area, align, registered_photo
-from .carry import settle_wheels
+from .carry import resting_digits, settle_wheels
 from .dial import dial_digit, pointer_angle
 from .exposure import brightened
 from .glyphs import confirms_digit, likely_digits, read_wheel, shows_whole_digit
-from .hidden import on_dark_wheel, on_paper, read_dark_wheel, read_hidden_turn
+from .hidden import (
+    digit_offset,
+    has_scale,
+    on_dark_wheel,
+    on_paper,
+    read_dark_wheel,
+    read_hidden_turn,
+)
 from .segments import read_segments
 from .templates import (
     matches_reference_glyph,
@@ -130,6 +137,21 @@ def wheel_turns(image: Image.Image, last: bool, dark: bool) -> tuple[Turn, ...]:
     return () if turn is None else (turn,)
 
 
+def shifted_turn(image: Image.Image, box: tuple[int, int, int, int], tilt: float) -> Turn | None:
+    """Look a little above and below for a digit that rests beside the middle of a dark wheel."""
+    x, y, right, bottom = box
+    height = bottom - y
+    for share in (0.1, -0.1, 0.2, -0.2):
+        move = round(share * height)
+        window = upright_digit(image, (x, y + move, right, bottom + move), tilt)
+        digit = read_dark_wheel(window) if on_dark_wheel(window) else None
+        if digit is not None:
+            # The next digit comes from below. Two digits are about as far apart as the window.
+            below = move / height + digit_offset(window)
+            return Turn((digit - 1) % 10, 1 - below) if below > 0 else Turn(digit, -below)
+    return None
+
+
 def plausibility(frame: Frame, value: Decimal) -> tuple[str, ...]:
     if frame.baseline is None or frame.baseline_at is None:
         return ("baseline_required",)
@@ -153,6 +175,31 @@ def light_may_help(estimate: Estimate) -> bool:
         not estimate.regions
         or any(r.digit is None and r.guidance != WHEEL_MOVING for r in estimate.regions)
     )
+
+
+def settle_resting(
+    frame: Frame, regions: list[Reading], turns: dict[str, Turn], scaled: bool
+) -> list[Reading]:
+    """Read wheels that only look as if they were turning, and take them out of `turns`."""
+    places = {area.id: area.decimal_place for area in frame.areas if area.kind == "digit"}
+    wheels: dict[int, int | Turn] = {}
+    for region in regions:
+        shown = turns.get(region.id, region.digit)
+        if region.id in places and shown is not None:
+            wheels[places[region.id]] = shown
+    digits = resting_digits(wheels, scaled)
+    settled = []
+    for region in regions:
+        digit = digits.get(places[region.id]) if region.id in places else None
+        if digit is not None:
+            turns.pop(region.id)
+            region = replace(region, digit=digit, guidance="")
+        elif region.id in turns and not scaled and places[region.id] == min(wheels):
+            # A last wheel without a scale is either moving or not in the middle of its area.
+            turns.pop(region.id)
+            region = replace(region, digit=None, guidance=WHEEL_MOVING)
+        settled.append(region)
+    return settled
 
 
 def settle(
@@ -333,6 +380,7 @@ def analyze(frame: Frame) -> Estimate:
     regions = []
     turns: dict[str, Turn] = {}
     rivals: dict[str, tuple[Turn, ...]] = {}
+    scaled = False
     choices: dict[str, frozenset[int]] = {}
     wheels: list[tuple[Image.Image, int]] = []
     for area in frame.areas:
@@ -375,7 +423,17 @@ def analyze(frame: Frame) -> Estimate:
         else:
             raise ValueError("Unsupported area kind.")
         if area.kind == "digit" and not covered and (digit is None or passing):
-            pairs = wheel_turns(upright, area.decimal_place == finest, dark)
+            last = dark and area.decimal_place == finest
+            if last:
+                # The lines of a scale can end at the edge of the area.
+                x, y, right, bottom = area.box(dx, dy)
+                room = round(0.1 * area.width)
+                last = has_scale(upright_digit(image, (x - room, y, right + room, bottom), tilt))
+            scaled |= last
+            pairs = wheel_turns(upright, last, dark)
+            if dark and not last and digit is None and not pairs:
+                beside = shifted_turn(image, area.box(dx, dy), tilt)
+                pairs = () if beside is None else (beside,)
             if not any(digit in (turn.digit, (turn.digit + 1) % 10) for turn in pairs):
                 if len(pairs) == 1:
                     turns[area.id] = pairs[0]
@@ -399,6 +457,8 @@ def analyze(frame: Frame) -> Estimate:
         regions = choose_likely(frame, regions, turns, choices)
     if rivals:
         turns |= choose_turns(frame, regions, turns, rivals)
+    if dark:
+        regions = settle_resting(frame, regions, turns, scaled)
     regions, positions = settle(frame, regions, turns)
     value = None
     warnings: tuple[str, ...] = ()

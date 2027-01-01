@@ -1,5 +1,6 @@
 """Read gas meters with light digits on black wheels, reflections and a scale on the last wheel."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -9,7 +10,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from backend.app.imaging import orient
 from backend.recognition.analysis import Frame, analyze, whole_digit
+from backend.recognition.carry import resting_digits
 from backend.recognition.hidden import (
+    has_scale,
     hidden_pair_scores,
     on_dark_wheel,
     read_dark_wheel,
@@ -17,6 +20,7 @@ from backend.recognition.hidden import (
 )
 from backend.recognition.layout import detect_orientation
 from backend.recognition.proposals import suggest_regions
+from backend.recognition.turning import Turn
 from backend.simulator.meters import METERS, photograph
 from backend.simulator.photo import NORMAL, Shot, moved
 
@@ -251,3 +255,83 @@ def test_a_blurred_frame_does_not_turn_paper_into_a_dark_wheel(name):
     whole = [a for a in areas if a.kind == "digit" and a.decimal_place >= 0]
     assert whole
     assert not any(on_dark_wheel(photo.crop(a.box())) for a in whole)
+
+
+def lit_numeral(digit: int, matte: bool) -> Image.Image:
+    """Draw a round numeral with a line of light that matte paint does not mirror."""
+    font = ImageFont.load_default(size=86)
+    page = Image.new("L", (70, 90))
+    ImageDraw.Draw(page).text((35, 45), str(digit), font=font, fill=255, anchor="mm")
+    ink = np.asarray(page, np.float32) / 255
+    line = np.exp(-((np.abs(np.arange(90) - 45) / 3.5) ** 3))[:, None]
+    light = 25 + 125 * ink + 200 * line * (1 - ink if matte else 1)
+    rgb = np.repeat(np.clip(light, 0, 255)[:, :, None], 3, axis=2)
+    return finished(Image.fromarray(rgb.astype(np.uint8)))
+
+
+def test_a_line_of_light_shows_where_matte_paint_is():
+    assert read_dark_wheel(lit_numeral(0, True)) == 0
+    for matte in (True, False):
+        found = [read_dark_wheel(lit_numeral(digit, matte)) for digit in range(10)]
+        assert all(value in (None, digit) for digit, value in enumerate(found))
+
+
+def test_only_wheels_above_a_nine_can_turn():
+    low = Turn(2, 0.8)
+    assert resting_digits({1: low, 0: 0, -1: 1}, False) == {1: 3}
+    assert resting_digits({1: Turn(3, 0.2), 0: 9, -1: 8}, False) == {1: 3}
+    assert resting_digits({1: Turn(9, 0.8), 0: 4}, False) == {1: 0}
+    # Here the wheel can be on its way, so the other wheels have to decide.
+    assert resting_digits({1: low, 0: 9, -1: 9}, False) == {}
+    assert resting_digits({1: Turn(2, 0.5), 0: 0}, False) == {}
+    # A wheel with a scale never rests.
+    assert resting_digits({0: 4, -1: low}, True) == {}
+    assert resting_digits({0: 4, -1: low}, False) == {-1: 3}
+    assert resting_digits({}, False) == {}
+
+
+@pytest.mark.parametrize("places", (6, 8))
+@pytest.mark.parametrize("move", (-9, 9))
+def test_a_digit_can_rest_beside_the_middle_of_its_area(places, move):
+    value = "12078.516"
+    photo = photograph(METER, Decimal(value), NORMAL)
+    areas, _ = suggest_regions(photo)
+    low = tuple(replace(area, y=area.y + move) for area in areas[:places])
+    frame = Frame("m", "c", 1, low, photo, photo, (), datetime.now(UTC), None, None)
+    digits = [region.digit for region in analyze(frame).regions]
+    assert all(a in (None, int(b)) for a, b in zip(digits, "12078516", strict=False))
+    assert sum(digit is not None for digit in digits) >= places - 2
+
+
+def test_a_wheel_without_scale_between_two_digits_stays_open():
+    photo = photograph(METER, Decimal("12078.516"), NORMAL)
+    areas = suggest_regions(photo)[0][:6]
+    tenths = areas[-1]
+    photo.paste(wheel(5, 0.5).resize((tenths.width, tenths.height)), (tenths.x, tenths.y))
+    frame = Frame("m", "c", 1, tuple(areas), photo, photo, (), datetime.now(UTC), None, None)
+    estimate = analyze(frame)
+    assert estimate.candidate_value is None and estimate.regions[-1].digit is None
+
+
+def test_a_digit_cut_off_by_the_housing_is_no_other_digit():
+    for shift in (0, 10, 18):
+        image = Image.new("RGB", (70, 90), BLACK)
+        image.paste(wheel(9), (0, shift))
+        ImageDraw.Draw(image).rectangle((43, 0, 69, 89), fill=BLACK)
+        assert whole_digit(finished(image)) in (None, 9)
+        turn = read_hidden_turn(finished(image))
+        assert turn is None or 9 in (turn.digit, turn.digit + 1)
+
+
+@pytest.mark.parametrize("sides", ((0,), (1,), (0, 1)))
+def test_even_lines_beside_a_digit_are_a_scale(sides):
+    image = wheel(4)
+    assert not has_scale(image) and not has_scale(Image.new("RGB", (70, 90)))
+    for side in sides:
+        for y in range(4, 90, 15):
+            ImageDraw.Draw(image).rectangle((61 * side, y, 61 * side + 8, y + 3), fill=LIGHT)
+    assert has_scale(finished(image))
+    uneven = wheel(4)
+    for y in (4, 12, 40, 47):
+        ImageDraw.Draw(uneven).rectangle((0, y, 8, y + 3), fill=LIGHT)
+    assert not has_scale(finished(uneven))

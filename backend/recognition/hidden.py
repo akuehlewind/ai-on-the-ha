@@ -53,6 +53,7 @@ FAMILIES = (0, 0, 1, 1, 2, 2, 2, 3, 3, 3)  # Styles that belong to the same nume
 ASPECTS = (0.45, 0.53, 0.61, 0.69)
 INK = 0.45
 SHINE = 1.35  # Brighter than this, compared with the digit, is no paint.
+MATTE = 1.25  # Paint in a mirrored line is hardly brighter than elsewhere.
 HAZE = 11  # Wider than any line of a digit.
 SIMILAR = 0.82
 LEAD = 0.02  # Over the similarity of every other digit.
@@ -160,7 +161,8 @@ def _visible(image: Image.Image) -> tuple[np.ndarray, np.ndarray] | None:
     columns = np.flatnonzero(hidden.mean(axis=0) < 0.5)
     if len(columns) < ROWS // 4:
         return ink.astype(np.float32), np.zeros_like(ink, np.float32)
-    hidden[_mirror_line(lines / max(CONTRAST, paint), columns)] = 1
+    line = _mirror_line(lines / max(CONTRAST, paint), columns)
+    hidden[line] = 1
     mirrored = np.zeros(ROWS, bool)
     for side in (columns[1:6], columns[-6:-1]):
         rows = np.flatnonzero(np.median(thin[:, side], axis=1) > 0.12)
@@ -178,7 +180,36 @@ def _visible(image: Image.Image) -> tuple[np.ndarray, np.ndarray] | None:
     # Frames and reflections reach from the upper to the lower end of the window.
     upright = ((ink > INK).mean(axis=0) > 0.9).astype(np.uint8)
     hidden = np.maximum(hidden, cv2.dilate(upright[None], np.ones((1, 3), np.uint8)))
+    gloss = _gloss(lines / max(CONTRAST, paint), line, hidden == 0)
+    ink[gloss] = 0
+    hidden[gloss] = 0
     return ink.astype(np.float32), (hidden == 0).astype(np.float32)
+
+
+def _gloss(light: np.ndarray, line: np.ndarray, seen: np.ndarray) -> np.ndarray:
+    """Return the pixels of a mirrored line that lie on the glossy wheel and not on paint.
+
+    Digits are often printed in matte paint, which mirrors nothing. Where the line shines, there
+    is no ink then. Strokes that cross the line have to show that the paint is matte, and the bare
+    wheel on both sides of them has to shine. Otherwise the line says nothing.
+    """
+    none = np.zeros_like(line)
+    if not line.any():
+        return none
+    ink = (light > INK) & seen & ~line
+    rows = np.arange(len(light))[:, None]
+    first = np.where(line, rows, ROWS).min(axis=0)
+    last = np.where(line, rows, -1).max(axis=0)
+    above = (ink & (rows < first) & (rows >= first - 4)).any(axis=0)
+    below = (ink & (rows > last) & (rows <= last + 4)).any(axis=0)
+    strokes = np.flatnonzero(above & below)
+    bright = np.where(line, light, 0).max(axis=0)
+    if len(strokes) < 3 or np.median(bright[strokes]) > MATTE:
+        return none
+    beside = bright[: strokes[0]], bright[strokes[-1] + 1 :]
+    if min(side.max(initial=0) for side in beside) < MATTE:
+        return none
+    return line & (light > SHINE)
 
 
 def _mirror_line(light: np.ndarray, columns: np.ndarray) -> np.ndarray:
@@ -217,6 +248,40 @@ def _mirror_line(light: np.ndarray, columns: np.ndarray) -> np.ndarray:
     return hidden
 
 
+def digit_offset(image: Image.Image) -> float:
+    """Return how far below the middle the digit stands, compared with the height of the image."""
+    part = _visible_part(image)
+    if part is None:
+        return 0.0
+    _, _, top, bottom, _ = part
+    return (top + bottom - ROWS) / 2 / ROWS
+
+
+def has_scale(image: Image.Image) -> bool:
+    """Tell whether the even lines of a scale stand beside the digit of a dark wheel."""
+    visible = _visible(image)
+    if visible is None:
+        return False
+    ink, _ = visible
+    side = ink.shape[1] // 4
+    starts = np.diff((ink > 0.3).astype(int), axis=0) == 1
+    near = cv2.dilate(starts.astype(np.uint8), np.ones((3, 1), np.uint8)) > 0
+    for gap in np.arange(6, 8.1, 0.25):
+        most = [0, 0]
+        for first in np.arange(1, gap + 1, 0.5):
+            lines = np.rint(np.arange(first, ROWS - 2, gap)).astype(int)
+            # A reflection can hide one line.
+            lined = near[lines].sum(axis=0) >= len(lines) - 1
+            most = [
+                max(most[0], int(lined[:side].sum())),
+                max(most[1], int(lined[-side:].sum())),
+            ]
+        # An area beside the middle shows only one side. Strokes of a digit match in one column.
+        if min(most) >= 2 or max(most) >= 4:
+            return True
+    return False
+
+
 def _scale_end(ink: np.ndarray, left: bool) -> slice:
     """Return the columns beside the digit that hold the lines of a scale."""
     width = ink.shape[1]
@@ -247,7 +312,8 @@ def _glyph(ink: np.ndarray, seen: np.ndarray, level: float) -> tuple[int, int, i
     top = min(y for _, y, _, _ in parts)
     bottom = max(y + h for _, y, _, h in parts)
     right = max(x + w for x, _, w, _ in parts)
-    return (top, bottom, right) if 0.5 * ROWS <= bottom - top <= 0.92 * ROWS else None
+    # The upper loop of a 9 that is cut off below would look like a 0.
+    return (top, bottom, right) if 0.6 * ROWS <= bottom - top <= 0.92 * ROWS else None
 
 
 def _similarity(
@@ -420,7 +486,12 @@ def read_hidden_turn(image: Image.Image, last: bool = False) -> Turn | None:
     The last wheel never rests on a digit, so there all positions count.
     """
     scores = hidden_pair_scores(image, last)
-    return None if scores is None else clear_pair(*scores)
+    turn = None if scores is None else clear_pair(*scores)
+    if turn is None or last:
+        return turn
+    # The housing can cover the right side of the digits, so a 9 could look like a 6.
+    scores = hidden_pair_scores(image, last, open_side=True)
+    return turn if scores is not None and int(scores[0].argmax()) == turn.digit else None
 
 
 def clear_pair(best: np.ndarray, parts: np.ndarray) -> Turn | None:
@@ -435,13 +506,16 @@ def clear_pair(best: np.ndarray, parts: np.ndarray) -> Turn | None:
 
 
 def hidden_pair_scores(
-    image: Image.Image, last: bool = False
+    image: Image.Image, last: bool = False, open_side: bool = False
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """Return for each upper digit how well its pair fits, and how far the wheel has moved."""
     visible = _visible(image)
     if visible is None:
         return None
     ink, seen = visible
+    if open_side:
+        inked = np.flatnonzero(((ink > INK) & (seen > 0)).sum(axis=0) > 1)
+        seen[:, int(inked.max(initial=0)) + 1 :] = 0
     if seen.mean() < 0.35:
         return None
     rows, columns = PAIR_HEIGHTS[-1] + 8, ROOM
