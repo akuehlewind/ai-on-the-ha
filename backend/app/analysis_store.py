@@ -167,7 +167,11 @@ class AnalysisStore:
     ) -> Frame:
         """Load a saved photo, or another one of the same meter that is not saved yet."""
         with self.store.lock:
-            meter = self.store.one("SELECT * FROM meters WHERE id=?", (meter_id,))
+            meter = self.store.one(
+                "SELECT m.*,l.max_increase_per_hour FROM meters m "
+                "LEFT JOIN reading_limits l ON l.meter_id=m.id WHERE m.id=?",
+                (meter_id,),
+            )
             if not meter:
                 raise AnalysisError(404, "not_found", "Meter was not found.")
             if meter["quantity"] == "gauge":
@@ -220,6 +224,7 @@ class AnalysisStore:
                     409, "artifact_unavailable", "Capture image is missing or invalid."
                 ) from exc
             samples = self.examples(meter_id, revision)
+            trusted = doubts.trusted(self.store, meter, doubts.face(areas))
         try:
             orientation = (
                 profile["rotation"],
@@ -242,6 +247,7 @@ class AnalysisStore:
             Decimal(meter["baseline_value"]) if meter["baseline_value"] else None,
             datetime.fromisoformat(meter["baseline_at"]) if meter["baseline_at"] else None,
             auto_register=bool(profile["auto_register"]),
+            limit=Decimal(reading_limit(meter)) if trusted else None,
         )
 
     def digits(self, meter_id: str, capture_id: str, revision: int) -> dict[str, int | None]:

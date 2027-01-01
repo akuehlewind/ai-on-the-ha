@@ -148,12 +148,8 @@ def _central_glyph(ink: np.ndarray) -> np.ndarray | None:
     return None if best is None else best[1]
 
 
-def match_digit(image: Image.Image) -> tuple[int, float] | None:
-    """Compare the glyph in the middle of a wheel window with printed digits.
-
-    Frames and shadows beside the digit are separate outlines and do not take part.
-    Return the closest digit and its lead over the next one.
-    """
+def _pages(image: Image.Image) -> tuple[np.ndarray, np.ndarray, bool] | None:
+    """Return the window with its ink darker than the paper, the plain window and the ink color."""
     gray = np.asarray(image.convert("L"))
     if min(gray.shape) < 12:
         return None
@@ -162,7 +158,20 @@ def match_digit(image: Image.Image) -> tuple[int, float] | None:
     dark, middle, light = np.percentile(smooth, (2, 50, 98))
     # The window is mostly paper, so its median tells dark ink from light ink.
     dark_ink = bool(middle > (dark + light) / 2)
-    match = _match_page(smooth if dark_ink else 255 - smooth)
+    return smooth if dark_ink else 255 - smooth, smooth, dark_ink
+
+
+def match_digit(image: Image.Image) -> tuple[int, float] | None:
+    """Compare the glyph in the middle of a wheel window with printed digits.
+
+    Frames and shadows beside the digit are separate outlines and do not take part.
+    Return the closest digit and its lead over the next one.
+    """
+    pages = _pages(image)
+    if pages is None:
+        return None
+    page, smooth, dark_ink = pages
+    match = _match_page(page)
     if match is not None and match[0] == 0 and not dark_ink:
         # Beside a wide, blurred frame, the paper around a dark digit looks like a light zero.
         inside = _match_page(smooth)
@@ -171,8 +180,30 @@ def match_digit(image: Image.Image) -> tuple[int, float] | None:
     return match
 
 
-def _match_page(page: np.ndarray) -> tuple[int, float] | None:
-    """Compare the glyph that is darker than its page."""
+def likely_digits(image: Image.Image) -> frozenset[int]:
+    """Return the digits that an unclear wheel can show. Without a known shape, there are none."""
+    pages = _pages(image)
+    if pages is None:
+        return frozenset()
+    page, smooth, dark_ink = pages
+    likely: frozenset[int] = frozenset()
+    for page in (page,) if dark_ink else (page, smooth):
+        # As in match_digit, the paper around a blurred digit can look like a light zero.
+        compared = _compare(page) if likely <= {0} else None
+        if compared is not None:
+            scores = compared[1]
+            likely |= {int(digit) for digit in np.flatnonzero(scores >= scores.max() - 0.05)}
+    return likely
+
+
+def confirms_digit(image: Image.Image, digit: int) -> bool:
+    """Tell whether the shape in the window is known and is this digit."""
+    match = match_digit(image)
+    return match is not None and match[0] == digit
+
+
+def _compare(page: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+    """Return the glyph that is darker than its page and how well every digit fits to it."""
     low, high = np.percentile(page, (2, 80))
     if high - low < 12:
         return None
@@ -180,10 +211,17 @@ def _match_page(page: np.ndarray) -> tuple[int, float] | None:
     if glyph is None:
         return None
     scores = (digit_templates() @ glyph_tile(glyph).ravel()).reshape(10, -1).max(axis=1)
+    return (glyph, scores) if scores.max() >= 0.86 else None
+
+
+def _match_page(page: np.ndarray) -> tuple[int, float] | None:
+    """Return the closest digit and its lead, as in match_digit."""
+    compared = _compare(page)
+    if compared is None:
+        return None
+    glyph, scores = compared
     order = [int(digit) for digit in np.argsort(-scores)]
     closest = float(scores[order[0]])
-    if closest < 0.86:
-        return None
     possible = _holes(glyph)
     digit = next((d for d in order if d in possible), order[0])
     if not possible or closest - scores[digit] > 0.03:

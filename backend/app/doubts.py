@@ -150,6 +150,19 @@ def forget(store: Store, meter_id: str) -> None:
     store.db.execute("DELETE FROM reading_doubts WHERE meter_id=?", (meter_id,))
 
 
+def trusted(store: Store, meter: dict[str, Any], shown: Face) -> bool:
+    """Tell whether the last reading may help to recognize the next one.
+
+    After a photo that disagrees with it, it could be wrong. If it helped then, it would confirm
+    itself and the photos that disagree would never be enough to correct it.
+    """
+    run = store.one("SELECT against,last FROM reading_doubts WHERE meter_id=?", (meter["id"],))
+    if not run or not run["against"] or run["against"] != meter["baseline_value"]:
+        return True
+    # A dial that falls back a little is no disagreement.
+    return abs(Decimal(run["last"]) - Decimal(run["against"])) <= 10 * shown.step
+
+
 def _capacity(shown: Face) -> Decimal:
     return Decimal(10) ** (max(shown.places, default=0) + 1)
 

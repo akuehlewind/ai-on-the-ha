@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
+from itertools import product
 from math import atan, degrees
 from typing import Protocol
 
@@ -13,7 +14,7 @@ from .alignment import AlignmentError, Area, align, registered_photo
 from .carry import settle_wheels
 from .dial import dial_digit, pointer_angle
 from .exposure import brightened
-from .glyphs import read_wheel
+from .glyphs import confirms_digit, likely_digits, read_wheel
 from .segments import read_segments
 from .templates import (
     matches_reference_glyph,
@@ -24,7 +25,7 @@ from .templates import (
     wheel_samples,
 )
 from .turning import Turn, read_turn
-from .validation import Position, assemble
+from .validation import Position, assemble, exceeds_rate
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,7 @@ class Frame:
     baseline: Decimal | None
     baseline_at: datetime | None
     auto_register: bool = False
+    limit: Decimal | None = None  # The highest increase per hour, if the last value is trusted.
 
 
 @dataclass(frozen=True)
@@ -164,6 +166,52 @@ def settle(
     ]
 
 
+def choose_likely(
+    frame: Frame,
+    regions: list[Reading],
+    turns: dict[str, Turn],
+    choices: dict[str, frozenset[int]],
+) -> list[Reading]:
+    """Decide between similar digits if only one of them is possible since the last value.
+
+    The higher the place of a wheel, the longer a whole step of it is impossible.
+
+    The digits come from the photo. The last value never adds one or replaces a clear one,
+    because a wrong last value would then confirm itself.
+    """
+    unclear = [i for i, r in enumerate(regions) if r.digit is None and r.id not in turns]
+    if frame.limit is None or frame.baseline is None or frame.baseline_at is None:
+        return regions
+    elapsed = (frame.captured_at - frame.baseline_at) // timedelta(microseconds=1)
+    if elapsed <= 0 or not 1 <= len(unclear) <= 2:
+        return regions
+    places = {area.id: area.decimal_place for area in frame.areas}
+    step = Decimal(1).scaleb(min(places.values()))
+    # If a wheel could have moved on by itself, the right digit may be missing in the choices.
+    finest = Decimal(1).scaleb(min(places[regions[i].id] for i in unclear))
+    if not exceeds_rate(Decimal(0), finest, elapsed, frame.limit):
+        return regions
+    # A wheel that is about to turn can lead to the same value with the old and the next digit.
+    found: dict[Decimal, list[Reading]] = {}
+    for digits in product(*(sorted(choices.get(regions[i].id, ())) for i in unclear)):
+        attempt = list(regions)
+        for i, digit in zip(unclear, digits, strict=True):
+            attempt[i] = replace(regions[i], digit=digit, guidance="")
+        _, positions = settle(frame, list(attempt), turns)
+        if len(positions) < len(regions):
+            continue
+        try:
+            value = assemble(positions)
+        except ValueError:
+            return regions
+        # The last digit can move on at any moment, even if its step is more than the limit.
+        if value >= frame.baseline and not exceeds_rate(
+            frame.baseline, value - step, elapsed, frame.limit
+        ):
+            found[value] = attempt
+    return next(iter(found.values())) if len(found) == 1 else regions
+
+
 def analyze(frame: Frame) -> Estimate:
     image = brightened(frame.image)
     same = frame.reference is frame.image
@@ -217,6 +265,8 @@ def analyze(frame: Frame) -> Estimate:
                     reference_samples.extend(wheel_samples(crop, known))
     regions = []
     turns: dict[str, Turn] = {}
+    choices: dict[str, frozenset[int]] = {}
+    wheels: list[tuple[Image.Image, int]] = []
     for area in frame.areas:
         if area.kind == "anchor":
             continue
@@ -241,6 +291,10 @@ def analyze(frame: Frame) -> Estimate:
                 known, crop = reference_digits[area.id]
                 if matches_reference_glyph(crop, upright):
                     digit = known
+            if digit is None:
+                choices[area.id] = likely_digits(upright)
+            else:
+                wheels.append((upright, digit))
             guidance = (
                 "Center one complete digit inside the frame."
                 if can_label
@@ -267,6 +321,9 @@ def analyze(frame: Frame) -> Estimate:
                 guidance if digit is None else "",
             )
         )
+    # In a badly blurred photo, the other digits are not reliable either.
+    if choices and all(confirms_digit(image, digit) for image, digit in wheels):
+        regions = choose_likely(frame, regions, turns, choices)
     regions, positions = settle(frame, regions, turns)
     value = None
     warnings: tuple[str, ...] = ()
