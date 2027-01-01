@@ -1189,14 +1189,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rotation: Annotated[int, Query(ge=-180, le=180)] = 0,
         flip_horizontal: bool = False,
         flip_vertical: bool = False,
+        fresh: bool = False,
     ):
-        """Show the effect of photo settings without saving them or storing the photo."""
+        """Show the effect of photo settings without saving them or storing the photo.
+
+        The last photo is used again if the camera would expose it the same way, unless a fresh
+        one is requested.
+        """
         check_photo_settings(device_id, body)
         host = native_host(device_id)
         if host and not (local_pairing or allowed(host)):
             raise HTTPException(409, "Connect a camera first.")
         raw = raw_photos.get(device_id)
-        if raw and raw[0] == body.device_parameters(0) and monotonic() - raw[1] < 300:
+        reusable = raw and raw[0] == body.device_parameters(0) and monotonic() - raw[1] < 300
+        if raw and reusable and not fresh:
             image = body.enhance(decode_jpeg(raw[2]))
         else:
             try:

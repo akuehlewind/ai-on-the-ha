@@ -1877,6 +1877,10 @@ def test_trial_photos_show_other_settings_without_saving_anything(tmp_path, monk
         photo = client.post(trial, json={**saved, "flash": 60, "brightness": 200})
         assert abs(decode_jpeg(photo.content).getpixel((60, 60))[0] - 120) < 3
         assert requests == [60]
+        # Somebody who asks for a new photo gets one.
+        client.post(trial, json={**saved, "flash": 60}, params={"fresh": True}).raise_for_status()
+        assert requests == [60, 60]
+        requests.clear()
 
         # A brief interruption is retried, a missing photo is reported.
         failures.append(native_camera.CameraUnavailable("Away"))
@@ -1885,7 +1889,7 @@ def test_trial_photos_show_other_settings_without_saving_anything(tmp_path, monk
         failed = client.post(trial, json={**saved, "flash": 20})
         assert failed.status_code == 502
         assert failed.json()["error"]["code"] == "photo_timeout"
-        assert requests == [60, 30, 30, 20]
+        assert requests == [30, 30, 20]
 
         assert client.get(device + "/photo-settings").json() == saved
         assert client.get(meter + "/captures").json()["items"] == []

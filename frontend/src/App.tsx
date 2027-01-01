@@ -338,6 +338,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const [redetectedCapture, setRedetectedCapture] = useState("");
   const attemptedProposal = useRef("");
   const proposalRequest = useRef<AbortController | null>(null);
+  // A person places the areas, so nothing is detected until they ask for it.
+  const [byHand, setByHand] = useState(false);
+  // The photo on screen when a detection on a new photo was requested.
+  const [searchAfter, setSearchAfter] = useState<string | null>(null);
   const [preview, setPreview] = useState<Schema["PreviewOut"] | null>(null);
   const [draftRecognition, setDraftRecognition] =
     useState<DraftRecognition | null>(null);
@@ -372,6 +376,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const [trialSettings, setTrialSettings] = useState<Schema["PhotoSettings"]>();
   const [trialPending, setTrialPending] = useState(false);
   const trialRequest = useRef<AbortController | null>(null);
+  // Other light reuses the last photo where possible. A requested photo never does.
+  const freshTrial = useRef(false);
   const [retake, setRetake] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const capturing =
@@ -906,6 +912,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     attemptedProposal.current = "";
     setProposalStatus(null);
     setProposal(null);
+    setByHand(false);
+    setSearchAfter(null);
     setAreaView(null);
     setLoadedProfile("");
     setRegionDraft(null);
@@ -1123,9 +1131,20 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       capturing ||
       busy ||
       !lightChecked ||
-      !(emptyDraft || misaligned) ||
       regionDraft ||
       proposal ||
+      firstPhotoDue()
+    )
+      return;
+    if (searchAfter !== null) {
+      // Saved areas are moved into the new photo first.
+      if (alignmentCandidate && !incompatiblePhoto) return;
+      setSearchAfter(null);
+      // Without a new photo its error is shown instead.
+      if (searchAfter === proposalContext) return;
+    } else if (
+      byHand ||
+      !(emptyDraft || misaligned) ||
       attemptedProposal.current === proposalContext
     )
       return;
@@ -1144,6 +1163,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     proposal,
     projectedPhoto,
     lightChecked,
+    byHand,
+    searchAfter,
+    cameraUnavailable,
   ]);
   useEffect(() => {
     if (!retake || busy || capturing) return;
@@ -1157,6 +1179,14 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     revision === 0;
   const settingsOpened = useRef(0);
   const firstPhotoTaken = useRef(false);
+  /** The camera may have moved since an older photo, so areas are not searched in it. */
+  const firstPhotoDue = () =>
+    firstSetup &&
+    !firstPhotoTaken.current &&
+    !cameraUnavailable &&
+    !pendingPhoto.current &&
+    (!selectedCapture ||
+      Date.now() - Date.parse(selectedCapture.created_at) > RECENT_PHOTO);
   /** When virtual cameras were last adjusted. */
   const adjusted = useRef(new Map<string, number>());
   useEffect(() => {
@@ -1188,7 +1218,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         return;
       const outdated =
         proposalStatus === "empty" && !!taken && taken < settingsOpened.current;
-      if (captures.length && !outdated) return;
+      if (captures.length && !outdated && !firstPhotoDue()) return;
     }
     firstPhotoTaken.current = true;
     void capture();
@@ -1227,7 +1257,12 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     const age = selectedCapture
       ? Date.now() - Date.parse(selectedCapture.created_at)
       : Infinity;
-    if (age <= 30_000 || profileDirty || photoSettingsDirty || regionDraft)
+    if (
+      age <= RECENT_PHOTO ||
+      profileDirty ||
+      photoSettingsDirty ||
+      regionDraft
+    )
       return;
     void capture(true, true);
   }, [
@@ -1269,7 +1304,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
 
   function queueOrientationDetection() {
     cancelAreaRequest();
-    if (!automaticAreas) return;
+    if (!automaticAreas || byHand) return;
     setRedetectedCapture(activeCapture);
     orientationChanged.current = true;
   }
@@ -1914,7 +1949,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     [trial],
   );
   const tryPhoto = useCallback(
-    (settings: Schema["PhotoSettings"] | null) => {
+    (settings: Schema["PhotoSettings"] | null, fresh = false) => {
+      freshTrial.current = fresh;
       // The previous photo stays visible until the next one is there.
       if (settings) setTrialSettings(settings);
       else clearTrial();
@@ -1934,7 +1970,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     const id = randomId();
     void withDeadline(
       api<Blob>(
-        `/devices/${trialDevice}/trial-photo?trial_id=${id}&${orientationQuery}`,
+        `/devices/${trialDevice}/trial-photo?trial_id=${id}&${orientationQuery}${freshTrial.current ? "&fresh=true" : ""}`,
         {
           method: "POST",
           signal: controller.signal,
@@ -1944,21 +1980,23 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       120,
     )
       .then((photo) => {
-        if (!controller.signal.aborted)
-          setTrial({
-            id,
-            url: URL.createObjectURL(photo),
-            settings: trialSettings,
-            orientation: orientationQuery,
-          });
+        if (controller.signal.aborted) return;
+        freshTrial.current = false;
+        setTrial({
+          id,
+          url: URL.createObjectURL(photo),
+          settings: trialSettings,
+          orientation: orientationQuery,
+        });
       })
       .catch((e) => {
-        if (!controller.signal.aborted)
-          setError(
-            t("The trial photo failed. The previous photo is still shown.") +
-              " " +
-              t(captureFailure(e.detail?.code ?? null)),
-          );
+        if (controller.signal.aborted) return;
+        setSearchAfter(null);
+        setError(
+          t("The trial photo failed. The previous photo is still shown.") +
+            " " +
+            t(captureFailure(e.detail?.code ?? null)),
+        );
       })
       .finally(() => {
         if (!controller.signal.aborted) setTrialPending(false);
@@ -1988,10 +2026,12 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     }
     await capture();
   };
+  // A proposal that nobody has worked on gives way to one from the next photo.
+  const replaceable = !!proposal && !proposal.manuallyOriented && !byHand;
   const capture = async (keepNotice = false, automatic = false) => {
     if (!meter || busy || capturing || cameraUnavailable) return;
     cancelAreaRequest();
-    const discarded = proposal && !proposal.manuallyOriented ? proposal : null;
+    const discarded = replaceable ? proposal : null;
     if (discarded) discardProposal();
     dismissLastFailure(false);
     setError("");
@@ -2030,6 +2070,22 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       setBusy(false);
     }
   };
+  /** Take a photo with the controls as they are, saved or not. */
+  const takePhoto = async () => {
+    if (!photoSettingsDirty) return capture();
+    cancelAreaRequest();
+    if (replaceable && automaticAreas) discardProposal();
+    photoSettingsRef.current?.tryAgain();
+  };
+  const detectAreas = async () => {
+    setByHand(false);
+    setRedetectedCapture(activeCapture);
+    setViewChosen(false);
+    // Without the camera there is only the photo on screen.
+    if (cameraUnavailable) return requestAreas();
+    setSearchAfter(proposalContext);
+    await takePhoto();
+  };
   const saveProfile = async () => {
     if (!meter || !activeCapture) return;
     const p = await api<Schema["ProfileOut"]>(`/meters/${meter.id}/profiles`, {
@@ -2054,6 +2110,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     savedRotation.current = rotation;
     setRealigned("");
     setProposal(null);
+    setByHand(false);
     setProfileDirty(profileRef.current !== profile);
     setRemovedDigits(null);
     setReference(p.reference);
@@ -2121,6 +2178,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   ).filter((p) => !positions.includes(p));
   function selectDigit(p: number | null) {
     setDigitPlace(p);
+    // Choosing an empty position is the first step of marking it.
+    if (p !== null && !readingAreas.length) setByHand(true);
     if (p !== null) setAreaView((view) => view && "manual");
     const kind = readingAreas.find((a) => a.decimal_place === p)?.kind;
     setDigitKind(
@@ -2794,6 +2853,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       !trialReady ||
       !proposal ||
       !automaticAreas ||
+      byHand ||
       !draftPreview ||
       displayedValue ||
       regionDraft ||
@@ -3028,7 +3088,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       ? expectedPhoto
         ? "Loading new photo…"
         : "Taking photo…"
-      : detecting || turnPending
+      : detecting || turnPending || searchAfter !== null
         ? "Detecting reading areas…"
         : "";
   const finishSetup = (interval: number) => {
@@ -3155,6 +3215,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const shownImage = image && (shownTrial?.url ?? image);
   const settingUp =
     firstSetup &&
+    !byHand &&
     !cameraUnavailable &&
     !profile.length &&
     !proposal &&
@@ -3164,7 +3225,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       (!!selectedCapture && attemptedProposal.current !== proposalContext));
   const recognizing =
     !!readingAreas.length && canRecognizeDraft && !draftPreview && !draftError;
-  const resetHint = photoSettingsDirty && !lightEditing;
+  const resetHint =
+    photoSettingsDirty && !lightEditing && !(byHand && !readingAreas.length);
   // Says why saving is not possible and what to do next.
   const saveProblem = regionDraft
     ? t("Finish the open frame first.")
@@ -3228,6 +3290,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       onClick={() => {
         selectDigit(null);
         setMarkingCapture("");
+        setByHand(showResult);
         setAreaView(showResult ? "manual" : "result");
       }}
     >
@@ -3243,17 +3306,13 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           : "button secondary small digit-detection"
       }
       disabled={
-        detecting ||
-        capturing ||
+        busy ||
+        !!photoWait ||
         !!regionDraft ||
         loadedProfile !== meter?.id ||
         orientationPreview !== 0
       }
-      onClick={() => {
-        setRedetectedCapture(activeCapture);
-        setViewChosen(false);
-        requestAreas();
-      }}
+      onClick={() => void detectAreas()}
     >
       {t(
         first
@@ -3325,8 +3384,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       disabled={busy || !!photoWait || cameraUnavailable || gaugeSearching}
       onClick={async () => {
         try {
-          if (photoSettingsDirty) photoSettingsRef.current?.tryAgain();
-          else await capture();
+          await takePhoto();
         } catch (e) {
           setError((e as Error).message);
         }
@@ -4447,7 +4505,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                         <button
                                           type="button"
                                           className="button secondary small"
-                                          onClick={discardProposal}
+                                          onClick={() => {
+                                            setByHand(true);
+                                            discardProposal();
+                                          }}
                                         >
                                           {t("Discard suggestions")}
                                         </button>
@@ -4971,6 +5032,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
 }
 const unusualReading =
   "The reading is unusual. The app checks it with the next photos.";
+/** A photo of this age in milliseconds still shows what the camera sees. */
+const RECENT_PHOTO = 30_000;
 const CAMERA_OFFLINE =
   "The camera cannot be reached right now. Check its power supply and Wi-Fi connection. The app takes the photo as soon as the camera answers.";
 

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { answerPhotos } from "./photo-fixture";
 import type { components } from "../src/generated-api";
 
 type Region = components["schemas"]["Region"];
@@ -41,6 +42,7 @@ async function openReadingAreaFixture(page: Page) {
   });
   expect(uploaded.ok()).toBe(true);
   const capture = await uploaded.json();
+  await answerPhotos(page, meter.id, Buffer.from(jpeg, "base64"));
   const digits = [2, 5, 6, 4];
   const regions: Region[] = digits.map((digit, index) => ({
     id: `digit-${index}`,

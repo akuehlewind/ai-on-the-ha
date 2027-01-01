@@ -246,6 +246,9 @@ export interface paths {
         /**
          * Trial Photo
          * @description Show the effect of photo settings without saving them or storing the photo.
+         *
+         *     The last photo is used again if the camera would expose it the same way, unless a fresh
+         *     one is requested.
          */
         post: operations["trial_photo_api_v1_devices__device_id__trial_photo_post"];
         delete?: never;
@@ -3299,6 +3302,7 @@ export interface operations {
                 rotation?: number;
                 flip_horizontal?: boolean;
                 flip_vertical?: boolean;
+                fresh?: boolean;
             };
             header?: {
                 authorization?: string | null;

@@ -52,7 +52,7 @@ export function PhotoControls({
   /** Where to go back to when the saved controls do not show the meter. */
   readableSettings?: Options;
   /** Asks for a photo with these unsaved controls, or none for the saved ones. */
-  onTry: (settings: Options | null) => void;
+  onTry: (settings: Options | null, fresh?: boolean) => void;
   dim: boolean;
   autonomous?: boolean;
   light?: boolean;
@@ -153,7 +153,7 @@ export function PhotoControls({
       const again = { ...settings };
       set(again);
       setTried(again);
-      onTry(again);
+      onTry(again, true);
     },
   }));
   const slider = (

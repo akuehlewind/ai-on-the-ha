@@ -87,6 +87,8 @@ To align the camera, open **Cameras** and choose **⋯ → Take test photo** on 
 
 After pairing, open the settings of the meter. On first setup the app takes a photo, turns it upright and shows the detected value above each digit and dial. Digits have turquoise frames and dials have yellow ones. Compare the values and the decimal point with your meter, then choose **Looks right, start reading**. This also starts automatic reading. To correct a frame, choose **Adjust manually** or select the frame in the photo.
 
+To mark the positions yourself, choose **Discard suggestions** or **Adjust manually**. From then on, new photos and other light leave your frames alone. **Detect reading areas automatically** takes a new photo and searches it again.
+
 To change the light or the picture, open **Light and picture**. When you release a slider, the app takes a trial photo and reads the meter again. A trial photo creates no reading and is kept only if you save the settings. **Save settings** saves light, rotation and reading areas together, and is available only while the meter is readable in the current photo. The same settings apply to scheduled photos. Start with moderate intensity where available and reduce it if the glass reflects the LED.
 
 The photo is enlarged so that the whole register fills the view. Use the **Zoom** slider, and drag the photo to move it. The chosen view is saved with the settings and also used on the meter page. The meter page also shows the detected value above each digit and dial, with a question mark where it is unclear. Select the photo there to see it in large. It changes only the display. Readings always use the whole photo.

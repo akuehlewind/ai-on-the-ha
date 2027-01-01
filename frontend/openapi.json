@@ -903,7 +903,7 @@
     "/api/v1/devices/{device_id}/trial-photo": {
       "post": {
         "summary": "Trial Photo",
-        "description": "Show the effect of photo settings without saving them or storing the photo.",
+        "description": "Show the effect of photo settings without saving them or storing the photo.\n\nThe last photo is used again if the camera would expose it the same way, unless a fresh\none is requested.",
         "operationId": "trial_photo_api_v1_devices__device_id__trial_photo_post",
         "parameters": [
           {
@@ -962,6 +962,16 @@
               "type": "boolean",
               "default": false,
               "title": "Flip Vertical"
+            }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Fresh"
             }
           },
           {

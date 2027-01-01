@@ -73,6 +73,40 @@ export async function takeFixturePhoto(
     .toBe(true);
 }
 
+/** Answers every request for a camera photo with the same picture. */
+export async function answerPhotos(page: Page, meterId: string, jpeg: Buffer) {
+  const captures = new Map<string, string>();
+  await page.route(`**/meters/${meterId}/capture`, async (route) => {
+    const response = await page.request.post(
+      `/api/v1/meters/${meterId}/fixture-image`,
+      {
+        headers: {
+          Authorization: "Bearer test-only-workspace",
+          "Content-Type": "image/jpeg",
+        },
+        data: jpeg,
+      },
+    );
+    expect(response.ok()).toBe(true);
+    const id = `answer-${randomUUID()}`;
+    captures.set(id, (await response.json()).id);
+    await route.fulfill({
+      json: { id, meter_id: meterId, state: "queued" },
+    });
+  });
+  await page.route("**/jobs/answer-*", (route) => {
+    const id = route.request().url().split("/").pop()!;
+    return route.fulfill({
+      json: {
+        id,
+        meter_id: meterId,
+        state: "succeeded",
+        capture_id: captures.get(id),
+      },
+    });
+  });
+}
+
 type Area = { id: string; kind: string; decimal_place: number };
 
 /** Plain fixture photos show no meter. This gives every marked area a digit. */

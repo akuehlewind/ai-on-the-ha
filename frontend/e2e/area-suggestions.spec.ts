@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  answerPhotos,
   declineCameras,
   placement,
   readEveryArea,
@@ -248,6 +249,7 @@ test("keeps saved reading areas until a replacement is explicitly accepted", asy
   await expect(frame).toHaveCount(1);
   await expect(button(page, "Position 1")).toHaveAttribute("title", "Original");
   expect(requests).toHaveLength(0);
+  await answerPhotos(page, meter.id, await jpeg(page, true));
   await button(page, "Detect reading areas again").click();
   await expect(frame).toHaveCount(2);
   const profile = async () =>
@@ -803,6 +805,7 @@ test("detecting areas again also corrects the orientation of a saved meter", asy
   await expect(page.locator(".roi-box")).toHaveCount(1);
   // The page before the reload may still have looked for areas in its first photo.
   requests.length = 0;
+  await answerPhotos(page, meter.id, await jpeg(page, true));
   await button(page, "Detect reading areas again").click();
   await expect(page.locator(".roi-box")).toHaveCount(2);
   expect(requests).toHaveLength(1);
@@ -962,12 +965,16 @@ test("shows that detection is running and how it ended", async ({ page }) => {
   await expect(outcome).toHaveText(/^No reading areas found/);
 
   // A retry replaces the previous outcome while it is running.
+  await answerPhotos(page, meter.id, await jpeg(page, true));
+  const detected = page.waitForRequest("**/area-suggestions*");
   await button(page, "Detect reading areas automatically").click();
   await expect(progress).toBeVisible();
   await expect(
-    button(page, "Detect reading areas automatically"),
-  ).toBeDisabled();
+    page.getByRole("heading", { name: "Setting up your meter…" }),
+  ).toBeVisible();
+  await expect(progress).toHaveText("Detecting reading areas…");
   await expect(outcome).toHaveCount(0);
+  await detected;
   answer(suggested);
   await expect(progress).toHaveCount(0);
   await expect(outcome).toHaveText(/^Reading areas detected/);
