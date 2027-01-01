@@ -23,7 +23,7 @@ Under **Cameras**, open the menu of the virtual camera and choose **Adjust virtu
 - **Natural course**: the values change as in everyday use, so you get real charts after a while. Water is used for short times with pauses. Gas and electricity go up and down over the day. The needle of a gauge moves slowly around its value. New virtual cameras have this turned on. Without it, a counter runs evenly and a needle stands still.
 - **Picture quality**: choose a typical fault, such as a dark, blurred or partly covered photo. **Adjust it yourself** shows the single controls.
 
-The meter settings look the same as with a real camera. **Light and picture** has the same controls for lamp, brightness, contrast, sharpness and exposure, and they have an effect on the drawn photo. So you can make the place dark under **Cameras** and then find settings that make the meter readable again. Only **Wait before taking photo** changes nothing.
+The meter settings look the same as with a real camera. **Light and picture** has the same controls for flash, brightness, contrast, sharpness and exposure, and they have an effect on the drawn photo. So you can make the place dark under **Cameras** and then find settings that make the meter readable again. Only **Wait before taking photo** changes nothing.
 
 An unreadable photo gives no reading. That is intended: the app keeps the last valid value and tries again with the next photo.
 
@@ -35,7 +35,7 @@ A virtual camera sends nothing to Home Assistant until you turn on **Send to Hom
 
 - The drawings are clean and simple. They show how the app works, not how well it reads your own meter. Only real photos can tell that.
 - There are no seven-segment displays yet.
-- The effect of the lamp and the exposure is only similar to a real camera. Installing firmware and Wi-Fi need a real one.
+- The effect of the flash and the exposure is only similar to a real camera. Installing firmware and Wi-Fi need a real one.
 
 ## For developers
 

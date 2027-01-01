@@ -122,11 +122,11 @@ The meter settings with the same generated picture. Both screenshots show the En
 | Home Assistant | Home Assistant OS. App images target 64-bit ARM (`aarch64`) and x86 (`amd64`). The release workflow builds and starts both images. |
 | Camera | Firmware based on ESPHome. AI Thinker-style ESP32-CAM with OV2640: used on a physical water meter. Seeed Studio XIAO ESP32S3 Sense: the firmware compiles but has not been tested on a board. Verify your board and pinout before flashing. |
 | USB setup | Browser-based flashing requires Chrome, Edge or Firefox 151 or newer on a computer and an HTTPS connection or localhost. The first flash erases the board. Firmware preparation needs internet access for the toolchain. |
-| Meter qualification | Experimental. Tested on one water meter model so far. Long-term accuracy has yet to be verified. See the [release criteria](docs/guides/releasing.md) for what is measured. |
+| Meter qualification | Experimental. Used on one water meter model so far. Recognition was also checked with photos of a second water meter and a gas meter, but not yet in daily use. Long-term accuracy has yet to be verified. See the [release criteria](docs/guides/releasing.md) for what is measured. |
 
 ## Frequently asked questions
 
-**Can I read a gas meter or an electricity meter too?** Yes, if the meter shows its reading as digit wheels, seven-segment digits or pointer dials. So far the project has been tested on one water meter model only, so check the first readings carefully.
+**Can I read a gas meter or an electricity meter too?** Yes, if the meter shows its reading as digit wheels, seven-segment digits or pointer dials. Digits can be dark on light wheels or light on black ones, as on many gas meters. So far the app has been in daily use on one water meter model only. Recognition was also checked with photos of a second water meter and a gas meter, but not in daily use yet, so check the first readings carefully.
 
 **Does it need a cloud service?** No. Photos are read on your Home Assistant system or your own server. Internet access is needed to install the app and to download the tools for the camera firmware.
 
@@ -138,7 +138,7 @@ The meter settings with the same generated picture. Both screenshots show the En
 
 ## Development and support
 
-**Found a problem or tested another meter?** [Open an issue](https://github.com/akuehlewind/ai-on-the-ha/issues/new/choose). Include the app version, the camera board and what you expected. **Settings → Download diagnostics** in the app creates a report with versions and counts only. If a meter is read wrongly, **Collect photos for diagnostics** in the same place gathers photos and results for a week. Share that file only privately. Issues are public, so remove serial numbers, addresses, Wi-Fi details and private readings from photos and logs.
+**Found a problem or tested another meter?** [Open an issue](https://github.com/akuehlewind/ai-on-the-ha/issues/new/choose). Include the app version, the camera board and what you expected. **Settings → Download diagnostics** in the app creates a report with versions and counts only. If a meter is read wrongly, **Collect photos for diagnostics** under **Settings → Diagnostics** gathers photos and results for a week. Share that file only privately, because it contains your readings and photos. Issues are public, so remove serial numbers, addresses, Wi-Fi details and private readings from photos and logs.
 
 [Contributor setup and tests](CONTRIBUTING.md) · [Release process](docs/guides/releasing.md) · [Report a bug](https://github.com/akuehlewind/ai-on-the-ha/issues) · [Report a security issue privately](SECURITY.md)
 
