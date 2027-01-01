@@ -116,6 +116,54 @@ test.describe("on a phone", () => {
     await expect(description).toBeVisible();
   });
 
+  test("period and date share a row that stays put between periods", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime("2026-07-15T12:00:00");
+    const created = await page.request.post("/api/v1/setup", {
+      headers: { Authorization: `Bearer ${token}` },
+      data: {
+        name: "Period test meter",
+        quantity: "water",
+        device: {
+          name: "Period test camera",
+          board: "esp32cam-ai-thinker",
+          snapshot_url: "http://192.168.10.8/image.jpg",
+        },
+      },
+    });
+    expect(created.ok()).toBe(true);
+    await page.goto("/");
+    await page.locator('input[type="password"]').first().fill(token);
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    const periods = page.getByRole("group", { name: "Period", exact: true });
+    const dates = page.getByRole("group", {
+      name: "Browse consumption periods",
+    });
+    const label = page.locator(".overview-date-label");
+    const rows = async () => {
+      const a = (await periods.boundingBox())!;
+      const b = (await dates.boundingBox())!;
+      return b.y >= a.y + a.height ? 2 : 1;
+    };
+    for (const [width, expected] of [
+      [393, 1],
+      [320, 2],
+    ]) {
+      await page.setViewportSize({ width, height: 852 });
+      for (const period of ["Day", "Week", "Month", "Year"]) {
+        await periods.getByRole("button", { name: period }).tap();
+        expect(await rows(), `${period} at ${width}px`).toBe(expected);
+      }
+    }
+    // The short week keeps its full dates for screen readers.
+    await periods.getByRole("button", { name: "Week" }).tap();
+    await expect(label).toHaveText("13/07 – 19/07");
+    await expect(label).toHaveAccessibleName(/2026/);
+    await page.setViewportSize({ width: 1024, height: 852 });
+    await expect(label).toContainText("2026");
+  });
+
   test("renaming is offered on the meter page, not in the overview", async ({
     page,
   }) => {

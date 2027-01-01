@@ -447,6 +447,32 @@ button.card-action:focus-visible,
   font-weight: 600;
   text-align: center;
 }
+/* One row where it fits. Otherwise each part fills a row of its own. */
+@media (max-width: 560px) {
+  .overview-toolbar {
+    gap: 10px 8px;
+  }
+  .overview-toolbar > * {
+    flex: 1 1 auto;
+  }
+  .overview-periods button {
+    flex: 1 1 auto;
+    padding-inline: 7px;
+  }
+  .usage-overview > .overview-toolbar .overview-periods {
+    background: #e9eaee;
+  }
+  .overview-period-nav {
+    justify-content: space-between;
+    gap: 2px;
+    /* Room for every period, so switching it moves nothing. */
+    min-width: 164px;
+  }
+  .overview-period-nav .overview-date-label {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+}
 .overview-date-label:is(:hover, [data-pressed]),
 .capture-interval-trigger:is(:hover, [data-pressed]) {
   border-color: var(--accent);

@@ -23,11 +23,14 @@ export function usageCalendarLocale() {
 export function OverviewDatePicker({
   date,
   label,
+  shownLabel = label,
   select,
   period,
 }: {
   date: Date;
   label: string;
+  /** A shorter form of the label for narrow screens. */
+  shownLabel?: string;
   select: (date: Date) => void;
   period: Period;
 }) {
@@ -47,7 +50,7 @@ export function OverviewDatePicker({
           className="overview-date-label"
           aria-label={t("Choose date · {date}", { date: label })}
         >
-          {label}
+          {shownLabel}
         </Button>
         <Popover
           className="overview-date-popover"

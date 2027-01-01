@@ -10,6 +10,7 @@ import { OverviewDatePicker, usageCalendarLocale } from "./OverviewDatePicker";
 import { ChartLines, LabeledPlot, chartLines } from "./ChartLines";
 import { liters, locale, reading, t } from "./i18n";
 import { useLiveData } from "./useLiveData";
+import { usePhoneLayout } from "./usePhoneLayout";
 import type { components } from "./generated-api";
 
 type Meter = components["schemas"]["MeterOut"];
@@ -33,7 +34,7 @@ function shift(anchor: Date, period: Period, by: number) {
   );
 }
 
-function periodLabel(anchor: Date, period: Period) {
+function periodLabel(anchor: Date, period: Period, compact = false) {
   const start = shift(anchor, period, 0);
   if (period === "week") {
     const end = new Date(
@@ -41,6 +42,16 @@ function periodLabel(anchor: Date, period: Period) {
       start.getMonth(),
       start.getDate() + 6,
     );
+    // Only the current year is clear without naming it.
+    if (compact && end.getFullYear() === new Date().getFullYear())
+      return [start, end]
+        .map((day) =>
+          day.toLocaleDateString(usageCalendarLocale(), {
+            day: "numeric",
+            month: "numeric",
+          }),
+        )
+        .join(" – ");
     return new Intl.DateTimeFormat(usageCalendarLocale(), {
       dateStyle: "medium",
     }).formatRange(start, end);
@@ -50,7 +61,7 @@ function periodLabel(anchor: Date, period: Period) {
     period === "year"
       ? { year: "numeric" }
       : period === "month"
-        ? { month: "long", year: "numeric" }
+        ? { month: compact ? "short" : "long", year: "numeric" }
         : { dateStyle: "medium" },
   );
 }
@@ -76,6 +87,7 @@ export function UsagePeriodControls({
   anchor,
   setAnchor,
 }: ReturnType<typeof useUsagePeriod>) {
+  const phone = usePhoneLayout();
   const labels = {
     day: t("Day"),
     week: t("Week"),
@@ -116,6 +128,7 @@ export function UsagePeriodControls({
         <OverviewDatePicker
           date={anchor}
           label={periodLabel(anchor, period)}
+          shownLabel={periodLabel(anchor, period, phone)}
           select={setAnchor}
           period={period}
         />
