@@ -3,6 +3,7 @@
 ## {{ version }}
 
 - A clearly visible 6 on a digit wheel is read reliably again. Since 0.1.1, photos with it were often refused.
+- If a digit on a wheel is unclear, the last reading helps to decide which of the similar digits is possible.
 - The meter page shows the detected value above each digit and dial in the photo. Select the photo to see it in large.
 - All charts show the time and value of the selected bar or point in the same way, in a small label inside the chart. The label moves to a free place, so the selected bar and its neighbours stay visible where possible.
 - On phones and tablets, a tap outside a chart clears the selection.
