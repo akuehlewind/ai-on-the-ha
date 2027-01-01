@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Du sparar den nya mätarställningen för",
   ". This entry stays in your history.": ". Posten sparas i historiken.",
   "No readings": "Inga avläsningar",
-  "Select a bar to see its time and consumption.": "Välj en stapel för att se tidpunkt och förbrukning.",
   "Each change counts at the later reading. A dash means no data.": "Varje förändring räknas vid den senare avläsningen. Ett streck betyder att data saknas.",
   "Consumption": "Förbrukning",
   "Loading readings…": "Läser in avläsningar…",

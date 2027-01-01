@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Sine-save mo ang bagong basa para sa",
   ". This entry stays in your history.": ". Mananatili ang talang ito sa iyong kasaysayan.",
   "No readings": "Walang mga basa",
-  "Select a bar to see its time and consumption.": "Pumili ng bar para makita ang oras at konsumo nito.",
   "Each change counts at the later reading. A dash means no data.": "Itinatala ang bawat pagbabago sa kasunod na pagbasa. Ang gitling ay nangangahulugang walang datos.",
   "Consumption": "Konsumo",
   "Loading readings…": "Nilo-load ang mga basa…",

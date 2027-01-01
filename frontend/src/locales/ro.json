@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Urmează să salvezi noua citire pentru",
   ". This entry stays in your history.": ". Această înregistrare rămâne în istoric.",
   "No readings": "Fără citiri",
-  "Select a bar to see its time and consumption.": "Selectează o bară pentru a vedea ora și consumul.",
   "Each change counts at the later reading. A dash means no data.": "Fiecare diferență de consum este înregistrată la momentul citirii ulterioare. O liniuță indică lipsa datelor.",
   "Consumption": "Consum",
   "Loading readings…": "Încărcare citiri…",

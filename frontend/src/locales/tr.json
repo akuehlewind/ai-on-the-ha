@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Yeni sayaç okunması kaydediliyor",
   ". This entry stays in your history.": "Bu giriş tarih kaydınıza eklenmiştir",
   "No readings": "Okuma yok",
-  "Select a bar to see its time and consumption.": "Bir çubuğu seçerek zaman ve tüketim bilgilerini görüntüleyin",
   "Each change counts at the later reading. A dash means no data.": "Her değişiklik, daha sonra alınan okumada hesaplanır. Çizgi, veri yok demektir",
   "Consumption": "Tüketim",
   "Loading readings…": "Okumalar yükleniyor…",

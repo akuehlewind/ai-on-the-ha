@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Du gemmer den nye måleredning for",
   ". This entry stays in your history.": "Dette indlæg findes i din historik.",
   "No readings": "Ingen aflæsninger",
-  "Select a bar to see its time and consumption.": "Vælg en bar for at se dens tid og forbrug.",
   "Each change counts at the later reading. A dash means no data.": "Hver ændring tælles med ved den seneste af de to aflæsninger. En streg betyder, at der mangler data.",
   "Consumption": "Forbrug",
   "Loading readings…": "Indlæser aflæsninger…",

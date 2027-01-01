@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Du lagrer en ny avlesning for",
   ". This entry stays in your history.": ". Denne oppføringen beholdes i historikken.",
   "No readings": "Ingen avlesninger",
-  "Select a bar to see its time and consumption.": "Velg en stolpe for å se tidspunkt og forbruk.",
   "Each change counts at the later reading. A dash means no data.": "Hver endring føres på den siste av de to avlesningene. En strek betyr at det mangler data.",
   "Consumption": "Forbruk",
   "Loading readings…": "Laster inn avlesninger …",

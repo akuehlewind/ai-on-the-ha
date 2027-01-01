@@ -221,7 +221,7 @@ test("overview shows a shared period, empty charts and independent meter navigat
   await expect(chartBar).toHaveAttribute("aria-pressed", "true");
   await waterCard.locator(".usage-amount").hover();
   await expect(chartBar).toHaveAttribute("aria-pressed", "false");
-  await expect(waterCard.locator(".plot-top")).toHaveText("");
+  await expect(waterCard.locator(".chart-value")).toHaveCount(0);
   const actionLayout = (card: typeof waterCard) =>
     card.locator(".card-action").evaluate((action) => {
       const row = action.getBoundingClientRect();
@@ -302,7 +302,7 @@ test("overview shows a shared period, empty charts and independent meter navigat
   await expect(page.getByLabel("Zähler auswählen")).toHaveCount(0);
   const detail = page.locator(".dashboard-grid.usage");
   const detailBar = detail.locator(".bars button").first();
-  const barLabel = detail.locator(".plot-top");
+  const barLabel = detail.locator(".chart-value");
   await detailBar.hover();
   await expect(barLabel).toHaveText(
     /^\d{2}:\d{2} – \d{2}:\d{2} · Keine Messwerte$/,
@@ -903,10 +903,9 @@ test("overview cards reserve equal chart space in every data state", async ({
   };
   const desktop = await verifyGeometry();
   await cards.first().locator(".bars button").first().hover();
-  await expect(cards.first().locator(".plot-top")).toContainText(
+  await expect(cards.first().locator(".chart-value")).toContainText(
     "1.25 m³ · 1\u202f250\u00a0L",
   );
-  await expect(cards.first().locator(".plot-top")).toHaveCSS("opacity", "1");
   expect(await verifyGeometry()).toEqual(desktop);
   const verifyLabelPosition = async () => {
     const card = cards.first();
@@ -915,11 +914,12 @@ test("overview cards reserve equal chart space in every data state", async ({
       const bar = card.locator(".bars button").nth(index);
       await bar.hover();
       await expect(bar).toHaveAttribute("aria-pressed", "true");
-      const label = (await card.locator(".plot-top").boundingBox())!;
+      const label = (await card.locator(".chart-value").boundingBox())!;
       const target = (await bar.boundingBox())!;
-      const center = target.x + target.width / 2;
-      expect(label.x).toBeLessThanOrEqual(center);
-      expect(label.x + label.width).toBeGreaterThanOrEqual(center);
+      // All bars are equally high, so the label stands beside the selected one.
+      expect(
+        label.x + label.width <= target.x || label.x >= target.x + target.width,
+      ).toBe(true);
       expect(label.x).toBeGreaterThanOrEqual(chart.x - 1);
       expect(label.x + label.width).toBeLessThanOrEqual(
         chart.x + chart.width + 1,
@@ -933,7 +933,7 @@ test("overview cards reserve equal chart space in every data state", async ({
   await verifyLabelPosition();
   await direction("ltr");
   await cards.first().locator(".usage-amount").hover();
-  await expect(cards.first().locator(".plot-top")).toHaveCSS("opacity", "0");
+  await expect(cards.first().locator(".chart-value")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 900 });
   const mobile = await verifyGeometry();
   await verifyLabelPosition();

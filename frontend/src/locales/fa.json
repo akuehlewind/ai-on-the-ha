@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "قرائت جدید این کنتور را ذخیره می‌کنید:",
   ". This entry stays in your history.": ". این رکورد در تاریخچه باقی خواهد ماند.",
   "No readings": "قرائتی وجود ندارد",
-  "Select a bar to see its time and consumption.": "برای دیدن زمان و مصرف، یک میلهٔ نمودار را انتخاب کنید.",
   "Each change counts at the later reading. A dash means no data.": "هر تغییر در زمان قرائتِ بعدی محاسبه می‌شود. خط تیره یعنی داده‌ای وجود ندارد.",
   "Consumption": "مصرف",
   "Loading readings…": "در حال بارگیری قرائت‌ها…",

@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Az új mérőállás mentése ehhez a mérőórához:",
   ". This entry stays in your history.": ". Ez a bejegyzés megmarad az előzményekben.",
   "No readings": "Nincsenek mérőállások",
-  "Select a bar to see its time and consumption.": "Válassz egy oszlopot az időpont és a fogyasztás megtekintéséhez.",
   "Each change counts at the later reading. A dash means no data.": "A változás mindig a későbbi leolvasáshoz számít. A gondolatjel adathiányt jelent.",
   "Consumption": "Fogyasztás",
   "Loading readings…": "Mérőállások betöltése…",

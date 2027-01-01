@@ -96,7 +96,7 @@ test("the meter page shows the flow of a day below the consumption", async ({
       lines!.x + (lines!.width * 6.05) / 24,
       lines!.y + lines!.height / 2,
     );
-    await expect(flow.locator(".plot-top")).toHaveText(
+    await expect(flow.locator(".chart-value")).toHaveText(
       "06:00 – 06:05 · 12.00 L/min",
     );
     const marker = (await flow.locator(".course-lines i").boundingBox())!;
@@ -105,7 +105,7 @@ test("the meter page shows the flow of a day below the consumption", async ({
   await flow.getByRole("slider").focus();
   await page.mouse.move(0, 0);
   await page.keyboard.press("ArrowLeft");
-  await expect(flow.locator(".plot-top")).toContainText("0.00 L/min");
+  await expect(flow.locator(".chart-value")).toContainText("0.00 L/min");
 
   const before = requests.length;
   await page.getByRole("button", { name: "Week", exact: true }).click();

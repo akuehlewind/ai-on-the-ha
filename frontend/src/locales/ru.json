@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Вы сохраняете новое значение счётчика для",
   ". This entry stays in your history.": ". Это значение сохранено в истории.",
   "No readings": "Отсутствуют показания",
-  "Select a bar to see its time and consumption.": "Выберите бар, чтобы увидеть время и расход.",
   "Each change counts at the later reading. A dash means no data.": "Каждое изменение учитывается на последующем измерении. Тире означает отсутствие данных.",
   "Consumption": "Потребление",
   "Loading readings…": "Загрузка показаний…",

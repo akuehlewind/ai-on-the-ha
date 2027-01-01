@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Estás guardando la nueva lectura del contador para",
   ". This entry stays in your history.": ". Este registro permanece en tu historial.",
   "No readings": "Sin lecturas",
-  "Select a bar to see its time and consumption.": "Selecciona un sector para ver su tiempo y consumo.",
   "Each change counts at the later reading. A dash means no data.": "Cada cambio se cuenta en la lectura posterior. Un guión indica sin datos.",
   "Consumption": "Consumo",
   "Loading readings…": "Cargando lecturas…",

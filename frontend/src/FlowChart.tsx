@@ -1,8 +1,9 @@
 import { useCallback, useState } from "react";
 import { BusyStatus } from "./BusyStatus";
-import { ChartLines, LabeledPlot, chartLines } from "./ChartLines";
+import { ChartLines, ChartValue, LabeledPlot, chartLines } from "./ChartLines";
 import { locale, reading, t } from "./i18n";
 import { useLiveData } from "./useLiveData";
+import { useTapOutside } from "./useTapOutside";
 import type { components } from "./generated-api";
 
 type Schema = components["schemas"];
@@ -18,6 +19,9 @@ export const showsFlow = (quantity: string) =>
 
 function Course({ data }: { data: FlowCourse }) {
   const [active, setActive] = useState<number>();
+  const course = useTapOutside<HTMLDivElement>(active !== undefined, () =>
+    setActive(undefined),
+  );
   const highest = Number(data.highest);
   const lines = chartLines(highest, data.unit);
   const share = (at: number) => (at - data.start) / (data.end - data.start);
@@ -36,8 +40,14 @@ function Course({ data }: { data: FlowCourse }) {
     else groups.push([point]);
   }
   const point = active === undefined ? undefined : data.points[active];
-  const describe = ({ start, end, value }: Point) =>
-    `${clock(start)} – ${clock(end)} · ${reading(value)} ${data.unit}`;
+  const parts = ({ start, end, value }: Point) => ({
+    time: `${clock(start)} – ${clock(end)}`,
+    values: [`${reading(value)} ${data.unit}`],
+  });
+  const describe = (point: Point) => {
+    const { time, values } = parts(point);
+    return [time, ...values].join(" · ");
+  };
   const nearest = (event: React.PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
@@ -73,6 +83,7 @@ function Course({ data }: { data: FlowCourse }) {
         className="compact-plot course"
       >
         <div
+          ref={course}
           className="course-lines"
           role="slider"
           tabIndex={0}
@@ -133,6 +144,18 @@ function Course({ data }: { data: FlowCourse }) {
               }}
             />
           )}
+          {active !== undefined && point && (
+            <ChartValue
+              shapes={data.points.map(({ start, end, value }) => ({
+                start: share(start),
+                end: share(end),
+                low: 0,
+                high: 1 - y(value) / plot.height,
+              }))}
+              selected={active}
+              {...parts(point)}
+            />
+          )}
         </div>
         <div className="axis">
           {[0, 1, 2, 3].map((part) => (
@@ -148,7 +171,6 @@ function Course({ data }: { data: FlowCourse }) {
             </span>
           ))}
         </div>
-        <div className="plot-top">{point ? describe(point) : "\u00a0"}</div>
       </LabeledPlot>
     </>
   );

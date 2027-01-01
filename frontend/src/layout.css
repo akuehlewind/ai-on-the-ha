@@ -679,7 +679,6 @@ button.card-action:focus-visible,
 }
 .course-lines {
   position: relative;
-  order: -2;
   height: 145px;
   touch-action: pan-y;
   background: repeating-linear-gradient(
@@ -689,7 +688,7 @@ button.card-action:focus-visible,
   );
 }
 /* The course of a gauge starts at the left in every language, and so do its times. */
-.course:not(.labeled-plot) .axis {
+.course:not(.labeled-plot) :is(.axis, .course-lines) {
   direction: ltr;
 }
 .course-lines svg {
@@ -862,25 +861,59 @@ button.card-action:focus-visible,
   margin-top: 20px;
 }
 .compact-plot .bars {
-  order: -2;
   margin-top: 0;
 }
-.compact-plot .axis {
-  order: -1;
+/* Its place is chosen in placeLabel. */
+.chart-value {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 2px 8px #17191b1f;
+  color: var(--navy);
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: none;
 }
-.compact-plot .plot-top {
-  min-height: 18px;
+.chart-value b,
+.chart-value.narrow > span {
+  display: block;
+}
+/* Read aloud and copied, but not needed between two lines. */
+.chart-value b + .separator,
+.chart-value.narrow > .separator {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  position: absolute;
+}
+.chart-range {
   margin-top: 4px;
+  line-height: 18px;
+}
+.usage-overview .chart-range {
+  display: none;
 }
 .usage-card :is(.compact-plot, .usage-placeholder) {
   /* The cards below never move while the charts load or stay empty. */
   box-sizing: border-box;
+  height: 186px;
+}
+.usage-gauge :is(.compact-plot, .usage-placeholder) {
+  /* The lowest and the highest value need a line of their own. */
   height: 208px;
 }
 .flow-chart :is(.compact-plot, .usage-placeholder) {
-  height: 178px;
+  height: 156px;
 }
 .usage-placeholder p {
+  bottom: 41px;
+}
+.usage-gauge .usage-placeholder p {
   bottom: 63px;
 }
 .usage-overview :is(.compact-plot, .usage-placeholder) {
@@ -888,45 +921,12 @@ button.card-action:focus-visible,
   box-sizing: border-box;
   height: 173px;
 }
-.usage-overview .compact-plot {
-  position: relative;
-}
 .usage-overview .compact-plot .bars {
   flex: none;
 }
 .usage-overview .compact-plot .axis {
   line-height: 16px;
   margin-bottom: 0;
-}
-.usage-overview .compact-plot .plot-top {
-  position: absolute;
-  top: 4px;
-  /* Shifting by the same share of its own width keeps the label over the
-     selected value and inside the chart. */
-  left: var(--chart-at, 50%);
-  translate: calc(-1 * var(--chart-at, 50%));
-  width: max-content;
-  max-width: 100%;
-  margin: 0;
-  padding: 4px 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-  color: var(--navy);
-  line-height: 18px;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-  opacity: 0;
-}
-.usage-overview .compact-plot:not(.course):dir(rtl) .plot-top {
-  right: var(--chart-at, 50%);
-  left: auto;
-  translate: var(--chart-at, 50%);
-}
-.usage-overview
-  .compact-plot:has(.bars [aria-pressed="true"], .course-lines i)
-  .plot-top {
-  opacity: 1;
 }
 .usage-overview .usage-placeholder {
   padding-bottom: 28px;

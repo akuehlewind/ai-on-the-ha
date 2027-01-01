@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Η νέα ένδειξη θα αποθηκευτεί για τον μετρητή",
   ". This entry stays in your history.": ". Η εγγραφή θα παραμείνει στο ιστορικό σας.",
   "No readings": "Δεν υπάρχουν ενδείξεις",
-  "Select a bar to see its time and consumption.": "Επιλέξτε μια στήλη για να δείτε την ώρα και την κατανάλωσή της.",
   "Each change counts at the later reading. A dash means no data.": "Κάθε μεταβολή καταγράφεται στη μεταγενέστερη ένδειξη. Η παύλα σημαίνει ότι δεν υπάρχουν δεδομένα.",
   "Consumption": "Κατανάλωση",
   "Loading readings…": "Φόρτωση ενδείξεων…",

@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Ukládáte nový stav měřidla",
   ". This entry stays in your history.": ". Tento záznam zůstane v historii.",
   "No readings": "Žádné odečty",
-  "Select a bar to see its time and consumption.": "Vyberte sloupec a zobrazte čas a spotřebu.",
   "Each change counts at the later reading. A dash means no data.": "Každá změna se započítává k pozdějšímu odečtu. Pomlčka označuje chybějící údaje.",
   "Consumption": "Spotřeba",
   "Loading readings…": "Načítání odečtů…",

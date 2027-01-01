@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "आप नया मीटर रीडिंग सेव कर रहे हैं",
   ". This entry stays in your history.": "इस एंट्री को आपके इतिहास में बनाया गया है",
   "No readings": "कोई रीडिंग नहीं",
-  "Select a bar to see its time and consumption.": "एक बार चुनें ताकि उसका समय और उपभोग दिखाया जाए",
   "Each change counts at the later reading. A dash means no data.": "हर बदलाव बाद वाले रीडिंग में गिनल जाता है। एक डैश का मतलब डेटा नहीं है",
   "Consumption": "उपयोग",
   "Loading readings…": "रीडिंग लोड हो रही हैं...",

@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "تُحفظ القراءة الجديدة للـ",
   ". This entry stays in your history.": ". تبقى هذه الإدخال في سجلك.",
   "No readings": "لا توجد قراءات",
-  "Select a bar to see its time and consumption.": "اختر شريطًا لرؤية الوقت والاستهلاك.",
   "Each change counts at the later reading. A dash means no data.": "كل تغيير يُحسب في القراءة اللاحقة. علامة تناقص تعني عدم وجود بيانات.",
   "Consumption": "الاستهلاك",
   "Loading readings…": "تحميل القراءات...",

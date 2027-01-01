@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Vous allez enregistrer le nouveau relevé du compteur",
   ". This entry stays in your history.": ". Cette entrée sera conservée dans l’historique.",
   "No readings": "Aucun relevé",
-  "Select a bar to see its time and consumption.": "Sélectionnez une barre pour voir l’horaire et la consommation correspondants.",
   "Each change counts at the later reading. A dash means no data.": "Chaque variation est comptabilisée à la date du relevé le plus récent. Un tiret indique une absence de données.",
   "Consumption": "Consommation",
   "Loading readings…": "Chargement des relevés…",

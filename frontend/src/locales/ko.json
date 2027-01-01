@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "새 계량기 검침값을 저장합니다.",
   ". This entry stays in your history.": "이 항목은 귀하의 기록에 남습니다.",
   "No readings": "검침값 없음",
-  "Select a bar to see its time and consumption.": "바를 선택하여 시간과 소비량을 확인합니다.",
   "Each change counts at the later reading. A dash means no data.": "각 변경사항은 다음 검침값에서 적용됩니다. 하이프란드는 데이터가 없습니다.",
   "Consumption": "소비량",
   "Loading readings…": "검침 중...",

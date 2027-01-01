@@ -459,25 +459,28 @@ for (const [interval, lines] of [
     );
     expect(earliest!.x).toBeLessThan(newest!.x);
     await page.evaluate(() => (document.documentElement.dir = "ltr"));
-    // The overview shows the value at the pointer instead of below the course.
+    // The value appears beside the point and never covers it.
     await page.goto("/#/overview");
     const card = page.locator(".usage-gauge").first();
     const chart = card.locator(".course-lines");
-    const label = card.locator(".plot-top");
-    await expect(label).toHaveCSS("opacity", "0");
+    const label = card.locator(".chart-value");
+    await expect(label).toHaveCount(0);
     for (const x of [1, 160]) {
       await chart.hover({ position: { x, y: 60 } });
-      await expect(label).toHaveCSS("opacity", "1");
-      const [point, text, area] = await Promise.all(
-        [chart.locator("i"), label, chart].map((part) => part.boundingBox()),
-      );
-      const center = point!.x + point!.width / 2;
-      expect(text!.x).toBeLessThanOrEqual(center + 1);
-      expect(text!.x + text!.width).toBeGreaterThanOrEqual(center - 1);
-      expect(text!.x).toBeGreaterThanOrEqual(area!.x - 1);
-      expect(text!.x + text!.width).toBeLessThanOrEqual(
-        area!.x + area!.width + 1,
-      );
+      await expect(label).toBeVisible();
+      const [point, text, area] = (
+        await Promise.all(
+          [chart.locator("i"), label, chart].map((part) => part.boundingBox()),
+        )
+      ).map((box) => box!);
+      expect(
+        text.x + text.width <= point.x + 1 ||
+          text.x >= point.x + point.width - 1 ||
+          text.y + text.height <= point.y + 1 ||
+          text.y >= point.y + point.height - 1,
+      ).toBe(true);
+      expect(text.x).toBeGreaterThanOrEqual(area.x - 1);
+      expect(text.x + text.width).toBeLessThanOrEqual(area.x + area.width + 1);
     }
   });
 

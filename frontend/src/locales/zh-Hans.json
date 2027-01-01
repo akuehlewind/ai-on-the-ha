@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "您正在保存新的计量表读数",
   ". This entry stays in your history.": "此条记录将保留在您的历史记录中。",
   "No readings": "无读数",
-  "Select a bar to see its time and consumption.": "选择一个条目查看其时间及使用量",
   "Each change counts at the later reading. A dash means no data.": "每次变更以后续读数为准。负号表示无数据。",
   "Consumption": "消耗量",
   "Loading readings…": "正在加载读数…",

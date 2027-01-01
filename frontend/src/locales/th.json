@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "คุณกำลังบันทึกการอ่านค่ามิเตอร์ใหม่สำหรับ",
   ". This entry stays in your history.": "บันทึกนี้ยังคงอยู่ในประวัติของคุณ",
   "No readings": "ไม่มีการอ่านค่า",
-  "Select a bar to see its time and consumption.": "เลือกแถบหนึ่งเพื่อดูเวลาและปริมาณการใช้",
   "Each change counts at the later reading. A dash means no data.": "แต่ละการเปลี่ยนแปลงนับเป็นการอ่านค่าในครั้งถัดไป จุดเส้นคือไม่มีข้อมูล",
   "Consumption": "ปริมาณการใช้",
   "Loading readings…": "กำลังโหลดการอ่าน...",

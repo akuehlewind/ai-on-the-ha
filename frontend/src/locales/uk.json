@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Ви зберігаєте новий показник лічильника для",
   ". This entry stays in your history.": ". Цей запис залишиться в історії.",
   "No readings": "Немає показників",
-  "Select a bar to see its time and consumption.": "Виберіть бар, щоб побачити час та споживання.",
   "Each change counts at the later reading. A dash means no data.": "Кожне змінення враховується на наступному показі. Пункт зі знаком мінус означає відсутні дані.",
   "Consumption": "Витрати",
   "Loading readings…": "Завантаження показників…",

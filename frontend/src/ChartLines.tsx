@@ -1,4 +1,11 @@
-import type { CSSProperties, ReactNode } from "react";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { placeLabel, type ChartShape } from "./chartLabel";
 import { locale } from "./i18n";
 import { roundSteps } from "./chartScale";
 
@@ -47,6 +54,59 @@ export function ChartLines({
         <span key={label} style={{ bottom: `${at * 100}%` }}>
           <small>{label}</small>
         </span>
+      ))}
+    </div>
+  );
+}
+
+/** The time and value of the selected bar or point, beside it in the chart. */
+export function ChartValue({
+  shapes,
+  selected,
+  time,
+  values,
+}: {
+  shapes: ChartShape[];
+  selected: number;
+  time: string;
+  values: string[];
+}) {
+  const label = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = label.current!;
+    const plot = element.offsetParent!;
+    const find = (narrow: boolean) => {
+      element.classList.toggle("narrow", narrow);
+      return placeLabel(
+        { width: element.offsetWidth, height: element.offsetHeight },
+        { width: plot.clientWidth, height: plot.clientHeight },
+        shapes,
+        selected,
+      );
+    };
+    const place = () => {
+      // With one value per line, a long label fits beside more bars. That is only
+      // worth it if it uncovers a good part of one.
+      const narrow = find(true);
+      const wide = find(false);
+      const best = narrow.cost + 1000 < wide.cost ? narrow : wide;
+      element.classList.toggle("narrow", best === narrow);
+      element.style.insetInlineStart = `${best.left}px`;
+      element.style.top = `${best.top}px`;
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(plot);
+    return () => observer.disconnect();
+  });
+  return (
+    <div className="chart-value" ref={label}>
+      <b>{time}</b>
+      {values.map((value) => (
+        <Fragment key={value}>
+          <span className="separator"> · </span>
+          <span>{value}</span>
+        </Fragment>
       ))}
     </div>
   );

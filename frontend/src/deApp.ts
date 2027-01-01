@@ -256,8 +256,6 @@ export const deApp: Record<string, string> = {
   ". This entry stays in your history.":
     ". Der Eintrag bleibt im Verlauf erhalten.",
   "No readings": "Keine Messwerte",
-  "Select a bar to see its time and consumption.":
-    "Wähle einen Balken für Zeitraum und Verbrauch.",
   "Each change counts at the later reading. A dash means no data.":
     "Die Differenz zählt zum Zeitpunkt der späteren Ablesung. Ein Strich steht für fehlende Daten.",
   Consumption: "Verbrauch",

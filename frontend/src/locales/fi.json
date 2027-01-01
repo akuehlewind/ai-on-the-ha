@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Olet tallentamassa uutta lukemaa mittarille",
   ". This entry stays in your history.": ". Merkintä säilyy lukemahistoriassa.",
   "No readings": "Ei lukemia",
-  "Select a bar to see its time and consumption.": "Valitse pylväs nähdäksesi ajankohdan ja kulutuksen.",
   "Each change counts at the later reading. A dash means no data.": "Muutos lasketaan myöhemmän lukeman kohdalle. Viiva tarkoittaa, että tietoa ei ole.",
   "Consumption": "Kulutus",
   "Loading readings…": "Ladataan lukemia…",

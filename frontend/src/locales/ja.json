@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "新しいメーター読みを保存しています",
   ". This entry stays in your history.": "この項目はあなたの履歴に残ります",
   "No readings": "読み取りがありません",
-  "Select a bar to see its time and consumption.": "バーを選択して、その時間と消費量を確認してください",
   "Each change counts at the later reading. A dash means no data.": "各変更は次の読み取りでカウントされます。ダッシュはデータなしを意味します",
   "Consumption": "消費量",
   "Loading readings…": "読み取りを読み中…",

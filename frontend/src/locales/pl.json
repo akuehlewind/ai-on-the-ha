@@ -442,7 +442,6 @@
   "You are saving the new meter reading for": "Zapisujesz nowy odczyt licznika dla",
   ". This entry stays in your history.": ". Ten wpis zostaje zapisany w historii.",
   "No readings": "Brak odczytów",
-  "Select a bar to see its time and consumption.": "Wybierz pasek, aby zobaczyć jego czas i zużycie.",
   "Each change counts at the later reading. A dash means no data.": "Każda zmiana jest uwzględniana przy późniejszym odczycie. Kreska oznacza brak danych.",
   "Consumption": "Wykorzystanie",
   "Loading readings…": "Ładowanie odczytów…",

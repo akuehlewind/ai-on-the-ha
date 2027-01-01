@@ -1,16 +1,12 @@
-import {
-  useCallback,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { BusyStatus } from "./BusyStatus";
 import { OverviewDatePicker, usageCalendarLocale } from "./OverviewDatePicker";
-import { ChartLines, LabeledPlot, chartLines } from "./ChartLines";
+import { ChartLines, ChartValue, LabeledPlot, chartLines } from "./ChartLines";
 import { liters, locale, reading, t } from "./i18n";
 import { useLiveData } from "./useLiveData";
 import { usePhoneLayout } from "./usePhoneLayout";
+import { useTapOutside } from "./useTapOutside";
 import type { components } from "./generated-api";
 
 type Meter = components["schemas"]["MeterOut"];
@@ -151,19 +147,20 @@ function Bars({
   period,
   unit,
   showLiters,
-  compact = false,
   labelRoom,
 }: {
   data: Usage;
   period: Period;
   unit: string;
   showLiters: boolean;
-  compact?: boolean;
   labelRoom?: number;
 }) {
   const [hovered, setHovered] = useState<number>();
   const [focused, setFocused] = useState<number>();
   const active = hovered ?? focused;
+  const bars = useTapOutside<HTMLDivElement>(focused !== undefined, () =>
+    setFocused(undefined),
+  );
   const max = Math.max(
     ...data.buckets.map((bucket) => Number(bucket.amount ?? 0)),
   );
@@ -191,7 +188,7 @@ function Bars({
   const bucketStart = (bucket: Usage["buckets"][number]) =>
     (bucket.start ?? bucket.end - (period === "day" ? 3600 : 86400)) * 1000;
 
-  function describe(i: number) {
+  function parts(i: number) {
     const bucket = data.buckets[i];
     const start = bucketStart(bucket);
     const label =
@@ -200,39 +197,28 @@ function Bars({
         : period === "year"
           ? calendarMonth.format(start)
           : calendarDay.format(start);
-    const amount =
+    const values =
       bucket.amount == null
-        ? t("No readings")
-        : reading(bucket.amount) +
-          " " +
-          unit +
-          (showLiters ? ` · ${liters(bucket.amount)}\u00a0L` : "");
-    return label + " · " + amount;
+        ? [t("No readings")]
+        : [
+            reading(bucket.amount) + " " + unit,
+            ...(showLiters ? [`${liters(bucket.amount)}\u00a0L`] : []),
+          ];
+    return { time: label, values };
   }
+  function describe(i: number) {
+    const { time, values } = parts(i);
+    return [time, ...values].join(" · ");
+  }
+  const shapes = data.buckets.map(({ amount }, index) => ({
+    start: index / data.buckets.length,
+    end: (index + 1) / data.buckets.length,
+    low: 0,
+    high: max ? Number(amount ?? 0) / max : 0,
+  }));
   return (
-    <LabeledPlot
-      lines={lines}
-      room={labelRoom}
-      className={compact ? "compact-plot" : ""}
-    >
-      <div
-        className="plot-top"
-        aria-live="polite"
-        style={
-          active === undefined
-            ? undefined
-            : ({
-                "--chart-at": `${((active + 0.5) / data.buckets.length) * 100}%`,
-              } as CSSProperties)
-        }
-      >
-        {active !== undefined
-          ? describe(active)
-          : compact
-            ? "\u00a0"
-            : t("Select a bar to see its time and consumption.")}
-      </div>
-      <div className="bars">
+    <LabeledPlot lines={lines} room={labelRoom} className="compact-plot">
+      <div className="bars" ref={bars}>
         <ChartLines lines={lines} />
         {data.buckets.map((b, i) => (
           <button
@@ -266,6 +252,11 @@ function Bars({
             )}
           </button>
         ))}
+        <div aria-live="polite">
+          {active !== undefined && (
+            <ChartValue shapes={shapes} selected={active} {...parts(active)} />
+          )}
+        </div>
       </div>
       <div className="axis">
         {[0, 1, 2, 3].map((n) => (
@@ -284,7 +275,7 @@ function Bars({
           </span>
         ))}
       </div>
-      <small className={compact ? "sr-only" : undefined}>
+      <small className="sr-only">
         {t("Each change counts at the later reading. A dash means no data.")}
       </small>
     </LabeledPlot>
@@ -350,7 +341,6 @@ export function UsageChart({
           period={period}
           unit={meter.unit}
           showLiters={showLiters}
-          compact
           labelRoom={labelRoom}
         />
       ) : (
