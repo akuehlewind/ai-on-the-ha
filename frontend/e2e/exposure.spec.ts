@@ -279,7 +279,7 @@ test("shows the effect of light settings before they are saved", async ({
   await page
     .getByRole("button", { name: "Light and picture", exact: true })
     .click();
-  const slider = page.getByRole("slider", { name: "Light intensity" });
+  const slider = page.getByRole("slider", { name: "Flash intensity" });
   const progress = page.locator(".photo-progress");
   const save = page.getByRole("button", { name: "Save settings", exact: true });
   const take = page.getByRole("button", { name: "Take new photo" });
@@ -422,7 +422,7 @@ test("locks saving while the light hides the meter", async ({ page }) => {
     page.getByRole("button", { name, exact: true });
   const save = button("Save settings");
   const status = page.locator(".next-step .digit-status");
-  const slider = page.getByRole("slider", { name: "Light intensity" });
+  const slider = page.getByRole("slider", { name: "Flash intensity" });
   await button("Light and picture").click();
   await expect(page.locator(".area-suggestion-value")).toHaveText("1 m³");
   const place = (await save.boundingBox())!;

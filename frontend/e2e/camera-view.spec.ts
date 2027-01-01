@@ -87,7 +87,7 @@ for (const { width, height } of [
     // The light starts with the saved one and is only tried here.
     const settings = `/devices/${meter.device_id}/photo-settings`;
     const saved = await call(page, "GET", settings);
-    const light = dialog.getByRole("slider", { name: "Light intensity" });
+    const light = dialog.getByRole("slider", { name: "Flash intensity" });
     await expect(light).toHaveValue(String(saved.flash));
     const lit = page.waitForRequest(/\/current-photo/);
     const previous = await image.getAttribute("src");

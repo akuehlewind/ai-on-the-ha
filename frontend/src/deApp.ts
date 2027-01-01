@@ -229,8 +229,8 @@ export const deApp: Record<string, string> = {
     "Für diese Platine wird {expected} erwartet. Erkannt wurde {chip}. Die Firmware wurde nicht geschrieben.",
   "This camera does not use managed firmware.":
     "Für diese Kamera verwaltet die App keine Firmware.",
-  "This board has no managed light.":
-    "Diese Platine hat kein steuerbares Aufnahmelicht.",
+  "This board has no flash that the app can control.":
+    "Diese Platine hat kein steuerbares Blitzlicht.",
   "Meter digits": "Zählerstellen",
   "Digit positions": "Zählerstellen",
   "Position {value}": "Stelle {value}",
@@ -278,10 +278,10 @@ export const deApp: Record<string, string> = {
   "Use frame": "Rahmen übernehmen",
   "Continue to USB setup": "Weiter zur USB-Einrichtung",
   "Light and picture": "Licht und Bild",
-  "Light up the meter for each photo": "Zähler bei jedem Foto beleuchten",
-  "Light intensity": "Lichtstärke",
-  "On or off only. Update the firmware under Cameras to dim the light.":
-    "Derzeit nur ein oder aus. Aktualisiere die Firmware unter „Kameras“, um das Licht zu dimmen.",
+  "Use the flash for each photo": "Blitzlicht bei jedem Foto verwenden",
+  "Flash intensity": "Blitzlicht",
+  "On or off only. Update the firmware under Cameras to dim the flash.":
+    "Derzeit nur ein oder aus. Aktualisiere die Firmware unter „Kameras“, um das Blitzlicht zu dimmen.",
   Contrast: "Kontrast",
   Sharpness: "Schärfe",
   "Take new photo": "Neues Kamerafoto aufnehmen",
@@ -298,8 +298,8 @@ export const deApp: Record<string, string> = {
   "Unit does not match quantity.": "Die Einheit passt nicht zum Zählertyp.",
   "Save Wi-Fi details before scheduling updates.":
     "Speichere zuerst die WLAN-Daten.",
-  "Update camera firmware to adjust light intensity.":
-    "Aktualisiere die Firmware, um das Licht zu dimmen.",
+  "Update camera firmware to adjust the flash intensity.":
+    "Aktualisiere die Firmware, um das Blitzlicht zu dimmen.",
   interrupted: "Unterbrochen",
   "photo ·": "Foto ·",
   "This photo has different dimensions. Check the reading areas.":
@@ -464,10 +464,10 @@ export const deApp: Record<string, string> = {
   "This camera setup has already been saved.":
     "Diese Kameraeinrichtung wurde bereits gespeichert.",
   "Camera deletion is in progress.": "Die Kamera wird gerade gelöscht.",
-  "The camera did not send a complete lit photo before its light switched off.":
-    "Die Kamera hat kein vollständiges beleuchtetes Foto übertragen, bevor sich das Licht ausgeschaltet hat.",
-  "The camera light could not be controlled. Check the installed firmware and light settings.":
-    "Das Kameralicht ließ sich nicht steuern. Prüfe die installierte Firmware und die Lichteinstellungen.",
+  "The camera did not send a complete photo before its flash switched off.":
+    "Die Kamera hat kein vollständiges Foto übertragen, bevor sich das Blitzlicht ausgeschaltet hat.",
+  "The camera flash could not be controlled. Check the installed firmware and light settings.":
+    "Das Blitzlicht der Kamera ließ sich nicht steuern. Prüfe die installierte Firmware und die Lichteinstellungen.",
   Day: "Tag",
   Week: "Woche",
   Month: "Monat",

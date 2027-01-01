@@ -1098,12 +1098,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return
         profile = BOARD_PROFILES.get(device["board"])
         if body.flash and (not profile or profile.led_pin is None):
-            raise HTTPException(409, "This board has no managed light.")
+            raise HTTPException(409, "This board has no flash that the app can control.")
         identity = store.one("SELECT version FROM native_cameras WHERE device_id=?", (device_id,))
         if not identity:
             raise HTTPException(409, "Connect a camera first.")
         if body.flash not in (0, 100) and not supports_dimming(identity["version"]):
-            raise HTTPException(409, "Update camera firmware to adjust light intensity.")
+            raise HTTPException(409, "Update camera firmware to adjust the flash intensity.")
 
     # The last unprocessed photo of each camera, to show other picture settings without a new one.
     raw_photos: dict[str, tuple[dict[str, int], float, bytes]] = {}
@@ -1831,7 +1831,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ) from exc
         except native_camera.LitPhotoTimeout as exc:
             raise HTTPException(
-                504, "The camera did not send a complete lit photo before its light switched off."
+                504, "The camera did not send a complete photo before its flash switched off."
             ) from exc
         except native_camera.InvalidCameraImage as exc:
             raise HTTPException(502, "The camera connected but sent an invalid JPEG.") from exc

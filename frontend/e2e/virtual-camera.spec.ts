@@ -133,15 +133,15 @@ test("the meter settings are the same as with a real camera", async ({
   await page.getByRole("button", { name: "Light and picture" }).click();
   const controls = page.locator(".camera-options");
   await expect(
-    controls.getByLabel("Light up the meter for each photo"),
+    controls.getByLabel("Use the flash for each photo"),
   ).toBeChecked();
-  for (const name of ["Light intensity", "Brightness", "Contrast", "Sharpness"])
+  for (const name of ["Flash intensity", "Brightness", "Contrast", "Sharpness"])
     await expect(controls.getByRole("slider", { name })).toBeVisible();
   await expect(controls.getByText("Automatic exposure")).toBeVisible();
   const shown = page.locator(".image-stage img").first();
   const before = await shown.getAttribute("src");
   const trial = page.waitForResponse("**/trial-photo?**");
-  await controls.getByRole("slider", { name: "Light intensity" }).focus();
+  await controls.getByRole("slider", { name: "Flash intensity" }).focus();
   await page.keyboard.press("PageDown");
   expect((await trial).ok()).toBe(true);
   await expect.poll(() => shown.getAttribute("src")).not.toBe(before);

@@ -221,6 +221,7 @@ button.card-action:focus-visible,
 .camera-view-light {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 16px;
   margin-top: 14px;
   font-size: 14px;
@@ -234,9 +235,8 @@ button.card-action:focus-visible,
   color: var(--muted);
 }
 .camera-view-light input[type="range"] {
-  flex: 1;
+  flex: 0 1 360px;
   min-width: 0;
-  max-width: 360px;
   padding: 0;
   accent-color: var(--accent);
 }

@@ -187,11 +187,11 @@ export function CameraView({
           {light !== undefined && (
             <label className="camera-view-light">
               <span>
-                {t("Light intensity")} <output>{light} %</output>
+                {t("Flash intensity")} <output>{light} %</output>
               </span>
               <input
                 type="range"
-                aria-label={t("Light intensity")}
+                aria-label={t("Flash intensity")}
                 min={0}
                 max={100}
                 step={camera?.dimmable ? 1 : 100}

@@ -208,15 +208,15 @@ export function PhotoControls({
                     })
                   }
                 />{" "}
-                {t("Light up the meter for each photo")}
+                {t("Use the flash for each photo")}
               </label>
               {dim ? (
                 settings.flash > 0 &&
-                slider("flash", t("Light intensity"), 1, 100)
+                slider("flash", t("Flash intensity"), 1, 100)
               ) : (
                 <small>
                   {t(
-                    "On or off only. Update the firmware under Cameras to dim the light.",
+                    "On or off only. Update the firmware under Cameras to dim the flash.",
                   )}
                 </small>
               )}

@@ -16,9 +16,9 @@ export function captureFailure(code: string | null) {
     case "photo_timeout":
       return "The camera connected but did not send a complete photo.";
     case "lit_photo_timeout":
-      return "The camera did not send a complete lit photo before its light switched off.";
+      return "The camera did not send a complete photo before its flash switched off.";
     case "light_capture_failed":
-      return "The camera light could not be controlled. Check the installed firmware and light settings.";
+      return "The camera flash could not be controlled. Check the installed firmware and light settings.";
     case "camera_network_denied":
       return "The app is not allowed to use this camera yet. Try again to allow it.";
     default:
