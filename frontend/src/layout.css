@@ -729,32 +729,43 @@ button.card-action:focus-visible,
   font-size: clamp(20px, 3vw, 30px);
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .usage-amount small {
   color: var(--muted);
   font-size: 13px;
   letter-spacing: 0;
 }
-/* Numbers and units share columns. The two rows match the meter name and its
-   subtitle in IconHeading. */
+/* Numbers and units line up. The two rows match the meter name and its
+   subtitle in IconHeading. Each row stands on its own: in shared grid columns,
+   Safari keeps the width of an earlier amount. */
 .usage-amount:has(.usage-liters) {
-  display: grid;
-  grid-template: 22px 16px / auto auto;
-  align-items: baseline;
-  column-gap: 5px;
   line-height: 22px;
 }
 .usage-amount:has(.usage-liters) > * {
-  display: contents;
+  display: flex;
+  align-items: baseline;
+  justify-content: end;
+  column-gap: 5px;
+  height: 22px;
 }
 .usage-amount:has(.usage-liters) > span > * {
   position: relative;
   top: -3px;
 }
-.usage-amount:has(.usage-liters) > * > :last-child {
+/* "L" takes the width of the unit above it and starts at the same place. */
+.usage-liters > span + span {
   text-align: start;
 }
+.usage-liters > span + span::before {
+  content: "m³";
+  display: block;
+  height: 0;
+  font-weight: bold;
+  visibility: hidden;
+}
 .usage-amount .usage-liters {
+  height: 16px;
   font-weight: 400;
   line-height: 16px;
 }

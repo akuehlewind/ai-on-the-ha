@@ -300,3 +300,67 @@ test("the note of a corrected reading appears below it in the list", async ({
   expect(whileEditing.width).toBe(noteBox.width);
   expect(whileEditing.height).toBe(noteBox.height);
 });
+
+for (const view of ["overview", "meter page"])
+  test(`a longer consumption takes the room it needs on the ${view}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const name = `Growing consumption, ${view}`;
+    const { id, path } = await makeMeter(page, name);
+    let amount = "0";
+    await page.route(`**/meters/${id}/usage?*`, (route) =>
+      route.fulfill({
+        json: {
+          amount,
+          buckets: Array.from({ length: 24 }, (_, i) => ({
+            end: Date.parse("2026-12-14T00:00:00Z") / 1000 + i * 3600,
+            amount: i ? "0" : amount,
+          })),
+          first: null,
+          last: null,
+        },
+      }),
+    );
+    await page.goto(view === "overview" ? "/#/overview" : `/#/meters/${id}`);
+    await page.reload();
+    const card = page
+      .locator(".usage-card")
+      .filter(view === "overview" ? { hasText: name } : {});
+    const total = card.locator(".usage-amount");
+    const places = () =>
+      total.evaluate((total) => {
+        const card = total.closest(".usage-card")!.getBoundingClientRect();
+        return [
+          total,
+          ...total.querySelectorAll("span > *, .usage-liters > *"),
+        ].map((part) => {
+          // The text itself, as it can be wider than its box.
+          const text = document.createRange();
+          text.selectNodeContents(part);
+          const { x, y, width, height } = text.getBoundingClientRect();
+          return [x - card.x, y - card.y, width, height].map(Math.round);
+        });
+      });
+    await expect(total).toHaveText("0 m³0 L");
+    // A new reading arrives while the page stays open.
+    amount = "0.4160";
+    await record(page, path, "5");
+    await page.getByTitle("Refresh data").click();
+    await expect(total).toHaveText("0.4160 m³416 L");
+    const updated = await places();
+    await page.reload();
+    await expect(total).toHaveText("0.4160 m³416 L");
+    expect(updated).toEqual(await places());
+
+    // One line, inside the card, with numbers and units of both rows below each other.
+    const [all, number, unit, liters, literUnit] = updated;
+    const end = (box: number[]) => box[0] + box[2];
+    expect(number[3]).toBeLessThan(40);
+    expect(number[0]).toBeGreaterThanOrEqual(all[0]);
+    expect(end(number)).toBeLessThanOrEqual(unit[0]);
+    expect(end(unit)).toBeLessThanOrEqual(end(all));
+    expect(Math.abs(end(number) - end(liters))).toBeLessThanOrEqual(1);
+    expect(unit[0]).toBe(literUnit[0]);
+  });
