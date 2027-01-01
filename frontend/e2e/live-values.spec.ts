@@ -253,3 +253,50 @@ test("a new photo replaces the previous one in the meter settings", async ({
   await expect.poll(() => photo.getAttribute("src")).not.toBe(before);
   expect(await interruptions()).toEqual([]);
 });
+
+test("the note of a corrected reading appears below it in the list", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("/");
+  const { id } = await makeMeter(page, "Noted meter");
+  await page.goto(`/#/meters/${id}`);
+  await page.reload();
+  const rows = page.locator(".reading-history-row");
+  await expect(rows).toHaveCount(2);
+
+  const correct = async (value: string, note: string) => {
+    await page.getByRole("button", { name: "Correct current reading" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Confirmed meter value").fill(value);
+    await dialog.getByLabel("Note (optional)").fill(note);
+    await dialog.getByRole("button", { name: "Save reading" }).click();
+    await expect(dialog).toHaveCount(0);
+  };
+  const note = `Display was dirty <b>\n${"long".repeat(30)}`;
+  await correct("7", note);
+  await correct("8", "");
+
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first().locator(".reading-history-note")).toHaveCount(0);
+  const shown = rows.nth(1).locator(".reading-history-note");
+  await expect(shown).toHaveText(note, { useInnerText: true });
+  const value = rows.nth(1).getByRole("button", { name: "Edit reading 7 m³" });
+  const [noteBox, valueBox, rowBox] = await Promise.all(
+    [shown, value, rows.nth(1)].map(
+      async (part) => (await part.boundingBox())!,
+    ),
+  );
+  expect(noteBox.y).toBeGreaterThanOrEqual(valueBox.y + valueBox.height);
+  expect(noteBox.x).toBeCloseTo(rowBox.x, 0);
+  // The column of the values stays free.
+  expect(noteBox.x + noteBox.width).toBeLessThan(valueBox.x);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(375);
+  await value.click();
+  await expect(page.getByLabel("Reading value")).toBeVisible();
+  const whileEditing = (await shown.boundingBox())!;
+  expect(whileEditing.width).toBe(noteBox.width);
+  expect(whileEditing.height).toBe(noteBox.height);
+});

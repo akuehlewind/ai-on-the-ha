@@ -511,6 +511,7 @@ test("the reading list grows beyond the largest server answer", async ({
           earliest: entry,
           earliest_at: entry.created_at,
           count: 1,
+          notes: [],
         };
       });
       return route.fulfill({ json: { total, items } });
@@ -553,7 +554,7 @@ test("older valid readings load on request and can be edited or deleted", async 
   for (let value = 1; value <= 21; value++) {
     const response = await page.request.post(path, {
       headers,
-      data: { value: String(value), reason: "Test reading" },
+      data: { value: String(value) },
     });
     expect(response.ok()).toBe(true);
   }
@@ -717,6 +718,7 @@ test("repeated readings appear once, the current one with its latest time", asyn
             earliest: items[2],
             earliest_at: items[2].created_at,
             count: 3,
+            notes: [],
           },
           {
             latest: { ...items[0], id: "older-latest", value: "5000" },
@@ -728,12 +730,14 @@ test("repeated readings appear once, the current one with its latest time", asyn
             },
             earliest_at: "2026-12-19T09:00:00Z",
             count: 2,
+            notes: [],
           },
           {
             latest: { ...items[0], id: "single", value: "4000" },
             earliest: { ...items[0], id: "single", value: "4000" },
             earliest_at: items[0].created_at,
             count: 1,
+            notes: [],
           },
         ],
       },

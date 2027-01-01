@@ -1,4 +1,10 @@
-import { useCallback, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { Trash2 } from "lucide-react";
 import { BusyStatus } from "./BusyStatus";
 import { AlertBanner } from "./AlertBanner";
@@ -105,8 +111,19 @@ export function ReadingHistory({
     }
   }
 
+  const longestValue = Math.max(
+    0,
+    ...(data?.items ?? []).map(
+      (group) => `${reading(group.latest.value)} ${unit}`.length,
+    ),
+  );
+
   return (
-    <section className="panel logbook" aria-label={title}>
+    <section
+      className="panel logbook"
+      aria-label={title}
+      style={{ "--longest-value": longestValue } as CSSProperties}
+    >
       <h2>{title}</h2>
       {!data && loadError ? (
         <AlertBanner kind="danger" message={loadError.message} />
@@ -218,6 +235,11 @@ export function ReadingHistory({
                     {reading(entry.value)} {unit}
                   </InlineEditTrigger>
                 )}
+                {group.notes.map((note, position) => (
+                  <p className="reading-history-note" dir="auto" key={position}>
+                    {note}
+                  </p>
+                ))}
               </div>
             );
           })}

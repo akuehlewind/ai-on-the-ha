@@ -578,6 +578,7 @@ class BaselineGroup(BaseModel):
     latest: BaselineOut
     earliest_at: str
     count: int
+    notes: list[str]
 
 
 class BaselineGroupList(BaseModel):
@@ -3127,12 +3128,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 count = store.one(f"SELECT sum(count) AS n FROM ({history_entry + where})", args)[
                     "n"
                 ]
+                # A photo that confirms the value must not hide what was noted about it.
+                notes = store.rows(
+                    f"SELECT reason FROM ({history_entry + where}) "
+                    "WHERE trim(reason)<>'' AND reason NOT IN (:automatic,:initial) "
+                    "ORDER BY created_at DESC,sequence DESC",
+                    {**args, "automatic": readings.AUTOMATIC, "initial": readings.INITIAL},
+                )
                 items.append(
                     {
                         "latest": {**newest, "created_at": newest["last_at"]},
                         "earliest": oldest,
                         "earliest_at": oldest["created_at"],
                         "count": count,
+                        "notes": [note["reason"] for note in notes],
                     }
                 )
             return {"total": heads[0]["total"], "items": items}

@@ -2,6 +2,7 @@ import sqlite3
 
 from fastapi.testclient import TestClient
 
+from backend.app import readings
 from backend.app.main import Settings, create_app
 
 
@@ -55,3 +56,39 @@ def test_equal_readings_keep_latest_across_gaps_and_edits(tmp_path):
         assert [g["latest"]["id"] for g in groups()] == ["4", "3", "2", "1"]
         client.patch(path + "/baseline-events/2", json={"value": "1"}).raise_for_status()
         assert [g["count"] for g in groups()] == [1, 4]
+
+
+def test_notes_stay_with_their_reading_and_internal_texts_stay_hidden(tmp_path):
+    app = create_app(Settings(data_dir=tmp_path, worker_enabled=False, api_token="test"))
+    with TestClient(app, headers={"Authorization": "Bearer test"}) as client:
+        meter = client.post(
+            "/api/v1/setup",
+            json={
+                "name": "Test",
+                "quantity": "water",
+                "device": {"name": "Test", "snapshot_url": None, "board": "esp32cam-ai-thinker"},
+            },
+        ).json()["id"]
+        path = f"/api/v1/meters/{meter}"
+        with sqlite3.connect(tmp_path / "meter.sqlite3") as db:
+            for i, (value, reason) in enumerate(
+                [
+                    ("1", readings.INITIAL),
+                    ("2", readings.AUTOMATIC),
+                    ("2", "First note"),
+                    ("2.0", "Second note"),
+                    ("2", readings.AUTOMATIC),
+                    ("3", "  "),
+                ]
+            ):
+                db.execute(
+                    "INSERT INTO baseline_events VALUES(?,?,?,?,?)",
+                    (str(i), meter, value, reason, f"2025-01-01T12:0{i}:00Z"),
+                )
+
+        groups = client.get(path + "/baseline-history").json()["items"]
+        assert [(g["latest"]["value"], g["notes"]) for g in groups] == [
+            ("3", []),
+            ("2", ["Second note", "First note"]),
+            ("1", []),
+        ]

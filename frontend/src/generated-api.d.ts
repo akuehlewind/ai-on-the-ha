@@ -1158,6 +1158,8 @@ export interface components {
             earliest_at: string;
             /** Count */
             count: number;
+            /** Notes */
+            notes: string[];
         };
         /** BaselineGroupList */
         BaselineGroupList: {

@@ -4903,6 +4903,13 @@
           "count": {
             "type": "integer",
             "title": "Count"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
           }
         },
         "type": "object",
@@ -4910,7 +4917,8 @@
           "earliest",
           "latest",
           "earliest_at",
-          "count"
+          "count",
+          "notes"
         ],
         "title": "BaselineGroup"
       },

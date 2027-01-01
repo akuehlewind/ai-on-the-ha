@@ -207,6 +207,7 @@ async function openFixture(page: Page) {
           earliest: entry,
           earliest_at: entry.created_at,
           count: 1,
+          notes: [],
         };
       }),
       total: 3,
