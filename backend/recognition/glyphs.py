@@ -113,6 +113,20 @@ def _holes(glyph: np.ndarray) -> frozenset[int]:
     return allowed if len(counts) == 1 else frozenset(range(10))
 
 
+def _open_like_six(glyph: np.ndarray, similar: int) -> bool:
+    """Tell a 6 from a 5 or an 8 whose gap or upper area was closed by blur.
+
+    The lower left side of a 6 is as dark as its other strokes, and its upper right side is open.
+    `similar` is the digit with the closest shape. A 5 needs a stricter limit than an 8, because
+    only the lower left side tells it from a 6.
+    """
+    height, width = glyph.shape
+    side = max(1, round(width * 0.35))
+    left = glyph[round(height * 0.6) : round(height * 0.85), :side].max(axis=1).min()
+    right = glyph[round(height * 0.15) : round(height * 0.45), -side:].max(axis=1).min()
+    return bool(left >= (0.7 if similar == 8 else 0.93) and right <= 0.4)
+
+
 def _central_glyph(ink: np.ndarray) -> np.ndarray | None:
     count, labels, stats, centers = cv2.connectedComponentsWithStats((ink > 0.45).astype(np.uint8))
     height, width = ink.shape
@@ -171,11 +185,11 @@ def _match_page(page: np.ndarray) -> tuple[int, float] | None:
     if closest < 0.86:
         return None
     possible = _holes(glyph)
-    digit = next(d for d in order if d in possible)
-    if closest - scores[digit] > 0.03:
+    digit = next((d for d in order if d in possible), order[0])
+    if not possible or closest - scores[digit] > 0.03:
         # Shape and enclosed areas contradict each other.
         return order[0], 0.0
-    if digit == 6 != order[0]:
+    if digit == 6 != order[0] and not _open_like_six(glyph, order[0]):
         # Blur closes the lower half of a 5 and the small upper area of an 8. Both then have the
         # enclosed area of a 6, so the areas alone do not decide.
         return digit, 0.0
