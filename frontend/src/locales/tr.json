@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "Home Assistant ana bilgisayarında ayrılan USB portunu kontrol edin.",
   "USB write completed. Connect the camera to verify its first photo.": "USB üzerinden yazma tamamlandı. İlk fotoğrafı doğrulamak için kamerayı bağlayın.",
   "USB write failed. Check the cable and camera boot mode.": "USB yazımı başarısız oldu. Kablo ve kamera başlatma modunu kontrol edin.",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "Uygulama bu kameranın şu anda hangi Wi-Fi ağını kullandığından emin değil. Yeniden deneyin ve kameranın Wi-Fi bilgilerini girin.",
   "Update stopped during checking. Check the camera before retrying.": "Güncelleme kontrol sırasında durdu. Kamerayı kontrol edip tekrar deneyin.",
   "Update stopped during uploading. Check the camera before retrying.": "Güncelleme yüklenme sırasında durdu. Kamerayı kontrol edip tekrar deneyin.",
   "Update stopped during reconnecting. Check the camera before retrying.": "Güncelleme yeniden bağlantı sırasında durdu. Kamerayı kontrol edip tekrar deneyin.",

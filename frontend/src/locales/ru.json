@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "Проверьте отдельный USB-разъем на устройстве Home Assistant.",
   "USB write completed. Connect the camera to verify its first photo.": "Запись по USB завершена. Подключите камеру и проверьте первый снимок.",
   "USB write failed. Check the cable and camera boot mode.": "Запись по USB не удалась. Проверьте кабель и режим запуска камеры.",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "Приложение не уверено, какую сеть Wi-Fi сейчас использует эта камера. Попробуйте ещё раз и введите данные её Wi-Fi.",
   "Update stopped during checking. Check the camera before retrying.": "Обновление было прервано при проверке. Проверьте камеру перед повторной попыткой.",
   "Update stopped during uploading. Check the camera before retrying.": "Обновление было прервано при загрузке. Проверьте камеру перед повторной попыткой.",
   "Update stopped during reconnecting. Check the camera before retrying.": "Обновление было прервано при переподключении. Проверьте камеру перед повторной попыткой.",

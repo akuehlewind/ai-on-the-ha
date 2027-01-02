@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "Home Assistant میزبان پر کیمرے کے لیے مخصوص USB پورٹ جانچیں۔",
   "USB write completed. Connect the camera to verify its first photo.": "USB کے ذریعے فرم ویئر لکھ دیا گیا ہے۔ پہلی تصویر جانچنے کے لیے کیمرا منسلک کریں۔",
   "USB write failed. Check the cable and camera boot mode.": "USB لکھنے میں ناکام ہوگیا۔ کیبل اور کیمرے کی باری کی چیک کریں۔",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "ایپ کو یقین نہیں کہ یہ کیمرہ اب کون سا Wi-Fi استعمال کر رہا ہے۔ دوبارہ کوشش کریں اور اس کی Wi-Fi تفصیلات درج کریں۔",
   "Update stopped during checking. Check the camera before retrying.": "اپگریڈنگ کے دوران رک گیا۔ کیمرے کی چیک کریں تاکہ دوبارہ کوشش کی جا سکے۔",
   "Update stopped during uploading. Check the camera before retrying.": "اپگریڈنگ کے دوران اپ لوڈ ہو گیا۔ کیمرے کی چیک کریں تاکہ دوبارہ کوشش کی جا سکے۔",
   "Update stopped during reconnecting. Check the camera before retrying.": "اپگریڈنگ کے دوران ریکنیکشن ہو گیا۔ کیمرے کی چیک کریں تاکہ دوبارہ کوشش کی جا سکے۔",

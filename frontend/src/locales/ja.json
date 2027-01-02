@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "Home Assistantホストの専用USBポートを確認してください。",
   "USB write completed. Connect the camera to verify its first photo.": "USB書き込みが完了しました。カメラに接続して最初の写真を確認してください。",
   "USB write failed. Check the cable and camera boot mode.": "USB書き込みに失敗しました。ケーブルやカメラの起動モードを確認してください。",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "このカメラが現在どの Wi-Fi を使っているか確認できません。もう一度試して、カメラの Wi-Fi 情報を入力してください。",
   "Update stopped during checking. Check the camera before retrying.": "更新がチェック中に停止しました。カメラを確認の上、再試行してください。",
   "Update stopped during uploading. Check the camera before retrying.": "更新がアップロード中に停止しました。カメラを確認の上、再試行してください。",
   "Update stopped during reconnecting. Check the camera before retrying.": "再接続中に更新が停止しました。カメラを確認の上、再試行してください。",

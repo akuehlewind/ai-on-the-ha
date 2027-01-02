@@ -75,6 +75,8 @@ export const deFirmware: Record<string, string> = {
     "USB-Installation abgeschlossen. Verbinde die Kamera, um das erste Foto zu prüfen.",
   "USB write failed. Check the cable and camera boot mode.":
     "USB-Installation fehlgeschlagen. Prüfe Kabel und Startmodus der Kamera.",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.":
+    "Die App weiß nicht sicher, welches WLAN diese Kamera jetzt verwendet. Versuche es noch einmal und gib ihre WLAN-Daten ein.",
   "Update stopped during checking. Check the camera before retrying.":
     "Update bei der Prüfung abgebrochen. Prüfe die Kamera vor dem nächsten Versuch.",
   "Update stopped during uploading. Check the camera before retrying.":

@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "Kontrollera den avsedda USB-porten på Home Assistant-värden.",
   "USB write completed. Connect the camera to verify its first photo.": "Skrivningen via USB är klar. Anslut kameran för att kontrollera den första bilden.",
   "USB write failed. Check the cable and camera boot mode.": "Skrivningen via USB misslyckades. Kontrollera kabeln och kamerans startläge.",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "Appen är inte säker på vilket Wi-Fi kameran använder nu. Försök igen och ange dess Wi-Fi-uppgifter.",
   "Update stopped during checking. Check the camera before retrying.": "Uppdateringen avbröts under kontrollen. Kontrollera kameran före nästa försök.",
   "Update stopped during uploading. Check the camera before retrying.": "Uppdateringen avbröts under överföringen. Kontrollera kameran före nästa försök.",
   "Update stopped during reconnecting. Check the camera before retrying.": "Uppdateringen avbröts vid återanslutningen. Kontrollera kameran före nästa försök.",

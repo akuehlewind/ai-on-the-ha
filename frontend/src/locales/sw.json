@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "Kagua tundu maalumu la USB kwenye kompyuta inayoendesha Home Assistant.",
   "USB write completed. Connect the camera to verify its first photo.": "Uandishi kupitia USB umekamilika. Unganisha kamera ili uthibitishe picha yake ya kwanza.",
   "USB write failed. Check the cable and camera boot mode.": "Uandishi kupitia USB umeshindikana. Kagua kebo na hali ya kuanzisha kamera.",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "Programu haina uhakika kamera hii inatumia Wi-Fi gani sasa. Jaribu tena na uweke maelezo yake ya Wi-Fi.",
   "Update stopped during checking. Check the camera before retrying.": "Sasisho lilisimama wakati wa ukaguzi. Kagua kamera kabla ya kujaribu tena.",
   "Update stopped during uploading. Check the camera before retrying.": "Sasisho lilisimama wakati wa kupakia. Kagua kamera kabla ya kujaribu tena.",
   "Update stopped during reconnecting. Check the camera before retrying.": "Sasisho lilisimama wakati wa kuunganisha tena. Kagua kamera kabla ya kujaribu tena.",

@@ -28,6 +28,7 @@ from .imaging import MAX_IMAGE_BYTES
 PORT = 6053
 CAMERA_TIMEOUT = 98.0
 IDENTITY_TIMEOUT = 10.0
+NETWORK_REPORT_TIMEOUT = 10.0
 LIGHT_CAPTURE_WINDOW = 4.8
 LIGHT_SETTLE_TIME = 0.6
 PHOTO_TRANSFER_TIMEOUT = 90.0
@@ -250,6 +251,43 @@ async def probe(host: str, key: str, expected_name: str) -> str:
     try:
         info = await _camera_info(client, expected_name, timeout=IDENTITY_TIMEOUT)
         return info.mac_address
+    finally:
+        with suppress(Exception):
+            await client.disconnect(force=True)
+
+
+@dataclass(frozen=True)
+class CameraNetwork:
+    ssid: str | None
+    built: datetime | None
+
+
+async def network(host: str, key: str, expected_name: str) -> CameraNetwork:
+    """Ask for the Wi-Fi name and the build time. All firmware lists its Wi-Fi in the log."""
+    from aioesphomeapi import APIClient, LogLevel
+
+    client = APIClient(host, PORT, noise_psk=key, client_info="ai-on-the-ha", provide_time=False)
+    found: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+
+    def on_log(message: Any) -> None:
+        text = re.sub(rb"\x1b\[[0-9;]*m", b"", bytes(message.message)).decode(errors="replace")
+        # The fallback network of the camera is listed as "AP SSID".
+        match = re.search(r"^(?:\[[^\n]*\]:)?\s*SSID: '(.*)'\s*$", text, re.MULTILINE)
+        if match and not found.done():
+            found.set_result(match[1])
+
+    try:
+        info = await _camera_info(client, expected_name, timeout=IDENTITY_TIMEOUT)
+        try:
+            built = datetime.strptime(info.compilation_time, "%Y-%m-%d %H:%M:%S %z")
+        except ValueError:
+            built = None
+        client.subscribe_logs(on_log, log_level=LogLevel.LOG_LEVEL_CONFIG, dump_config=True)
+        try:
+            ssid = await asyncio.wait_for(found, NETWORK_REPORT_TIMEOUT)
+        except TimeoutError:
+            ssid = None
+        return CameraNetwork(ssid or None, built)
     finally:
         with suppress(Exception):
             await client.disconnect(force=True)

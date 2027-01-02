@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "Ελέγξτε την αποκλειστική θύρα USB στον υπολογιστή όπου εκτελείται το Home Assistant.",
   "USB write completed. Connect the camera to verify its first photo.": "Η εγγραφή μέσω USB ολοκληρώθηκε. Συνδέστε την κάμερα για να ελέγξετε την πρώτη φωτογραφία της.",
   "USB write failed. Check the cable and camera boot mode.": "Η εγγραφή μέσω USB απέτυχε. Ελέγξτε το καλώδιο και τη λειτουργία εκκίνησης της κάμερας.",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "Η εφαρμογή δεν είναι βέβαιη ποιο Wi-Fi χρησιμοποιεί τώρα αυτή η κάμερα. Δοκιμάστε ξανά και εισαγάγετε τα στοιχεία Wi-Fi της.",
   "Update stopped during checking. Check the camera before retrying.": "Η ενημέρωση σταμάτησε κατά τον έλεγχο. Ελέγξτε την κάμερα πριν δοκιμάσετε ξανά.",
   "Update stopped during uploading. Check the camera before retrying.": "Η ενημέρωση σταμάτησε κατά τη μεταφόρτωση. Ελέγξτε την κάμερα πριν δοκιμάσετε ξανά.",
   "Update stopped during reconnecting. Check the camera before retrying.": "Η ενημέρωση σταμάτησε κατά την επανασύνδεση. Ελέγξτε την κάμερα πριν δοκιμάσετε ξανά.",

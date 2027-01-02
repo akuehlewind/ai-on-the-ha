@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "Home Assistant হোস্টের স্থানীয় USB পোর্টটি চেক করুন।",
   "USB write completed. Connect the camera to verify its first photo.": "USB লেখা সম্পন্ন। ক্যামেরা যোগ করুন এবং প্রথম ছবি দেখার জন্য যাচাই করুন।",
   "USB write failed. Check the cable and camera boot mode.": "USB লেখা ব্যর্থ। কেবল এবং ক্যামেরার শুরুতার মোড চেক করুন।",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "এই ক্যামেরা এখন কোন Wi-Fi ব্যবহার করছে তা অ্যাপটি নিশ্চিত নয়। আবার চেষ্টা করুন এবং এর Wi-Fi তথ্য লিখুন।",
   "Update stopped during checking. Check the camera before retrying.": "অপরিবর্তন চেকের সময় বন্ধ হয়েছে। ক্যামেরা চেক করে আবার চেষ্টা করুন।",
   "Update stopped during uploading. Check the camera before retrying.": "অপরিবর্তন আপলোডের সময় বন্ধ হয়েছে। ক্যামেরা চেক করে আবার চেষ্টা করুন।",
   "Update stopped during reconnecting. Check the camera before retrying.": "অপরিবর্তন রিকনেক্টের সময় বন্ধ হয়েছে। ক্যামেরা চেক করে আবার চেষ্টা করুন।",

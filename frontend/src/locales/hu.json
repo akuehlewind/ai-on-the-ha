@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "Ellenőrizze az erre a célra kijelölt USB-portot a Home Assistantot futtató gépen.",
   "USB write completed. Connect the camera to verify its first photo.": "Az USB-s írás befejeződött. Csatlakoztassa a kamerát az első fénykép ellenőrzéséhez.",
   "USB write failed. Check the cable and camera boot mode.": "Az USB-s írás nem sikerült. Ellenőrizze a kábelt és a kamera indítási módját.",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "Az alkalmazás nem biztos abban, hogy ez a kamera most melyik Wi-Fi-t használja. Próbálja újra, és adja meg a Wi-Fi-adatait.",
   "Update stopped during checking. Check the camera before retrying.": "A frissítés az ellenőrzés során leállt. Újabb próbálkozás előtt ellenőrizze a kamerát.",
   "Update stopped during uploading. Check the camera before retrying.": "A frissítés a feltöltés során leállt. Újabb próbálkozás előtt ellenőrizze a kamerát.",
   "Update stopped during reconnecting. Check the camera before retrying.": "A frissítés az újracsatlakozás során leállt. Újabb próbálkozás előtt ellenőrizze a kamerát.",

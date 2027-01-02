@@ -36,6 +36,10 @@ _OUTDATED_ESPHOME = re.compile(
 )
 
 
+class UncertainNetwork(RuntimeError):
+    """The saved Wi-Fi may not be the one the camera uses."""
+
+
 class OutdatedESPHome(RuntimeError):
     """The compiler rejected this firmware's declared minimum version."""
 
@@ -318,6 +322,12 @@ class Builds:
                 )
             )
             asyncio.get_running_loop().call_later(1800, self.expire, ident, current.build_id)
+        except UncertainNetwork:
+            phase(
+                "failed",
+                "The app is not sure which Wi-Fi this camera uses now. "
+                "Try again and enter its Wi-Fi details.",
+            )
         except OutdatedESPHome:
             phase(
                 "failed",

@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "Suriin ang nakalaang USB port sa host ng Home Assistant.",
   "USB write completed. Connect the camera to verify its first photo.": "Natapos ang pagsusulat sa USB. Ikonekta ang kamera para masuri ang unang larawan nito.",
   "USB write failed. Check the cable and camera boot mode.": "Nabigo ang pagsusulat sa USB. Suriin ang cable at boot mode ng kamera.",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "Hindi tiyak ng app kung aling Wi-Fi ang ginagamit ngayon ng camera na ito. Subukan muli at ilagay ang mga detalye ng Wi-Fi nito.",
   "Update stopped during checking. Check the camera before retrying.": "Huminto ang pag-update habang sinusuri ang kamera. Suriin ito bago subukan muli.",
   "Update stopped during uploading. Check the camera before retrying.": "Huminto ang pag-update habang ina-upload ang firmware. Suriin ang kamera bago subukan muli.",
   "Update stopped during reconnecting. Check the camera before retrying.": "Huminto ang pag-update habang muling kumokonekta ang kamera. Suriin ito bago subukan muli.",

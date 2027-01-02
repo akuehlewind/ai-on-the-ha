@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "Verifică portul USB dedicat de pe sistemul care rulează Home Assistant.",
   "USB write completed. Connect the camera to verify its first photo.": "Scrierea prin USB s-a încheiat. Conectează camera pentru a verifica prima fotografie.",
   "USB write failed. Check the cable and camera boot mode.": "Scrierea USB a eșuat. Verifică cablul și modul de pornire al camerei.",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "Aplicația nu știe sigur ce rețea Wi-Fi folosește acum această cameră. Încercați din nou și introduceți datele ei Wi-Fi.",
   "Update stopped during checking. Check the camera before retrying.": "Actualizarea a fost oprită în timpul verificării. Verifică camera înainte de a începe din nou.",
   "Update stopped during uploading. Check the camera before retrying.": "Actualizarea a fost oprită în timpul încărcării. Verifică camera înainte de a începe din nou.",
   "Update stopped during reconnecting. Check the camera before retrying.": "Actualizarea a fost oprită în timpul reconectării. Verifică camera înainte de a începe din nou.",

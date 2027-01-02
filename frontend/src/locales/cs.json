@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "Zkontrolujte vyhrazený port USB na hostiteli Home Assistant.",
   "USB write completed. Connect the camera to verify its first photo.": "Zápis přes USB byl dokončen. Připojte kameru a ověřte její první snímek.",
   "USB write failed. Check the cable and camera boot mode.": "Zápis přes USB se nezdařil. Zkontrolujte kabel a režim spuštění kamery.",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "Aplikace si není jistá, kterou síť Wi-Fi tato kamera nyní používá. Zkuste to znovu a zadejte její údaje k Wi-Fi.",
   "Update stopped during checking. Check the camera before retrying.": "Aktualizace se zastavila během kontroly. Před dalším pokusem zkontrolujte kameru.",
   "Update stopped during uploading. Check the camera before retrying.": "Aktualizace se zastavila během nahrávání. Před dalším pokusem zkontrolujte kameru.",
   "Update stopped during reconnecting. Check the camera before retrying.": "Aktualizace se zastavila při opětovném připojování. Před dalším pokusem zkontrolujte kameru.",

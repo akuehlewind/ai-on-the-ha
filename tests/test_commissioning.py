@@ -3,6 +3,7 @@ import io
 import json
 import sqlite3
 import time
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
@@ -571,8 +572,6 @@ def test_ninja_build_uses_reported_steps():
 
 
 def test_scheduled_upgrade_and_capture_settings(tmp_path, monkeypatch):
-    from datetime import UTC, datetime
-
     from backend.app import api
     from backend.app.builds import FIRMWARE_VERSION
     from backend.app.imaging import encode_jpeg
@@ -610,6 +609,8 @@ def test_scheduled_upgrade_and_capture_settings(tmp_path, monkeypatch):
 
     monkeypatch.setattr(native_camera, "probe", AsyncMock(return_value="abc"))
     monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    report = native_camera.CameraNetwork("test", datetime.now(UTC))
+    monkeypatch.setattr(native_camera, "network", AsyncMock(return_value=report))
     monkeypatch.setattr(Builds, "execute", execute)
     app = create_app(settings)
     app.state.builds.cli = "mock"
@@ -671,8 +672,6 @@ def test_scheduled_upgrade_and_capture_settings(tmp_path, monkeypatch):
 
 
 def test_shared_update_settings_control_scheduler(tmp_path, monkeypatch):
-    from datetime import UTC, datetime
-
     from backend.app import api
     from backend.app.builds import FIRMWARE_VERSION
     from backend.app.imaging import encode_jpeg
@@ -697,6 +696,8 @@ def test_shared_update_settings_control_scheduler(tmp_path, monkeypatch):
 
     monkeypatch.setattr(native_camera, "probe", AsyncMock(return_value="abc"))
     monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    report = native_camera.CameraNetwork("new-name", None)
+    monkeypatch.setattr(native_camera, "network", AsyncMock(return_value=report))
     monkeypatch.setattr(Builds, "execute", execute)
     settings = Settings(
         data_dir=tmp_path, api_token="secret", local_camera=True, worker_enabled=False
@@ -868,8 +869,9 @@ def test_update_settings_migrate_existing_preferences(tmp_path, conflicting):
         assert response == {
             "time": "01:00",
             "zone": "Europe/Berlin",
-            "saved": not conflicting,
-            "ssid": None if conflicting else "Hall",
+            # The cameras have to confirm their network first.
+            "saved": False,
+            "ssid": None,
             "legacy_saved": 2,
         }
         assert client.get(first + "/updates").json()["enabled"]
@@ -974,9 +976,17 @@ def wifi_cameras(tmp_path, monkeypatch):
     def snapshot(host, *args, **kwargs):
         return native_camera.CameraFrame(image, "0.1.0-alpha.1", host)
 
-    monkeypatch.setattr(native_camera, "probe", AsyncMock(return_value="abc"))
+    monkeypatch.setattr(native_camera, "probe", AsyncMock(side_effect=lambda host, *args: host))
     monkeypatch.setattr(native_camera, "snapshot", snapshot)
     monkeypatch.setattr(Builds, "execute", execute)
+
+    # What each camera reports about its Wi-Fi.
+    reports = {}
+
+    async def network(host, *args):
+        return reports[host]
+
+    monkeypatch.setattr(native_camera, "network", network)
 
     def start(worker_enabled=False):
         app = create_app(
@@ -997,15 +1007,17 @@ def wifi_cameras(tmp_path, monkeypatch):
         client.post(device + "/firmware" + query, json=network).raise_for_status()
         assert wait_for(client, device + "/firmware", {"ready", "failed"})["state"] == "ready"
         if address:
+            reports[address] = native_camera.CameraNetwork(ssid, datetime.now(UTC))
             client.put(device + "/connection", json={"host": address}).raise_for_status()
         return device
 
     def updated_with(client, device):
         built.clear()
         client.post(device + "/firmware/update").raise_for_status()
-        wait_for(client, device + "/firmware", {"failed"})
-        return built[0]
+        status = wait_for(client, device + "/firmware", {"failed"})
+        return built[0] if built else status["message"]
 
+    start.reports = reports
     return start, add, updated_with
 
 
@@ -1053,7 +1065,9 @@ def test_every_camera_keeps_its_own_network(wifi_cameras):
         client.put("/api/v1/update-settings", json={"network": network}).raise_for_status()
         assert not automatic(client, unknown)
         assert client.put(unknown + "/updates", json={"enabled": True}).json()["enabled"]
-        assert updated_with(client, unknown) == "Home"
+        # The camera reports that it is still in its own network.
+        assert "not sure which Wi-Fi" in updated_with(client, unknown)
+        assert not automatic(client, unknown)
         assert updated_with(client, other) == "Garage"
 
 
@@ -1078,7 +1092,8 @@ def test_usb_installation_with_another_network_replaces_the_old_one(wifi_cameras
             json={"ssid": "Moved", "password": "test-password"},
         ).raise_for_status()
         wait_for(client, camera + "/firmware", {"ready"})
-        # The firmware may or may not be installed by now. Both networks could be wrong.
+        start.reports["192.168.10.4"] = native_camera.CameraNetwork("Moved", datetime.now(UTC))
+        # The app cannot know yet whether the firmware was installed.
         assert not automatic(client, camera)
         assert client.post(camera + "/firmware/update").status_code == 409
         client.put(camera + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
@@ -1122,8 +1137,6 @@ def test_wireless_update_with_an_entered_network(wifi_cameras, monkeypatch, reme
 
 
 def test_cameras_in_different_networks_update_by_themselves(wifi_cameras, monkeypatch):
-    from datetime import UTC, datetime
-
     from backend.app import api
 
     start, add, _ = wifi_cameras
@@ -1153,43 +1166,90 @@ def test_cameras_in_different_networks_update_by_themselves(wifi_cameras, monkey
         assert not automatic(client, unknown)
 
 
+def earlier_version(tmp_path, manual=()):
+    """Cameras kept their network, but nobody knew whether it was still the right one."""
+    with sqlite3.connect(tmp_path / "meter.sqlite3") as db:
+        db.execute("DROP TABLE camera_networks")
+        db.execute("DROP TABLE automatic_updates_off")
+        db.execute("UPDATE update_settings SET network_migrated=1")
+        for device in manual:
+            db.execute(
+                "INSERT INTO update_plans(device_id,zone) VALUES(?,'UTC')",
+                [device.split("/")[-1]],
+            )
+
+
+def wait_until(condition, seconds=8):
+    end = time.monotonic() + seconds
+    while not condition() and time.monotonic() < end:
+        time.sleep(0.05)
+    return condition()
+
+
 def test_settings_of_an_earlier_version_are_taken_over(wifi_cameras, tmp_path):
     start, add, updated_with = wifi_cameras
     with start() as client:
         camera = add(client, "Home", "192.168.10.4")
         off = add(client, "Home", "192.168.10.5")
-        unknown = add(client, "Garden", "192.168.10.6", remember=False)
         add(client, "Typo", None)
-    # Earlier versions kept the network with the camera and left Settings empty.
     (tmp_path / "device-keys" / "shared-updates.wifi").unlink()
-    with sqlite3.connect(tmp_path / "meter.sqlite3") as db:
-        db.execute("DROP TABLE camera_networks")
-        db.execute("DROP TABLE automatic_updates_off")
-        db.execute("UPDATE update_settings SET network_migrated=1")
-        db.execute("INSERT INTO update_plans(device_id,zone) VALUES(?,'UTC')", [off.split("/")[-1]])
+    earlier_version(tmp_path, manual=[off])
     with start() as client:
+        assert wait_until(lambda: automatic(client, camera))
         assert shared_wifi(client) == "Home"
-        assert automatic(client, camera) and updated_with(client, camera) == "Home"
+        assert updated_with(client, camera) == "Home"
         assert not automatic(client, off)
-        assert not client.get(unknown + "/updates").json()["saved"]
         client.put("/api/v1/update-settings", json={"forget": True}).raise_for_status()
         assert not automatic(client, camera)
     with start() as client:
         assert shared_wifi(client) is None
 
 
-def test_old_network_of_a_camera_does_not_replace_the_shared_one(wifi_cameras, tmp_path):
+@pytest.mark.parametrize("ssid,days", [("Moved", 0), ("Home", 3), (None, 0)])
+def test_camera_moved_with_an_earlier_version_is_not_updated_by_itself(
+    wifi_cameras, tmp_path, ssid, days
+):
+    """Another name, a later USB installation or no report leaves the network uncertain."""
+    start, add, updated_with = wifi_cameras
+    with start() as client:
+        camera = add(client, "Home", "192.168.10.4")
+    (tmp_path / "device-keys" / "shared-updates.wifi").unlink()
+    earlier_version(tmp_path)
+    built = datetime.now(UTC) + timedelta(days=days)
+    start.reports["192.168.10.4"] = native_camera.CameraNetwork(ssid, built)
+    with start() as client:
+        assert wait_until(
+            lambda: "online" in client.get("/api/v1/devices/reachability").json().values()
+        )
+        assert not automatic(client, camera) and shared_wifi(client) is None
+        assert "not sure which Wi-Fi" in updated_with(client, camera)
+        # The next attempt asks for the details.
+        assert not client.get(camera + "/updates").json()["saved"]
+
+
+def test_connected_camera_confirms_the_network_of_another_one(wifi_cameras, tmp_path):
     start, add, updated_with = wifi_cameras
     with start() as client:
         add(client, "Home", "192.168.10.4")
-        camera = add(client, "Old", "192.168.10.5")
-    # Earlier versions updated every camera with the network from Settings.
-    with sqlite3.connect(tmp_path / "meter.sqlite3") as db:
-        db.execute("DROP TABLE camera_networks")
-        db.execute("UPDATE update_settings SET network_migrated=1")
+        not_saved = add(client, "Home", "192.168.10.5", remember=False)
+        elsewhere = add(client, "Garden", "192.168.10.6", remember=False)
+    earlier_version(tmp_path)
+    (tmp_path / "device-keys" / (not_saved.split("/")[-1] + ".wifi")).unlink()
     with start() as client:
+        # Cameras are checked side by side. A later round uses what the first one confirmed.
+        assert client.get("/api/v1/update-settings").json()["saved"]
+        assert "not sure" in updated_with(client, elsewhere)
+        assert updated_with(client, not_saved) == "Home"
+
+
+def test_known_network_is_checked_again_before_an_update(wifi_cameras):
+    start, add, updated_with = wifi_cameras
+    with start() as client:
+        camera = add(client, "Home", "192.168.10.4")
+        # Some other tool gave the camera new firmware.
+        start.reports["192.168.10.4"] = native_camera.CameraNetwork("Moved", None)
+        assert "not sure which Wi-Fi" in updated_with(client, camera)
         assert not automatic(client, camera)
-        assert updated_with(client, camera) == "Home"
 
 
 def test_supervisor_mqtt_is_optional_and_respects_explicit_broker(monkeypatch):

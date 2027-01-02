@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "Home Assistant होस्ट पर कैमरे के लिए तय USB पोर्ट जाँचें।",
   "USB write completed. Connect the camera to verify its first photo.": "USB लिखावट पूरा हुआ। कैमरा को जोड़कर इसकी पहली तस्वीर की जाँच करें।",
   "USB write failed. Check the cable and camera boot mode.": "USB लिखावट विफल हुआ। केबल और कैमरा बूट मोड की जाँच करें।",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "ऐप को पक्का नहीं पता कि यह कैमरा अभी कौन सा Wi-Fi इस्तेमाल कर रहा है। फिर से कोशिश करें और इसका Wi-Fi विवरण दर्ज करें।",
   "Update stopped during checking. Check the camera before retrying.": "अपडेट जांच के दौरान रुक गया। कैमरा की जांच करें और फिर अपनाएं।",
   "Update stopped during uploading. Check the camera before retrying.": "अपडेट अपलोड के दौरान रुक गया। कैमरा की जांच करें और फिर अपनाएं।",
   "Update stopped during reconnecting. Check the camera before retrying.": "अपडेट रीकनेक्स के दौरान रुक गया। कैमरा की जांच करें और फिर अपनाएं।",

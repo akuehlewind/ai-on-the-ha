@@ -45,7 +45,15 @@ from firmware.generator import BOARD_PROFILES
 
 from . import camera_networks, diagnostics, native_camera, readings, retention, virtual_cameras
 from .analysis_store import AnalysisError, AnalysisStore, reading_limit
-from .builds import FIRMWARE_VERSION, Builds, BuildStatus, Network, hostname, newer_than
+from .builds import (
+    FIRMWARE_VERSION,
+    Builds,
+    BuildStatus,
+    Network,
+    UncertainNetwork,
+    hostname,
+    newer_than,
+)
 from .config import Settings
 from .firmware_entities import CameraFirmware, FirmwareEntities
 from .flow import Flow, current_flow, measurable
@@ -83,6 +91,9 @@ APP_VERSION = (
 logger = logging.getLogger(__name__)
 CAMERA_REACHABILITY_INTERVAL = 15.0
 CAMERA_REACHABILITY_TIMEOUT = 15.0
+NETWORK_CHECK_INTERVAL = 3600.0
+# Building starts right after the Wi-Fi details were saved.
+SAME_BUILD = timedelta(minutes=30)
 CAMERA_COLLECTION_INTERVAL = 15.0
 # Covers a slow photo, the next poll and the transfer.
 PHOTO_OVERDUE_GRACE = timedelta(seconds=90)
@@ -729,29 +740,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return bool((chosen or network_known(device_id)) and update_network(device_id))
 
-    def share_network(network: Network) -> None:
-        """Offer a working network in Settings. Cameras in other networks do not get it."""
-        for device in store.rows("SELECT id FROM devices"):
-            if network_known(device["id"]) is None and saved_network(device["id"]) != network:
-                remember_network(device["id"], None)
-        credentials.write(SHARED_NETWORK, network)
+    def confirm_network(device_id: str, seen: native_camera.CameraNetwork) -> None:
+        """Earlier versions did not notice when a camera got another network over USB."""
+        if not seen.ssid or network_known(device_id) is not None:
+            return
+        network = saved_network(device_id)
+        if network:
+            # The network was saved right before the firmware was built. Firmware from another
+            # time can contain another password.
+            saved_at = datetime.fromtimestamp(credentials.path(device_id).stat().st_mtime, UTC)
+            same_build = seen.built and timedelta(minutes=-1) < seen.built - saved_at < SAME_BUILD
+            if not same_build or network.ssid != seen.ssid:
+                network = None
+        if not network:
+            # Another camera proves the password of its network.
+            others = [
+                other
+                for ident, other in individual_networks()
+                if network_known(ident) and native_host(ident) and other.ssid == seen.ssid
+            ]
+            if others and all(other == others[0] for other in others):
+                network = others[0]
+        if network:
+            remember_network(device_id, network)
+            if not shared_network():
+                credentials.write(SHARED_NETWORK, network)
 
     if store.one("SELECT network_migrated AS n FROM update_settings")["n"] < 2:
-        # Until now, updates used the shared network first and were off by default.
-        for device_id, network in list(individual_networks()):
-            if shared_network() in (None, network):
-                remember_network(device_id, network)
+        # Until now, automatic updates were off unless someone turned them on.
         store.execute(
             "INSERT OR IGNORE INTO automatic_updates_off "
             "SELECT device_id FROM update_plans WHERE time IS NULL"
         )
         store.execute("UPDATE update_settings SET network_migrated=2")
-    if not shared_network():
-        # Only a connected camera proves that the name and the password are right.
-        paired = {row["device_id"] for row in store.rows("SELECT device_id FROM native_cameras")}
-        networks = [network for ident, network in individual_networks() if ident in paired]
-        if networks and all(network == networks[0] for network in networks):
-            share_network(networks[0])
     # Networks of firmware built for USB. The camera has them once it is connected again.
     usb_networks: dict[str, Network | None] = {}
 
@@ -1482,7 +1503,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 remember_network(device_id, usb_networks.pop(device_id))
             # The camera is online, so the network saved during its setup works.
             if not shared_network() and (network := saved_network(device_id)):
-                share_network(network)
+                credentials.write(SHARED_NETWORK, network)
         notify_capture_config()
         return data, image, frame.version
 
@@ -1776,7 +1797,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return await update_info(device_id)
 
-    def launch_update(device_id, network, day=None, remember=False):
+    def launch_update(device_id, body, day=None, remember=False):
         device = item("devices", device_id, "Device")
         host = native_host(device_id)
         if device["board"] not in BOARD_PROFILES or not can_update(host):
@@ -1784,14 +1805,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         identity = store.one("SELECT version FROM native_cameras WHERE device_id=?", (device_id,))
         if not identity or not newer_than(identity["version"]):
             raise HTTPException(409, "Wireless update unavailable for this camera.")
-        remember = remember or network is None
-        network = network or update_network(device_id)
+        remember = remember or body is None
+        network = body or update_network(device_id)
         if network is None:
             raise HTTPException(409, "Save Wi-Fi details before scheduling updates.")
         unchanged = network_known(device_id) and saved_network(device_id) == network
 
+        entered = body is not None
+
         def probe():
-            return camera_image(device_id, host, verifying=True)[2]
+            version = camera_image(device_id, host, verifying=True)[2]
+            if newer_than(version) and not entered:
+                check_network()
+            return version
+
+        def check_network():
+            """A camera that was moved over USB must not get its old network back."""
+            with camera_for_photo(device_id):
+                key = builds.identity(device_id)["api_encryption_key"]
+                seen = asyncio.run(native_camera.network(host, key, hostname(device_id)))
+            confirm_network(device_id, seen)
+            if network_known(device_id) and saved_network(device_id) == network:
+                certain = seen.ssid in (None, network.ssid)
+            else:
+                certain = seen.ssid == network.ssid and network == shared_network()
+            if not certain:
+                remember_network(device_id, None)
+                raise UncertainNetwork
 
         try:
             status = builds.start(device, network, (host, probe))
@@ -1811,7 +1851,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if task.cancelled():
                 return
             result = "succeeded" if builds.status(device_id).state == "succeeded" else "failed"
-            if result == "succeeded" and not unchanged:
+            if result == "succeeded":
                 usb_networks.pop(device_id, None)
                 remember_network(device_id, network if remember else None)
             store.execute("UPDATE update_plans SET result=? WHERE device_id=?", (result, device_id))
@@ -2185,6 +2225,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             (virtual_cameras.BOARD,),
         )
 
+    # Cameras from earlier versions whose network could not be confirmed, with the next attempt.
+    network_checks: dict[str, float] = {}
+
+    async def look_for_network(row: dict) -> None:
+        device_id = row["id"]
+        if (
+            not row["host"]
+            or network_known(device_id) is not None
+            or monotonic() < network_checks.get(device_id, 0)
+        ):
+            return
+        key = builds.identity(device_id)["api_encryption_key"]
+        try:
+            seen = await native_camera.network(row["host"], key, hostname(device_id))
+        except native_camera.CameraError:
+            return
+        confirm_network(device_id, seen)
+        network_checks[device_id] = monotonic() + NETWORK_CHECK_INTERVAL
+
     async def refresh_camera_reachability(row: dict) -> None:
         async with probe_slots:
             # Skip checks during a camera operation and retain the previous observation.
@@ -2193,6 +2252,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return
             try:
                 status = await camera_reachability(row)
+                if status == "online":
+                    await look_for_network(row)
             except TimeoutError:
                 status = "unknown"
             except Exception:

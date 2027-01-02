@@ -75,6 +75,43 @@ def install_fake(monkeypatch, *, device_name="camera-node", version="0.1.0-alpha
     return instances
 
 
+@pytest.mark.parametrize(
+    "lines,ssid",
+    [
+        (["\x1b[0;35m[C][wifi:1473]:   SSID: \x1b[8m'Home'\x1b[28m\n  BSSID: 1\x1b[0m"], "Home"),
+        (["[C][wifi:1404]:   SSID: \x1b[5m'It's: a 'Café''\x1b[6m\n"], "It's: a 'Café'"),
+        (["[C][wifi:1139]: Setting up AP:\n  AP SSID: 'camera-fallback'"], None),
+        (["[C][wifi:1473]:   SSID: ''"], None),
+        ([], None),
+    ],
+)
+def test_network_reads_the_wifi_name_and_build_time(monkeypatch, lines, ssid):
+    import asyncio
+    from datetime import UTC, datetime
+
+    clients = install_fake(monkeypatch)
+    sys.modules["aioesphomeapi"].LogLevel = types.SimpleNamespace(LOG_LEVEL_CONFIG=4)
+    monkeypatch.setattr(native_camera, "NETWORK_REPORT_TIMEOUT", 0.01)
+    info = FakeClient.device_info
+
+    async def device_info(self):
+        result = await info(self)
+        result.compilation_time = "2026-12-13 04:00:00 +0200" if ssid else "unknown"
+        return result
+
+    def subscribe_logs(self, callback, *, log_level, dump_config):
+        assert log_level == 4 and dump_config
+        for line in lines:
+            callback(types.SimpleNamespace(message=line.encode()))
+
+    monkeypatch.setattr(FakeClient, "device_info", device_info)
+    monkeypatch.setattr(FakeClient, "subscribe_logs", subscribe_logs, raising=False)
+    seen = asyncio.run(native_camera.network("192.0.2.10", KEY, "camera-node"))
+    assert seen.ssid == ssid
+    assert seen.built == (datetime(2026, 12, 13, 2, tzinfo=UTC) if ssid else None)
+    assert clients[0].disconnected
+
+
 def test_snapshot_requests_one_image_and_disconnects(monkeypatch):
     clients = install_fake(monkeypatch)
     assert native_camera.snapshot("192.0.2.10", KEY, "camera-node").jpeg == b"jpeg data"

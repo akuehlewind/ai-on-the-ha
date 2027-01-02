@@ -188,6 +188,7 @@
   "Check the dedicated USB port on the Home Assistant host.": "ตรวจสอบพอร์ต USB ที่เฉพาะสำหรับการใช้งานบนโฮสต์ Home Assistant",
   "USB write completed. Connect the camera to verify its first photo.": "การเขียนผ่าน USB สำเร็จ ต่อตั้งกล้องเพื่อยืนยันภาพภาพแรก",
   "USB write failed. Check the cable and camera boot mode.": "การเขียนผ่าน USB ล้มเหลว โปรดตรวจสอบสายและโหมดการเริ่มต้นของกล้อง",
+  "The app is not sure which Wi-Fi this camera uses now. Try again and enter its Wi-Fi details.": "แอปไม่แน่ใจว่าตอนนี้กล้องตัวนี้ใช้ Wi-Fi ใด ลองอีกครั้งและป้อนรายละเอียด Wi-Fi ของกล้อง",
   "Update stopped during checking. Check the camera before retrying.": "หยุดการอัปเดตขณะตรวจสอบ โปรดตรวจสอบกล้องก่อนลองใหม่",
   "Update stopped during uploading. Check the camera before retrying.": "หยุดการอัปเดตขณะส่งข้อมูล โปรดตรวจสอบกล้องก่อนลองใหม่",
   "Update stopped during reconnecting. Check the camera before retrying.": "หยุดการอัปเดตขณะเชื่อมต่อใหม่ โปรดตรวจสอบกล้องก่อนลองใหม่",
