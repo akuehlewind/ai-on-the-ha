@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from backend.app import api as backend_api
+from backend.app import turns as backend_turns
 from backend.app.main import Settings
 from backend.app.turns import Priority, Replaced, Turns
 from backend.recognition.analysis import Estimate
@@ -37,6 +38,25 @@ def test_photos_go_before_previews_and_background_work():
                 wait_until(lambda count=count: len(turns._waiting) == count)
             assert not order
     assert order == list(Priority)
+
+
+def test_a_preview_gets_its_turn_although_photos_keep_coming(monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(backend_turns, "monotonic", lambda: clock[0])
+    turns, order = Turns(), []
+
+    def work(priority):
+        with turns.take(priority):
+            order.append(priority)
+
+    with ThreadPoolExecutor(2) as pool:
+        with turns.take(Priority.PHOTO):
+            pool.submit(work, Priority.PREVIEW)
+            wait_until(lambda: len(turns._waiting) == 1)
+            clock[0] = backend_turns.PATIENCE
+            pool.submit(work, Priority.PHOTO)
+            wait_until(lambda: len(turns._waiting) == 2)
+    assert order == [Priority.PREVIEW, Priority.PHOTO]
 
 
 def test_a_newer_request_replaces_only_the_waiting_one_of_the_same_editor():

@@ -236,6 +236,8 @@ def test_released_firmware_can_be_updated_wirelessly(camera, client, photos, mon
     monkeypatch.setattr(builds.Builds, "execute", upload)
     path = f"/api/v1/devices/{DEVICE_ID}/firmware"
     network = {"ssid": "simulated", "password": "unused-password"}
+    # The next photo is due in five minutes, unless the camera starts again with new firmware.
+    photos["scheduled"].clear()
     client.post(f"{path}/update", json=network).raise_for_status()
     result = wait_until(
         lambda: (state := client.get(path).json())["state"] in ("succeeded", "failed") and state,
@@ -244,6 +246,5 @@ def test_released_firmware_can_be_updated_wirelessly(camera, client, photos, mon
     assert result["state"] == "succeeded", result
     assert device(client)["firmware_version"] == NEXT_VERSION
     assert not device(client)["update_available"]
-    photos["scheduled"].clear()
     wait_until(lambda: photos["scheduled"])
     assert photos["scheduled"][-1] == expected

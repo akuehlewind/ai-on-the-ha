@@ -10,6 +10,7 @@ import logging
 import os
 import secrets
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager, contextmanager, suppress
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -791,6 +792,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     queue: asyncio.Queue[str] = asyncio.Queue(maxsize=32)
     stop = asyncio.Event()
     capture_config_changed = asyncio.Event()
+    collection_wanted: dict[str, asyncio.Event] = {}
+    # Photos wait for their analysis one by one. Only a few of them may take up memory meanwhile.
+    imports = asyncio.Semaphore(2)
     capture_loop: asyncio.AbstractEventLoop | None = None
     tasks: list[asyncio.Task[None]] = []
     # Updates requested in Home Assistant. They run one after the other.
@@ -828,6 +832,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         nonlocal capture_loop
         capture_loop = asyncio.get_running_loop()
+        # Most threads only wait for a camera. The default on a small server is six, so a few
+        # cameras that do not answer would hold up everything else.
+        capture_loop.set_default_executor(ThreadPoolExecutor(32))
         store.execute(
             "UPDATE jobs SET state='failed',error_code='interrupted_on_restart',"
             "updated_at=? WHERE state='running'",
@@ -3785,9 +3792,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             camera_capture_locks[device_id].release()
         if frame is None or stop.is_set():
             return
-        unreadable = await asyncio.to_thread(
-            import_camera_frame, device_id, frame, meters, settings
-        )
+        async with imports:
+            unreadable = await asyncio.to_thread(
+                import_camera_frame, device_id, frame, meters, settings
+            )
         running = light_tasks.get(device_id)
         if unreadable and (running is None or running.done()):
             # Other cameras must not wait for these additional photos.
@@ -3976,29 +3984,55 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     extra={"meter_id": ident, "device_id": device_id},
                 )
 
+    async def keep_collecting(device_id: str) -> None:
+        """Collect the photos of one camera at its own pace, until the camera is removed."""
+        wanted = collection_wanted[device_id] = asyncio.Event()
+        try:
+            while not stop.is_set():
+                wanted.clear()
+                camera = store.one(
+                    "SELECT version FROM native_cameras WHERE device_id=?", (device_id,)
+                )
+                if not camera:
+                    return
+                if native_camera.supports_autonomous_capture(
+                    camera["version"]
+                ) and not camera_updating(device_id):
+                    try:
+                        await collect_camera(device_id)
+                        check_overdue_photos()
+                    except Exception as exc:
+                        logger.warning(
+                            "Autonomous camera sync failed",
+                            extra={"device_id": device_id, "error_code": type(exc).__name__},
+                        )
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(wanted.wait(), CAMERA_COLLECTION_INTERVAL)
+        finally:
+            del collection_wanted[device_id]
+
     async def collect_autonomous_captures() -> None:
-        while not stop.is_set():
-            capture_config_changed.clear()
-            cameras = [
-                row["device_id"]
-                for row in store.rows("SELECT device_id,version FROM native_cameras")
-                if native_camera.supports_autonomous_capture(row["version"])
-                and builds.status(row["device_id"]).state
-                not in ("checking", "uploading", "reconnecting")
-            ]
-            results = await asyncio.gather(
-                *(collect_camera(device_id) for device_id in cameras),
-                return_exceptions=True,
-            )
-            for device_id, result in zip(cameras, results, strict=True):
-                if isinstance(result, Exception):
-                    logger.warning(
-                        "Autonomous camera sync failed",
-                        extra={"device_id": device_id, "error_code": type(result).__name__},
+        collectors: dict[str, asyncio.Task[None]] = {}
+        try:
+            while not stop.is_set():
+                if capture_config_changed.is_set():
+                    # Changed settings reach all cameras right away.
+                    capture_config_changed.clear()
+                    for wanted in collection_wanted.values():
+                        wanted.set()
+                for row in store.rows("SELECT device_id FROM native_cameras"):
+                    device_id = row["device_id"]
+                    if device_id not in collectors or collectors[device_id].done():
+                        collectors[device_id] = asyncio.create_task(keep_collecting(device_id))
+                check_overdue_photos()
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(
+                        capture_config_changed.wait(), CAMERA_COLLECTION_INTERVAL
                     )
-            check_overdue_photos()
-            with suppress(TimeoutError):
-                await asyncio.wait_for(capture_config_changed.wait(), CAMERA_COLLECTION_INTERVAL)
+        finally:
+            for task in collectors.values():
+                task.cancel()
+            await asyncio.gather(*collectors.values(), return_exceptions=True)
 
     static = Path(__file__).resolve().parents[2] / "frontend" / "dist"
     if static.exists():
