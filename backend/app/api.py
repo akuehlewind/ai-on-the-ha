@@ -677,7 +677,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     store = Store(config.data_dir / "meter.sqlite3")
 
     def individual_networks():
-        for device in store.rows("SELECT id FROM devices"):
+        for device in store.rows("SELECT id FROM devices ORDER BY created_at,rowid"):
             try:
                 yield device["id"], credentials.read(device["id"])
             except (OSError, ValueError):
@@ -689,37 +689,71 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except (OSError, ValueError):
             return None
 
-    def separate_network(device_id: str, separate: bool) -> None:
-        store.execute(
-            "INSERT OR IGNORE INTO separate_networks VALUES(?)"
-            if separate
-            else "DELETE FROM separate_networks WHERE device_id=?",
-            (device_id,),
-        )
-
-    def share_network(network: Network) -> None:
-        """Use a remembered network for all cameras that are known to be in it."""
-        remembered = dict(individual_networks())
-        for device in store.rows("SELECT id FROM devices"):
-            separate_network(device["id"], remembered.get(device["id"]) != network)
-        credentials.write(SHARED_NETWORK, network)
-
-    def update_network(device_id: str) -> Network | None:
-        """The saved network for an update. A wrong one would cut the camera off."""
-        separate = store.one("SELECT 1 FROM separate_networks WHERE device_id=?", (device_id,))
-        if not separate and (shared := shared_network()):
-            return shared
+    def saved_network(device_id: str) -> Network | None:
         try:
             return credentials.read(device_id)
         except (OSError, ValueError):
             return None
 
+    def network_known(device_id: str) -> bool | None:
+        row = store.one("SELECT known FROM camera_networks WHERE device_id=?", (device_id,))
+        return bool(row["known"]) if row else None
+
+    def remember_network(device_id: str, network: Network | None) -> None:
+        """Keep the network in the firmware of this camera, or note that it is not saved."""
+        if network:
+            credentials.write(device_id, network)
+        store.execute(
+            "INSERT INTO camera_networks VALUES(?,?) "
+            "ON CONFLICT(device_id) DO UPDATE SET known=excluded.known",
+            (device_id, network is not None),
+        )
+        if not network:
+            credentials.path(device_id).unlink(missing_ok=True)
+
+    def update_network(device_id: str) -> Network | None:
+        """The network for an update. A wrong one would cut the camera off."""
+        known = network_known(device_id)
+        if known is None:
+            return shared_network() or saved_network(device_id)
+        return saved_network(device_id) if known else None
+
+    def updates_automatically(device_id: str) -> bool:
+        if store.one("SELECT 1 FROM automatic_updates_off WHERE device_id=?", (device_id,)):
+            return False
+        if not native_host(device_id):
+            return False
+        # Without a choice by the user, only a network that is certain is good enough.
+        chosen = store.one(
+            "SELECT 1 FROM update_plans WHERE device_id=? AND time IS NOT NULL", (device_id,)
+        )
+        return bool((chosen or network_known(device_id)) and update_network(device_id))
+
+    def share_network(network: Network) -> None:
+        """Offer a working network in Settings. Cameras in other networks do not get it."""
+        for device in store.rows("SELECT id FROM devices"):
+            if network_known(device["id"]) is None and saved_network(device["id"]) != network:
+                remember_network(device["id"], None)
+        credentials.write(SHARED_NETWORK, network)
+
+    if store.one("SELECT network_migrated AS n FROM update_settings")["n"] < 2:
+        # Until now, updates used the shared network first and were off by default.
+        for device_id, network in list(individual_networks()):
+            if shared_network() in (None, network):
+                remember_network(device_id, network)
+        store.execute(
+            "INSERT OR IGNORE INTO automatic_updates_off "
+            "SELECT device_id FROM update_plans WHERE time IS NULL"
+        )
+        store.execute("UPDATE update_settings SET network_migrated=2")
     if not shared_network():
         # Only a connected camera proves that the name and the password are right.
         paired = {row["device_id"] for row in store.rows("SELECT device_id FROM native_cameras")}
         networks = [network for ident, network in individual_networks() if ident in paired]
         if networks and all(network == networks[0] for network in networks):
             share_network(networks[0])
+    # Networks of firmware built for USB. The camera has them once it is connected again.
+    usb_networks: dict[str, Network | None] = {}
 
     broker = BrokerSettings(config.data_dir, config.ingress)
     publications = Publications(store, broker=broker)
@@ -1443,10 +1477,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "checked_at=excluded.checked_at",
                 (device_id, host, frame.mac, frame.version, now()),
             )
-        if pairing and not shared_network():
-            # The camera is online, so the network remembered during its setup works.
-            if remembered := dict(individual_networks()).get(device_id):
-                share_network(remembered)
+        if pairing:
+            if device_id in usb_networks:
+                remember_network(device_id, usb_networks.pop(device_id))
+            # The camera is online, so the network saved during its setup works.
+            if not shared_network() and (network := saved_network(device_id)):
+                share_network(network)
         notify_capture_config()
         return data, image, frame.version
 
@@ -1549,6 +1585,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if isinstance(body, SavedNetwork):
             if body.device_id != SHARED_NETWORK:
                 item("devices", body.device_id, "Device")
+            remember = True
             try:
                 body = credentials.read(body.device_id)
             except (OSError, ValueError) as exc:
@@ -1556,14 +1593,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     409, "Saved Wi-Fi is unavailable. Choose another network."
                 ) from exc
         try:
+            if builds.task and not builds.task.done():
+                raise RuntimeError("Another firmware build is in progress.")
+            network = body if remember or body == shared_network() else None
             if not native_host(device_id):
-                if builds.task and not builds.task.done():
-                    raise RuntimeError("Another firmware build is in progress.")
-                if remember:
-                    credentials.write(device_id, body)
-                else:
-                    credentials.path(device_id).unlink(missing_ok=True)
-                separate_network(device_id, body != shared_network())
+                remember_network(device_id, network)
+            elif not (network_known(device_id) and saved_network(device_id) == body):
+                # Nobody knows yet whether this firmware gets installed.
+                remember_network(device_id, None)
+                usb_networks[device_id] = network
             return builds.start(device, body)
         except RuntimeError as exc:
             raise HTTPException(409, str(exc)) from exc
@@ -1654,6 +1692,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             for device in store.rows("SELECT id FROM devices"):
                 credentials.path(device["id"]).unlink(missing_ok=True)
             store.execute("UPDATE update_plans SET time=NULL")
+            store.execute("DELETE FROM camera_networks")
         elif body.network:
             network = body.network
             if not isinstance(network, Network):
@@ -1662,7 +1701,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     raise HTTPException(409, "Enter a Wi-Fi password.")
                 network = Network(ssid=network.ssid, password=previous.password)
             credentials.write(SHARED_NETWORK, network)
-            store.execute("DELETE FROM separate_networks")
+            # Saving is a decision for all cameras whose own network is not known.
+            store.execute("DELETE FROM camera_networks WHERE known=0")
         store.execute(
             "UPDATE update_settings SET time=?,zone=?",
             (
@@ -1675,10 +1715,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/v1/devices/{device_id}/updates", dependencies=[Depends(auth)])
     async def update_info(device_id: str) -> UpdateInfo:
         item("devices", device_id, "Device")
-        row = store.one(
-            "SELECT time,attempted,result FROM update_plans WHERE device_id=?", (device_id,)
-        )
-        enabled = bool(row and row["time"])
+        row = store.one("SELECT attempted,result FROM update_plans WHERE device_id=?", (device_id,))
+        enabled = updates_automatically(device_id)
         plan = global_plan()
         result = row["result"] if row else None
         status = builds.status(device_id)
@@ -1722,10 +1760,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if not info.available:
                     raise HTTPException(409, "Wireless update unavailable for this camera.")
                 credentials.write(device_id, body.network)
+                store.execute("DELETE FROM camera_networks WHERE device_id=?", (device_id,))
             if body.time:
                 store.execute("UPDATE update_settings SET time=?,zone=?", (body.time, body.zone))
             plan = global_plan()
             time = body.time
+        if time:
+            store.execute("DELETE FROM automatic_updates_off WHERE device_id=?", (device_id,))
+        elif body.enabled is False or "time" in body.model_fields_set:
+            store.execute("INSERT OR IGNORE INTO automatic_updates_off VALUES(?)", (device_id,))
         store.execute(
             "INSERT INTO update_plans(device_id,time,zone) VALUES(?,?,?) "
             "ON CONFLICT(device_id) DO UPDATE SET time=excluded.time,zone=excluded.zone",
@@ -1733,7 +1776,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return await update_info(device_id)
 
-    def launch_update(device_id, network, day=None):
+    def launch_update(device_id, network, day=None, remember=False):
         device = item("devices", device_id, "Device")
         host = native_host(device_id)
         if device["board"] not in BOARD_PROFILES or not can_update(host):
@@ -1741,9 +1784,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         identity = store.one("SELECT version FROM native_cameras WHERE device_id=?", (device_id,))
         if not identity or not newer_than(identity["version"]):
             raise HTTPException(409, "Wireless update unavailable for this camera.")
+        remember = remember or network is None
         network = network or update_network(device_id)
         if network is None:
             raise HTTPException(409, "Save Wi-Fi details before scheduling updates.")
+        unchanged = network_known(device_id) and saved_network(device_id) == network
 
         def probe():
             return camera_image(device_id, host, verifying=True)[2]
@@ -1752,6 +1797,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             status = builds.start(device, network, (host, probe))
         except RuntimeError as exc:
             raise HTTPException(409, str(exc)) from exc
+        if network_known(device_id) and not unchanged:
+            # The camera can have either network until the update has finished.
+            remember_network(device_id, None)
         store.execute(
             "INSERT INTO update_plans(device_id,zone,attempted,result) VALUES(?,'UTC',?,'running') "
             "ON CONFLICT(device_id) DO UPDATE SET "
@@ -1763,6 +1811,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if task.cancelled():
                 return
             result = "succeeded" if builds.status(device_id).state == "succeeded" else "failed"
+            if result == "succeeded" and not unchanged:
+                usb_networks.pop(device_id, None)
+                remember_network(device_id, network if remember else None)
             store.execute("UPDATE update_plans SET result=? WHERE device_id=?", (result, device_id))
 
         assert builds.task
@@ -1775,20 +1826,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         status_code=202,
         dependencies=[Depends(auth)],
     )
-    async def update_camera(device_id: str, body: Network | None = None):
-        return launch_update(device_id, body)
+    async def update_camera(device_id: str, body: Network | None = None, remember: bool = False):
+        return launch_update(device_id, body, remember=remember)
 
     def scheduled_updates(instant):
         if builds.task and not builds.task.done():
             return
         plan = global_plan()
         for row in store.rows(
-            "SELECT p.*,n.host,n.version FROM update_plans p JOIN native_cameras n "
-            "ON p.device_id=n.device_id WHERE p.time IS NOT NULL ORDER BY p.device_id"
+            "SELECT n.device_id,n.host,n.version,p.attempted FROM native_cameras n "
+            "LEFT JOIN update_plans p ON p.device_id=n.device_id ORDER BY n.device_id"
         ):
             ident = row["device_id"]
             day = plan.due(instant, row["attempted"])
             if not day or not can_update(row["host"]) or not newer_than(row["version"]):
+                continue
+            if not updates_automatically(ident):
                 continue
             if store.one(
                 "SELECT 1 FROM jobs j JOIN meters m ON j.meter_id=m.id WHERE "

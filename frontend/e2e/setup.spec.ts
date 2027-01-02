@@ -187,7 +187,7 @@ test("USB onboarding opens a device-specific build and supports download without
   let posts = 0;
   let buildState = "idle";
   let installState = "uploading";
-  await page.route("**/api/v1/devices/*/firmware", (route) => {
+  await page.route("**/api/v1/devices/*/firmware{,?remember=true}", (route) => {
     if (route.request().method() === "POST") {
       expect(route.request().postDataJSON()).toEqual({
         ssid: "Test network",
@@ -276,6 +276,11 @@ test("USB onboarding opens a device-specific build and supports download without
   const preference = page.getByRole("switch", {
     name: "Save Wi-Fi for updates",
   });
+  // A saved network needs no second confirmation.
+  await expect(preference).toHaveCount(0);
+  await wifi.click();
+  await page.getByRole("option", { name: "Use another Wi-Fi network" }).click();
+  await expect(preference).toBeChecked();
   await expect(preference).toHaveAccessibleDescription(
     "Backups may include the password.",
   );
@@ -317,8 +322,6 @@ test("USB onboarding opens a device-specific build and supports download without
       .toBe(true);
   }
   await page.setViewportSize(viewport);
-  await wifi.click();
-  await page.getByRole("option", { name: "Use another Wi-Fi network" }).click();
   await page.getByLabel("Wi-Fi network name").fill("Test network");
   await page.getByLabel("Wi-Fi password").fill("test-password");
   await button("Back").click();

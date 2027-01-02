@@ -1510,6 +1510,16 @@
             }
           },
           {
+            "name": "remember",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Remember"
+            }
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,

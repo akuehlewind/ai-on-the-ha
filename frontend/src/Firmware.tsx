@@ -67,7 +67,7 @@ export function Firmware({
   onKeepSetup,
   onConnect,
 }: Props) {
-  const [remember, setRemember] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [startedUpdates, setStartedUpdates] = useState(0);
   const [wireless, setWireless] = useState(false);
   const [open, setOpen] = useState(initiallyOpen);
@@ -233,11 +233,7 @@ export function Firmware({
     setError("");
     try {
       const started = await api<FirmwareState>(
-        wireless
-          ? url + "/update"
-          : !paired && remember
-            ? url + "?remember=true"
-            : url,
+        (wireless ? url + "/update" : url) + (remember ? "?remember=true" : ""),
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -726,7 +722,7 @@ export function Firmware({
                     />
                   </>
                 )}
-                {!paired && (
+                {(!networkId || wireless) && (
                   <SettingSwitch
                     label={t("Save Wi-Fi for updates")}
                     description={t("Backups may include the password.")}

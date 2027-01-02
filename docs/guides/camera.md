@@ -36,6 +36,8 @@ Build percentages are estimates based on compiler milestones, elapsed time and t
 
 App and camera firmware have separate versions. Cameras with firmware 0.1.0-alpha.7 or newer keep working after app updates, even if you never update their firmware. After an app update that includes newer firmware, a paired camera under **Cameras** shows **Firmware update available**. Choose **Update** to build the firmware on your server and send it over Wi-Fi. The update runs on the server and the card shows its progress, so you can open another page or close the browser. The app asks for the Wi-Fi details only if none are saved. If an update fails, the card shows the reason and offers **Try again**. The camera keeps its pairing, and your meters, readings and photos stay on the server. Keep the camera powered until the app confirms the new version and a valid photo.
 
+**Automatic updates** are on for every camera whose Wi-Fi details are saved. Such a camera gets new firmware at the time chosen in **Settings**, one camera after the other. Turn the switch off on the card of a camera to update it yourself.
+
 With MQTT, the update also appears in Home Assistant under **Settings → Updates**. You can install it there if the Wi-Fi details are saved in the app. Several requested cameras are updated one after the other.
 
 The wireless transfer stops after 180 seconds. If it fails, check the camera's connection before retrying. A camera that no longer responds needs installation over USB.
@@ -127,7 +129,7 @@ The connection dialog uses one encrypted snapshot per attempt and checks the lin
 
 Wi-Fi credentials are submitted to the server and embedded in each binary. The compiler runs in a private temporary directory. The server discards compiler output and removes the workspace after normal completion or cancellation. A hard crash can leave temporary files. Factory downloads expire after 30 minutes or on restart. A downloaded copy remains sensitive until removed. Never publish firmware binaries or credentials.
 
-Choosing to remember Wi-Fi details stores a private password file for updates. Once the camera is connected, these details also become the shared Wi-Fi in **Settings**, unless one is already saved there. A camera that uses another network, or whose network was not remembered, never receives the shared Wi-Fi on its own. Saving Wi-Fi details in **Settings** applies them to all cameras. You can forget the saved Wi-Fi details in Settings. The app keeps per-device API and fallback access keys in the private `device-keys` directory under its data root. Protect backups like network passwords. Restoring those keys preserves pairing. Losing the keys requires USB installation again. Refreshing a browser never initiates a flash.
+Choosing to remember Wi-Fi details stores a private password file for updates. Every camera keeps the network it was set up with, so your cameras can use different networks. Once the first camera is connected, its details also become the Wi-Fi in **Settings**, which is offered for new cameras. A camera whose network is not saved is never updated on its own. If you save Wi-Fi details in **Settings**, you can use them to update such a camera. You can forget the saved Wi-Fi details in Settings. The app keeps per-device API and fallback access keys in the private `device-keys` directory under its data root. Protect backups like network passwords. Restoring those keys preserves pairing. Losing the keys requires USB installation again. Refreshing a browser never initiates a flash.
 
 ## Home Assistant MQTT Discovery
 

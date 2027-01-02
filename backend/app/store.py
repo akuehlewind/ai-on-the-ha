@@ -105,9 +105,14 @@ class Store:
                     JOIN devices d ON p.device_id=d.id WHERE p.time IS NOT NULL
                     ORDER BY d.created_at, d.id LIMIT 1;
                 INSERT OR IGNORE INTO update_settings(id,time,zone) VALUES(1, '03:00', 'UTC');
-                -- Cameras that must not get the shared Wi-Fi, because they use another one or
-                -- because their network was never saved.
-                CREATE TABLE IF NOT EXISTS separate_networks(
+                -- 1: the saved Wi-Fi of the camera is the one in its firmware.
+                -- 0: the camera uses a network that is not saved.
+                CREATE TABLE IF NOT EXISTS camera_networks(
+                    device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+                    known INTEGER NOT NULL
+                );
+                -- Automatic updates are on unless someone turned them off.
+                CREATE TABLE IF NOT EXISTS automatic_updates_off(
                     device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE
                 );
                 INSERT OR IGNORE INTO schema_migrations

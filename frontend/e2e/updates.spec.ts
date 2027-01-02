@@ -138,7 +138,7 @@ test("manage a global update schedule and opt cameras in without exposing stored
     available: true,
   };
   await page.route(base + "/firmware", (r) => r.fulfill({ json: firmware }));
-  await page.route(base + "/firmware/update", (r) => {
+  await page.route(base + "/firmware/update*", (r) => {
     Object.assign(firmware, { state: "checking", message: "Checking." });
     result = "running";
     return r.fulfill({ json: firmware });
@@ -393,7 +393,7 @@ test("manage a global update schedule and opt cameras in without exposing stored
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Wi-Fi network name").fill("Test room");
   await dialog.getByLabel("Wi-Fi password").fill("test-only");
-  const typed = page.waitForRequest("**/firmware/update");
+  const typed = page.waitForRequest("**/firmware/update?remember=true");
   await dialog.getByRole("button", { name: "Update", exact: true }).click();
   expect((await typed).postDataJSON()).toEqual({
     ssid: "Test room",

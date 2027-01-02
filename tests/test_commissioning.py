@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from backend.app import mqtt, native_camera
-from backend.app.builds import Builds
+from backend.app.builds import FIRMWARE_VERSION, Builds
 from backend.app.main import Settings, create_app
 
 
@@ -664,10 +664,9 @@ def test_scheduled_upgrade_and_capture_settings(tmp_path, monkeypatch):
         device_info = client.get("/api/v1/devices").json()["items"][0]
         assert not device_info["update_available"] and device_info["dimmable"]
         assert client.put(photos, json={"flash": 40}).status_code == 200
-        # The network is shared after the restart, so only Settings removes it completely.
-        assert client.put(prefs, json={"forget": True}).json()["saved"]
+        assert not client.put(prefs, json={"forget": True}).json()["saved"]
+        # The network also appears in Settings, which removes it completely.
         client.put("/api/v1/update-settings", json={"forget": True}).raise_for_status()
-        assert not client.get(prefs).json()["saved"]
         assert not list((tmp_path / "device-keys").glob("*.wifi"))
 
 
@@ -979,9 +978,14 @@ def wifi_cameras(tmp_path, monkeypatch):
     monkeypatch.setattr(native_camera, "snapshot", snapshot)
     monkeypatch.setattr(Builds, "execute", execute)
 
-    def start():
+    def start(worker_enabled=False):
         app = create_app(
-            Settings(data_dir=tmp_path, api_token="secret", local_camera=True, worker_enabled=False)
+            Settings(
+                data_dir=tmp_path,
+                api_token="secret",
+                local_camera=True,
+                worker_enabled=worker_enabled,
+            )
         )
         app.state.builds.cli = "mock"
         return TestClient(app, headers={"Authorization": "Bearer secret"})
@@ -1009,23 +1013,26 @@ def shared_wifi(client):
     return client.get("/api/v1/update-settings").json()["ssid"]
 
 
+def automatic(client, device):
+    return client.get(device + "/updates").json()["enabled"]
+
+
 def test_remembered_wifi_appears_in_settings_once_the_camera_is_connected(wifi_cameras):
     start, add, updated_with = wifi_cameras
     with start() as client:
         # A mistyped name must not become the network of all cameras.
-        add(client, "Typo", None)
-        assert shared_wifi(client) is None
+        draft = add(client, "Typo", None)
+        assert shared_wifi(client) is None and not automatic(client, draft)
         camera = add(client, "Home", "192.168.10.4")
-        assert shared_wifi(client) == "Home"
-        assert client.put(camera + "/updates", json={"enabled": True}).json()["enabled"]
+        assert shared_wifi(client) == "Home" and automatic(client, camera)
         assert updated_with(client, camera) == "Home"
 
-        # A camera set up with the shared network needs no further choice.
+        # The network of Settings is already saved, so this camera needs no further choice.
         second = add(client, "Home", "192.168.10.5", remember=False)
-        assert client.put(second + "/updates", json={"enabled": True}).json()["enabled"]
+        assert automatic(client, second)
 
 
-def test_shared_wifi_never_replaces_another_network_of_a_camera(wifi_cameras):
+def test_every_camera_keeps_its_own_network(wifi_cameras):
     start, add, updated_with = wifi_cameras
     with start() as client:
         unknown = add(client, "Garden", "192.168.10.4", remember=False)
@@ -1033,38 +1040,156 @@ def test_shared_wifi_never_replaces_another_network_of_a_camera(wifi_cameras):
         add(client, "Home", "192.168.10.5")
         other = add(client, "Garage", "192.168.10.6")
         assert shared_wifi(client) == "Home"
-        assert updated_with(client, other) == "Garage"
-        assert client.put(other + "/updates", json={"enabled": True}).json()["enabled"]
+        assert automatic(client, other) and updated_with(client, other) == "Garage"
 
         assert not client.get(unknown + "/updates").json()["saved"]
+        assert not automatic(client, unknown)
         assert client.post(unknown + "/firmware/update").status_code == 409
         refused = client.put(unknown + "/updates", json={"enabled": True})
         assert refused.status_code == 409 and "password again" in refused.text
 
-        # Saving in Settings is a decision for all cameras.
+        # Settings apply to cameras whose network is not known, but only after a choice.
         network = {"ssid": "Home", "password": "test-password"}
         client.put("/api/v1/update-settings", json={"network": network}).raise_for_status()
+        assert not automatic(client, unknown)
         assert client.put(unknown + "/updates", json={"enabled": True}).json()["enabled"]
-        assert updated_with(client, other) == "Home"
+        assert updated_with(client, unknown) == "Home"
+        assert updated_with(client, other) == "Garage"
 
 
-def test_wifi_remembered_by_an_earlier_version_is_taken_over(wifi_cameras, tmp_path):
+def test_choice_against_automatic_updates_is_kept(wifi_cameras):
+    start, add, _ = wifi_cameras
+    with start() as client:
+        camera = add(client, "Home", "192.168.10.4")
+        assert not client.put(camera + "/updates", json={"enabled": False}).json()["enabled"]
+    with start() as client:
+        assert not automatic(client, camera)
+        assert client.put(camera + "/updates", json={"enabled": True}).json()["enabled"]
+
+
+@pytest.mark.parametrize("remember", [True, False])
+def test_usb_installation_with_another_network_replaces_the_old_one(wifi_cameras, remember):
     start, add, updated_with = wifi_cameras
     with start() as client:
         camera = add(client, "Home", "192.168.10.4")
-        unknown = add(client, "Garden", "192.168.10.5", remember=False)
+        client.post(
+            camera + "/firmware",
+            params={"remember": remember},
+            json={"ssid": "Moved", "password": "test-password"},
+        ).raise_for_status()
+        wait_for(client, camera + "/firmware", {"ready"})
+        # The firmware may or may not be installed by now. Both networks could be wrong.
+        assert not automatic(client, camera)
+        assert client.post(camera + "/firmware/update").status_code == 409
+        client.put(camera + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        assert automatic(client, camera) is remember
+        if remember:
+            assert updated_with(client, camera) == "Moved"
+
+
+@pytest.mark.parametrize("remember", [True, False])
+def test_wireless_update_with_an_entered_network(wifi_cameras, monkeypatch, remember):
+    start, add, _ = wifi_cameras
+    version = "0.1.0-alpha.1"
+    original = Builds.execute
+
+    async def execute(self, root, *args, timeout):
+        nonlocal version
+        if args[0] == "compile":
+            return await original(self, root, *args, timeout=timeout)
+        version = FIRMWARE_VERSION
+
+    image = native_camera.snapshot("address").jpeg
+    monkeypatch.setattr(Builds, "execute", execute)
+    monkeypatch.setattr(
+        native_camera,
+        "snapshot",
+        lambda host, *args, **kwargs: native_camera.CameraFrame(image, version, host),
+    )
+    with start() as client:
+        camera = add(client, "Home", "192.168.10.4", remember=False)
+        assert not automatic(client, camera)
+        client.post(
+            camera + "/firmware/update",
+            params={"remember": remember},
+            json={"ssid": "Home", "password": "test-password"},
+        ).raise_for_status()
+        assert not automatic(client, camera)
+        assert wait_for(client, camera + "/firmware", {"succeeded", "failed"}, 2000)["state"] == (
+            "succeeded"
+        )
+        assert automatic(client, camera) is remember
+
+
+def test_cameras_in_different_networks_update_by_themselves(wifi_cameras, monkeypatch):
+    from datetime import UTC, datetime
+
+    from backend.app import api
+
+    start, add, _ = wifi_cameras
+    with start() as client:
+        cameras = [add(client, f"Wi-Fi {n}", f"192.168.10.{n + 10}") for n in range(3)]
+        assert all(automatic(client, camera) for camera in cameras)
+        unknown = add(client, "Other", "192.168.10.30", remember=False)
+        off = add(client, "Off", "192.168.10.31")
+        client.put(off + "/updates", json={"enabled": False}).raise_for_status()
+    sent = {}
+
+    async def run(self, device, network, current, target):
+        sent[device["id"]] = network.ssid
+        self.states[device["id"]] = current.model_copy(update={"state": "failed"})
+
+    monkeypatch.setattr(Builds, "run", run)
+    monkeypatch.setattr(api, "datetime_now", lambda: datetime(2026, 12, 13, 3, 2, tzinfo=UTC))
+    with start(worker_enabled=True) as client:
+        for _ in range(400):
+            if len(sent) == 3:
+                break
+            time.sleep(0.05)
+        time.sleep(1.5)
+        assert sent == {
+            camera.split("/")[-1]: f"Wi-Fi {number}" for number, camera in enumerate(cameras)
+        }
+        assert not automatic(client, unknown)
+
+
+def test_settings_of_an_earlier_version_are_taken_over(wifi_cameras, tmp_path):
+    start, add, updated_with = wifi_cameras
+    with start() as client:
+        camera = add(client, "Home", "192.168.10.4")
+        off = add(client, "Home", "192.168.10.5")
+        unknown = add(client, "Garden", "192.168.10.6", remember=False)
         add(client, "Typo", None)
     # Earlier versions kept the network with the camera and left Settings empty.
     (tmp_path / "device-keys" / "shared-updates.wifi").unlink()
     with sqlite3.connect(tmp_path / "meter.sqlite3") as db:
-        db.execute("DROP TABLE separate_networks")
+        db.execute("DROP TABLE camera_networks")
+        db.execute("DROP TABLE automatic_updates_off")
+        db.execute("UPDATE update_settings SET network_migrated=1")
+        db.execute("INSERT INTO update_plans(device_id,zone) VALUES(?,'UTC')", [off.split("/")[-1]])
     with start() as client:
         assert shared_wifi(client) == "Home"
-        assert updated_with(client, camera) == "Home"
+        assert automatic(client, camera) and updated_with(client, camera) == "Home"
+        assert not automatic(client, off)
         assert not client.get(unknown + "/updates").json()["saved"]
         client.put("/api/v1/update-settings", json={"forget": True}).raise_for_status()
+        assert not automatic(client, camera)
     with start() as client:
         assert shared_wifi(client) is None
+
+
+def test_old_network_of_a_camera_does_not_replace_the_shared_one(wifi_cameras, tmp_path):
+    start, add, updated_with = wifi_cameras
+    with start() as client:
+        add(client, "Home", "192.168.10.4")
+        camera = add(client, "Old", "192.168.10.5")
+    # Earlier versions updated every camera with the network from Settings.
+    with sqlite3.connect(tmp_path / "meter.sqlite3") as db:
+        db.execute("DROP TABLE camera_networks")
+        db.execute("UPDATE update_settings SET network_migrated=1")
+    with start() as client:
+        assert not automatic(client, camera)
+        assert updated_with(client, camera) == "Home"
 
 
 def test_supervisor_mqtt_is_optional_and_respects_explicit_broker(monkeypatch):

@@ -3614,7 +3614,9 @@ export interface operations {
     };
     update_camera_api_v1_devices__device_id__firmware_update_post: {
         parameters: {
-            query?: never;
+            query?: {
+                remember?: boolean;
+            };
             header?: {
                 authorization?: string | null;
             };
