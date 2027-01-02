@@ -58,7 +58,7 @@ Photos that are too dark are brightened before they are read. If a scheduled pho
 
 With MQTT, each camera also has an update entity in Home Assistant. Available firmware appears under **Settings → Updates**, where you can install it, follow the progress or skip the version. Installing it there requires saved Wi-Fi details in the app. If an update fails, the camera card in the app shows the reason. Without MQTT, updates are shown only in the app.
 
-**Automatic updates** for cameras are on by default. You can turn them off for each camera under **Cameras**. They need the Wi-Fi details of the camera, which are stored in a plain text file in the app data directory and can be part of backups. If you do not save them during setup, the camera is not updated automatically. Each camera keeps its own network. Choose a daily start time and check the time zone. The update can start within the following hour, but not after midnight. If you remove the saved Wi-Fi details, scheduled updates stop.
+**Automatic updates** for cameras are off by default. Test a manual update first. They need your Wi-Fi details, which are stored in a plain text file in the app data directory and can be part of backups. Choose a daily start time and check the time zone. The update can start within the following hour, but not after midnight. If you remove the saved Wi-Fi details, scheduled updates stop.
 
 ## Language
 
