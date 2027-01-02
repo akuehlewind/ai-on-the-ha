@@ -23,6 +23,7 @@ import { gaugeUnits } from "./genericMeterUnits";
 import { locale, reading, t } from "./i18n";
 import { normalizeReading } from "./localizedNumbers";
 import { limitView, viewOfMeter, wholePhoto } from "./photoView";
+import { withDeadline } from "./withDeadline";
 import type { components } from "./generated-api";
 
 type Schema = components["schemas"];
@@ -297,10 +298,6 @@ export function GaugeSetup({
   const checked = JSON.stringify([photo, trialId, rotation, scale, typed]);
   const searching = search === "running";
   useEffect(() => {
-    onSearching(searching);
-    return () => onSearching(false);
-  }, [searching, onSearching]);
-  useEffect(() => {
     kept.current =
       draft && !searching
         ? {
@@ -328,17 +325,20 @@ export function GaugeSetup({
     if (!readable) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      void api<Schema["GaugeReading"]>(path + "/gauge-preview", {
-        method: "POST",
-        signal: controller.signal,
-        body: JSON.stringify({
-          capture_id: photo,
-          trial_id: trialId,
-          rotation,
-          scale,
-          value: typed,
+      void withDeadline(
+        api<Schema["GaugeReading"]>(path + "/gauge-preview", {
+          method: "POST",
+          signal: controller.signal,
+          body: JSON.stringify({
+            capture_id: photo,
+            trial_id: trialId,
+            rotation,
+            scale,
+            value: typed,
+          }),
         }),
-      })
+        90,
+      )
         .then((next) => {
           setResult(next);
           setProblem(next.problem ?? "");
@@ -349,6 +349,7 @@ export function GaugeSetup({
           setResult(undefined);
           setProblem(error.message);
           setReadFor(checked);
+          controller.abort();
         });
     }, 300);
     return () => {
@@ -385,7 +386,20 @@ export function GaugeSetup({
   useEffect(() => {
     if (corrected) setAdjusted(true);
   }, [corrected]);
-  const wait = photoWait || (searching ? "Detecting the scale…" : "");
+  // Changes by a person are read again in the background. Only the first result
+  // of a photo is worth waiting for, so only then the controls are locked.
+  const firstResult = useRef(true);
+  if (photoWait || searching || saving) firstResult.current = true;
+  else if (current || (status && !checking)) firstResult.current = false;
+  const firstReading = checking && firstResult.current;
+  const wait =
+    photoWait ||
+    (searching ? "Detecting the scale…" : firstReading ? "Recognizing…" : "");
+  const blocking = searching || firstReading;
+  useEffect(() => {
+    onSearching(blocking);
+    return () => onSearching(false);
+  }, [blocking, onSearching]);
   const ready = !!shown && !status && !wait && !checking;
   const setMark = (at: number, text: string) =>
     draft &&
@@ -473,7 +487,7 @@ export function GaugeSetup({
                 drawing={false}
                 onDraw={() => undefined}
                 view={zoom}
-                onView={setZoom}
+                onView={wait ? undefined : setZoom}
                 animated
                 overlay={progress}
               >
@@ -538,6 +552,7 @@ export function GaugeSetup({
                 {size && (
                   <PhotoZoom
                     zoom={zoom.zoom}
+                    disabled={!!wait}
                     change={(next) =>
                       setZoom(limitView({ ...zoom, zoom: next }, size))
                     }

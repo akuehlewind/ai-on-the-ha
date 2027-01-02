@@ -234,8 +234,12 @@ test("a new photo replaces the previous one in the meter settings", async ({
   await readEveryArea(page);
   await page.goto(`/#/meters/${id}/settings/reading-setup`);
   await page.reload();
+  const firstReading = page.waitForResponse(/\/preview(-draft)?$/);
   const photo = page.locator(".image-stage img");
   await expect(photo).toBeVisible();
+  // The settings are locked until the first photo was read.
+  await firstReading;
+  await expect(page.locator(".photo-progress")).toHaveCount(0);
   const before = await photo.getAttribute("src");
   await slowDown(page, /\/image(\?|$)/);
   const interruptions = await watch(

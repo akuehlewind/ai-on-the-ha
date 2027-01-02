@@ -100,6 +100,13 @@
   padding: 0;
   min-width: 0;
 }
+/* As a box of its own, it would keep the margins of its content apart from those around it. */
+.calibration-grid .calibration-lock {
+  display: contents;
+}
+.photo-orientation:has(input:disabled) {
+  opacity: 0.55;
+}
 .camera-setup [hidden] {
   display: none !important;
 }

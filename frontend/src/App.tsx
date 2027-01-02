@@ -47,6 +47,7 @@ import { CameraCards } from "./CameraCards";
 import { CameraView } from "./CameraView";
 import { captureFailure } from "./captureFailure";
 import { changedByPerson, type AreaDraft } from "./areaDraft";
+import { usePointerHold } from "./usePointerHold";
 import { withDeadline } from "./withDeadline";
 import { OverflowMenu } from "./OverflowMenu";
 import { PhotoTimestamp } from "./PhotoTimestamp";
@@ -375,6 +376,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   } | null>(null);
   // Controls that changed after the last trial photo was requested.
   const [lightEditing, setLightEditing] = useState(false);
+  const [held, hold] = usePointerHold();
+  /** The next result is the first one for a photo that a person waits for. */
+  const firstResult = useRef({ meter: "", pending: false });
+  const waitingRef = useRef(false);
   // Areas without a clear digit that were accepted for exactly this photo.
   const [acceptedUnclear, setAcceptedUnclear] = useState({
     context: "",
@@ -905,7 +910,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
             ) {
               projectedPhotoRef.current = null;
               setProjectedPhoto(null);
-              setProfile(p.regions.filter(isReadingArea));
+              // The same areas must not start their recognition again.
+              const areas = p.regions.filter(isReadingArea);
+              if (!unchangedRegions(profileRef.current, areas))
+                setProfile(areas);
               setRotation(p.rotation ?? 0);
             }
             savedRotation.current = p.rotation ?? 0;
@@ -1588,25 +1596,28 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     }));
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      void api<Schema["PreviewOut"]>(
-        `/meters/${meter.id}/${alignedDraft ? "preview" : "preview-draft"}`,
-        {
-          method: "POST",
-          signal: controller.signal,
-          headers: { "Draft-Editor": draftEditor.current },
-          body: JSON.stringify(
-            alignedDraft
-              ? { capture_id: activeCapture }
-              : {
-                  capture_id: activeCapture,
-                  trial_id: trialId,
-                  regions: profile,
-                  rotation,
-                  flip_horizontal: flipHorizontal,
-                  flip_vertical: flipVertical,
-                },
-          ),
-        },
+      void withDeadline(
+        api<Schema["PreviewOut"]>(
+          `/meters/${meter.id}/${alignedDraft ? "preview" : "preview-draft"}`,
+          {
+            method: "POST",
+            signal: controller.signal,
+            headers: { "Draft-Editor": draftEditor.current },
+            body: JSON.stringify(
+              alignedDraft
+                ? { capture_id: activeCapture }
+                : {
+                    capture_id: activeCapture,
+                    trial_id: trialId,
+                    regions: profile,
+                    rotation,
+                    flip_horizontal: flipHorizontal,
+                    flip_vertical: flipVertical,
+                  },
+            ),
+          },
+        ),
+        90,
       )
         .then((result) => {
           if (!controller.signal.aborted) {
@@ -1625,6 +1636,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
             setDraftRecognition(
               (previous) => previous && { ...previous, error: true },
             );
+          controller.abort();
         });
     }, 250);
     return () => {
@@ -1772,7 +1784,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         profileDirty ||
         regionDraft ||
         digitPlace !== null ||
-        capturing
+        capturing ||
+        // A later photo must not replace the one that is being read.
+        waitingRef.current
       )
         return;
       void refresh();
@@ -3046,12 +3060,40 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       {language}
     </div>
   );
+  // One indicator for all steps between a request and the finished picture.
+  const photoWait =
+    showCaptureProgress || trialPending
+      ? expectedPhoto
+        ? "Loading new photo…"
+        : "Taking photo…"
+      : detecting || turnPending || searchAfter !== null
+        ? "Detecting reading areas…"
+        : "";
+  const recognizing =
+    !!readingAreas.length && canRecognizeDraft && !draftPreview && !draftError;
+  // Changes by a person are read again in the background. Only the first result
+  // of a photo is worth waiting for, so only then the controls are locked.
+  if (firstResult.current.meter !== (editingMeterId ?? ""))
+    firstResult.current = { meter: editingMeterId ?? "", pending: true };
+  if (photoWait || savingSettings) firstResult.current.pending = true;
+  else if (
+    draftPreview ||
+    draftError ||
+    (!readingAreas.length && (digitPlace !== null || drawingLandmark))
+  )
+    firstResult.current.pending = false;
+  const waiting =
+    photoWait ||
+    (recognizing && firstResult.current.pending ? "Recognizing…" : "");
+  waitingRef.current = !!waiting;
+  // A drag that began before is finished first.
+  const locked = !!waiting && !held;
   const orientationControls = (
     <div className="mirror-toggles" role="group" aria-label={t("Orientation")}>
       <RotatePhoto
         angle={rotation}
         change={applyRotation}
-        disabled={!image || alignedView || !!regionDraft}
+        disabled={!image || alignedView || !!regionDraft || locked}
       />
       <ToggleButton
         className="mirror-toggle"
@@ -3060,7 +3102,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         render={(props) => (
           <button {...props} title={t("Mirror horizontally")} />
         )}
-        isDisabled={!image || alignedView || !!regionDraft}
+        isDisabled={!image || alignedView || !!regionDraft || locked}
         onChange={() => flipPhoto(true)}
       >
         <FlipHorizontal2 size="1.3125rem" aria-hidden="true" />
@@ -3070,7 +3112,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         isSelected={flipVertical}
         aria-label={t("Mirror vertically")}
         render={(props) => <button {...props} title={t("Mirror vertically")} />}
-        isDisabled={!image || alignedView || !!regionDraft}
+        isDisabled={!image || alignedView || !!regionDraft || locked}
         onChange={() => flipPhoto(false)}
       >
         <FlipVertical2 size="1.3125rem" aria-hidden="true" />
@@ -3156,15 +3198,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       ),
     );
   };
-  // One indicator for all steps between a request and the finished picture.
-  const photoWait =
-    showCaptureProgress || trialPending
-      ? expectedPhoto
-        ? "Loading new photo…"
-        : "Taking photo…"
-      : detecting || turnPending || searchAfter !== null
-        ? "Detecting reading areas…"
-        : "";
   const finishSetup = (interval: number) => {
     configure(false);
     setCalibration(false);
@@ -3297,8 +3330,6 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     (capturing ||
       (detecting && redetectedCapture !== activeCapture) ||
       (!!selectedCapture && attemptedProposal.current !== proposalContext));
-  const recognizing =
-    !!readingAreas.length && canRecognizeDraft && !draftPreview && !draftError;
   const resetHint =
     photoSettingsDirty && !lightEditing && !(byHand && !readingAreas.length);
   // Says why saving is not possible and what to do next.
@@ -3381,7 +3412,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       }
       disabled={
         busy ||
-        !!photoWait ||
+        !!waiting ||
         !!regionDraft ||
         loadedProfile !== meter?.id ||
         orientationPreview !== 0
@@ -3417,7 +3448,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       dim={camera.dimmable}
       autonomous={camera.autonomous_capture}
       light={camera.board === "esp32cam-ai-thinker" || isVirtual(camera)}
-      disabled={busy || !!photoWait || gaugeSearching}
+      disabled={busy || locked || gaugeSearching}
       photoId={activeCapture}
     />
   ) : (
@@ -3429,16 +3460,16 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       </p>
     </>
   );
-  const photoProgress = photoWait && (
+  const photoProgress = waiting && (
     <div className="photo-progress">
-      <BusyStatus label={t(photoWait)} />
+      <BusyStatus label={t(waiting)} />
     </div>
   );
   const replaceCamera = camera && (
     <button
       type="button"
       className="button secondary"
-      disabled={busy || capturing}
+      disabled={busy || !!waiting || gaugeSearching}
       onClick={() =>
         meter &&
         setCameraRegistration({
@@ -3455,7 +3486,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     <button
       type="button"
       className="button secondary small"
-      disabled={busy || !!photoWait || cameraUnavailable || gaugeSearching}
+      disabled={busy || !!waiting || cameraUnavailable || gaugeSearching}
       onClick={async () => {
         try {
           await takePhoto();
@@ -3475,22 +3506,23 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       previewAngle={orientationPreview}
       overlay={photoProgress}
       view={photoView}
-      onView={chooseView}
+      onView={locked ? undefined : chooseView}
       animated={viewAnimated}
       dial={digitKind === "dial"}
       onDraw={addRegion}
       drawing={
-        drawingLandmark ||
-        (!lightMode &&
-          digitPlace !== null &&
-          digitKind !== null &&
-          orientationPreview === 0 &&
-          !readingAreas.some((a) => a.decimal_place === digitPlace) &&
-          !alignedView &&
-          !regionDraft)
+        !locked &&
+        (drawingLandmark ||
+          (!lightMode &&
+            digitPlace !== null &&
+            digitKind !== null &&
+            orientationPreview === 0 &&
+            !readingAreas.some((a) => a.decimal_place === digitPlace) &&
+            !alignedView &&
+            !regionDraft))
       }
       onBlank={() => {
-        if (!lightMode) selectDigit(null);
+        if (!lightMode && !locked) selectDigit(null);
       }}
     >
       {image && !settling ? (
@@ -3541,7 +3573,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                     : undefined
                 }
                 overview={lightMode}
-                disabled={!!regionDraft || busy || orientationPreview !== 0}
+                disabled={
+                  !!regionDraft || busy || locked || orientationPreview !== 0
+                }
                 edit={() => activateRegion(r)}
                 change={(next) => {
                   setProfile(profile.map((a) => (a.id === next.id ? next : a)));
@@ -3552,7 +3586,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
             ))}
         </>
       ) : (
-        !photoWait && (
+        !waiting && (
           <div className="photo-progress">
             <BusyStatus label={t("Loading secured image…")} />
           </div>
@@ -4300,7 +4334,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                         )}
                         {saveButton}
                       </section>
-                      <div className="workspace-grid calibration-grid">
+                      <div
+                        className="workspace-grid calibration-grid"
+                        onPointerDown={() => hold(true)}
+                      >
                         <section className="panel image-panel">
                           <div
                             className="reference-head"
@@ -4331,6 +4368,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                   <PhotoOrientation
                                     key={activeCapture + ":" + rotation}
                                     angle={rotation}
+                                    disabled={locked}
                                     preview={setOrientationPreview}
                                     change={applyRotation}
                                   />
@@ -4338,6 +4376,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                 {!!image && (
                                   <PhotoZoom
                                     zoom={photoView.zoom}
+                                    disabled={locked}
                                     change={(zoom) =>
                                       chooseView(
                                         limitView(
@@ -4407,7 +4446,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                   <button
                                     type="button"
                                     className="button secondary"
-                                    disabled={!!regionDraft}
+                                    disabled={!!regionDraft || locked}
                                     onClick={() => {
                                       if (applyRotation(0))
                                         chooseView(wholePhoto);
@@ -4473,6 +4512,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                   type="button"
                                   className="button secondary small"
                                   disabled={
+                                    locked ||
                                     !image ||
                                     alignedView ||
                                     (landmarkCount < 2 && profile.length >= 16)
@@ -4536,7 +4576,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                               {t("Light and picture")}
                             </button>
                           </div>
-                          <div hidden={!lightMode}>
+                          <fieldset
+                            className="calibration-lock"
+                            hidden={!lightMode}
+                            disabled={locked}
+                          >
                             {lightMode && !!readingAreas.length && (
                               <section className="area-suggestion-review light-review">
                                 <h3>{t("Detected value")}</h3>
@@ -4544,8 +4588,12 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                               </section>
                             )}
                             {lightControls}
-                          </div>
-                          <div hidden={lightMode}>
+                          </fieldset>
+                          <fieldset
+                            className="calibration-lock"
+                            hidden={lightMode}
+                            disabled={locked}
+                          >
                             {settingUp && (
                               <section className="area-detection-intro">
                                 <h3>{t("Setting up your meter…")}</h3>
@@ -4757,7 +4805,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                                 />
                               )}
                             </section>
-                          </div>
+                          </fieldset>
                         </aside>
                       </div>
                     </>

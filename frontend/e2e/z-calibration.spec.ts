@@ -436,6 +436,8 @@ test("insert a digit between assignments and show a new reference directly witho
 });
 
 async function slideDigit(page: Page, source: Locator, destination: Locator) {
+  // Digits are locked until the first photo was read.
+  await expect(source).toBeEnabled();
   await source.scrollIntoViewIfNeeded();
   await destination.scrollIntoViewIfNeeded();
   const from = (await source.boundingBox())!;

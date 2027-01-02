@@ -557,3 +557,37 @@ test("a photo that could not be read names the reason", async ({ page }) => {
     page.getByText("The needle is not clearly visible."),
   ).toBeVisible();
 });
+
+test("a gauge is locked until its first value, but not while it is adjusted", async ({
+  page,
+}) => {
+  await suggest(page, suggestion);
+  let read = () => {};
+  let gate = new Promise<void>((resolve) => (read = resolve));
+  await page.route("**/gauge-preview", async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  await openGauge(page, "Locked gauge", 4);
+  const progress = page.locator(".photo-progress");
+  const turn = page.getByRole("button", { name: "Rotate photo 90° clockwise" });
+  const locked = [
+    turn,
+    page.getByRole("slider", { name: "Zoom" }),
+    page.getByRole("button", { name: "Take new photo" }),
+    page.getByRole("button", { name: "Replace camera" }),
+    page.getByRole("button", { name: "Detect the scale again" }),
+    page.getByRole("textbox", { name: "End of the scale" }),
+  ];
+  await expect(progress).toHaveText("Recognizing…");
+  for (const control of locked) await expect(control).toBeDisabled();
+  read();
+  await expect(progress).toHaveCount(0);
+  for (const control of locked) await expect(control).toBeEnabled();
+  gate = new Promise<void>((resolve) => (read = resolve));
+  await page.getByRole("textbox", { name: "End of the scale" }).fill("20");
+  await expect(status(page).first()).toHaveText("Recognizing…");
+  await expect(progress).toHaveCount(0);
+  for (const control of locked) await expect(control).toBeEnabled();
+  read();
+});

@@ -638,7 +638,7 @@ test("coalesces orientation edits and detects on the final manually oriented pho
   );
 });
 
-test("late mirrored suggestions cannot replace newer suggestions", async ({
+test("the photo cannot be mirrored again until its suggestions are there", async ({
   page,
 }) => {
   const meter = await createMeter(page, "Delayed suggestions");
@@ -656,7 +656,7 @@ test("late mirrored suggestions cannot replace newer suggestions", async ({
         regions: [
           {
             ...suggested[1],
-            label: call === 2 ? "Old result" : "Current result",
+            label: "Result " + call,
           },
         ],
         uncertain_places: [],
@@ -668,15 +668,13 @@ test("late mirrored suggestions cannot replace newer suggestions", async ({
   try {
     await button(page, "Mirror horizontally").click();
     await expect.poll(() => calls).toBe(2);
-    await button(page, "Mirror vertically").click();
-    await expect.poll(() => calls).toBe(3);
+    await expect(button(page, "Mirror vertically")).toBeDisabled();
   } finally {
     release();
   }
-  await expect(button(page, "Position 1")).toHaveAttribute(
-    "title",
-    "Current result",
-  );
+  await button(page, "Mirror vertically").click();
+  await expect.poll(() => calls).toBe(3);
+  await expect(button(page, "Position 1")).toHaveAttribute("title", "Result 3");
 });
 
 test("suggests areas for a new photo that saved areas no longer fit", async ({

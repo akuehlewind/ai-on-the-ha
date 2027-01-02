@@ -235,7 +235,12 @@ export function DigitLayout({
                       select(!disabled && place === position ? null : position);
                   }}
                   onPointerDown={(event) => {
-                    if (disabled || event.button !== 0 || !event.isPrimary)
+                    if (
+                      event.currentTarget.matches(":disabled") ||
+                      disabled ||
+                      event.button !== 0 ||
+                      !event.isPrimary
+                    )
                       return;
                     const buttons = Array.from(
                       strip.current!.querySelectorAll<HTMLButtonElement>(
@@ -440,8 +445,10 @@ export function PhotoOrientation({
   angle,
   change,
   preview,
+  disabled,
 }: {
   angle: number;
+  disabled: boolean;
   change: (angle: number) => boolean;
   preview: (angle: number) => void;
 }) {
@@ -464,6 +471,7 @@ export function PhotoOrientation({
         <RotateCw size="1rem" aria-hidden="true" />
         <input
           aria-label={t("Fine rotation")}
+          disabled={disabled}
           style={
             {
               "--start": Math.min(50, 50 + (pending * 50) / 45) + "%",
@@ -489,8 +497,10 @@ export function PhotoOrientation({
 export function PhotoZoom({
   zoom,
   change,
+  disabled,
 }: {
   zoom: number;
+  disabled: boolean;
   change: (zoom: number) => void;
 }) {
   const share = ((zoom - 1) / (maxZoom - 1)) * 100 + "%";
@@ -500,6 +510,7 @@ export function PhotoZoom({
         <ZoomIn size="1rem" aria-hidden="true" />
         <input
           aria-label={t("Zoom")}
+          disabled={disabled}
           style={{ "--start": "0%", "--end": share } as React.CSSProperties}
           type="range"
           min={1}

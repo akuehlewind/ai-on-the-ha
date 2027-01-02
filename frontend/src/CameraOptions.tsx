@@ -1,4 +1,5 @@
 import { AlertBanner } from "./AlertBanner";
+import { usePointerHold } from "./usePointerHold";
 import {
   useEffect,
   useImperativeHandle,
@@ -94,20 +95,10 @@ export function PhotoControls({
   }, [dirty, onDirtyChange]);
 
   // Show the effect once a control was released. Quick changes give one photo.
-  const [held, hold] = useState(false);
+  const [held, hold] = usePointerHold();
   const form = useRef<HTMLFieldSetElement>(null);
   const focused = useRef<HTMLElement | null>(null);
   const [tried, setTried] = useState<Options>();
-  useEffect(() => {
-    if (!held) return;
-    const release = () => hold(false);
-    window.addEventListener("pointerup", release);
-    window.addEventListener("pointercancel", release);
-    return () => {
-      window.removeEventListener("pointerup", release);
-      window.removeEventListener("pointercancel", release);
-    };
-  }, [held]);
   useEffect(() => {
     if (held || !settings || settings === tried) return;
     if (!dirty) {

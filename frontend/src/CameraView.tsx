@@ -10,6 +10,7 @@ import { t } from "./i18n";
 import { Modal } from "./Modal";
 import { PhotoTimestamp } from "./PhotoTimestamp";
 import { isConnected, isVirtual } from "./virtualCameraKind";
+import { usePointerHold } from "./usePointerHold";
 import { withDeadline } from "./withDeadline";
 import type { components } from "./generated-api";
 
@@ -56,7 +57,7 @@ export function CameraView({
   // It starts with the saved light. Changes only apply to the photos in this view.
   const [light, setLight] = useState<number>();
   const [triedLight, setTriedLight] = useState<number>();
-  const [held, hold] = useState(false);
+  const [held, hold] = usePointerHold();
   useEffect(() => {
     if (!lit) return;
     let active = true;
@@ -73,16 +74,6 @@ export function CameraView({
       active = false;
     };
   }, [lit, id, api]);
-  useEffect(() => {
-    if (!held) return;
-    const release = () => hold(false);
-    window.addEventListener("pointerup", release);
-    window.addEventListener("pointercancel", release);
-    return () => {
-      window.removeEventListener("pointerup", release);
-      window.removeEventListener("pointercancel", release);
-    };
-  }, [held]);
   const takeRef = useRef(take);
   takeRef.current = take;
   useEffect(() => {
