@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "برای استفاده از دوربین واقعی، یک کنتور جدید اضافه کنید.",
   "Reconnecting to Home Assistant…": "در حال اتصال دوباره به Home Assistant…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "اتصال به Home Assistant منقضی شده است. برای ادامه، صفحه را دوباره بارگیری کنید.",
-  "Unsaved changes will be lost.": "تغییرات ذخیره‌نشده از بین می‌روند."
+  "Unsaved changes will be lost.": "تغییرات ذخیره‌نشده از بین می‌روند.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "دوربین جابه‌جا شده و بخشی از کنتور دیگر در عکس نیست. دوربین را دوباره تنظیم و محکم کنید.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "دوربین جابه‌جا شده است. پیش از آنکه بخشی از کنتور از عکس خارج شود، آن را محکم کنید.",
+  "Check the camera photo": "بررسی عکس دوربین"
 }

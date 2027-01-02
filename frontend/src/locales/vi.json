@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Để dùng camera thật, hãy thêm đồng hồ mới.",
   "Reconnecting to Home Assistant…": "Đang kết nối lại với Home Assistant…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Kết nối với Home Assistant đã hết hạn. Hãy tải lại trang để tiếp tục.",
-  "Unsaved changes will be lost.": "Các thay đổi chưa lưu sẽ bị mất."
+  "Unsaved changes will be lost.": "Các thay đổi chưa lưu sẽ bị mất.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "Camera đã bị lệch và một phần đồng hồ không còn trong ảnh. Hãy căn chỉnh lại camera và cố định chắc chắn.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "Camera đã bị lệch. Hãy cố định lại trước khi một phần đồng hồ ra khỏi ảnh.",
+  "Check the camera photo": "Kiểm tra ảnh của camera"
 }

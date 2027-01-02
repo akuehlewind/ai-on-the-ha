@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Voeg een nieuwe meter toe om een echte camera te gebruiken.",
   "Reconnecting to Home Assistant…": "Opnieuw verbinden met Home Assistant…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "De verbinding met Home Assistant is verlopen. Laad de pagina opnieuw om door te gaan.",
-  "Unsaved changes will be lost.": "Niet-opgeslagen wijzigingen gaan verloren."
+  "Unsaved changes will be lost.": "Niet-opgeslagen wijzigingen gaan verloren.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "De camera is verschoven en een deel van de meter staat niet meer op de foto. Richt de camera opnieuw uit en zet hem vast.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "De camera is verschoven. Zet hem vast voordat een deel van de meter buiten de foto valt.",
+  "Check the camera photo": "Camerafoto controleren"
 }

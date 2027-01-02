@@ -7237,6 +7237,11 @@
             "title": "Photo Overdue",
             "default": false
           },
+          "camera_slipping": {
+            "type": "boolean",
+            "title": "Camera Slipping",
+            "default": false
+          },
           "camera_calibration_required": {
             "type": "boolean",
             "title": "Camera Calibration Required",

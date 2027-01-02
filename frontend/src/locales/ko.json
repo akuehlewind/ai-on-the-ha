@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "실제 카메라를 사용하려면 새 계량기를 추가하세요.",
   "Reconnecting to Home Assistant…": "Home Assistant에 다시 연결하는 중…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Home Assistant 연결이 만료되었습니다. 계속하려면 페이지를 새로고침하세요.",
-  "Unsaved changes will be lost.": "저장하지 않은 변경 사항은 사라집니다."
+  "Unsaved changes will be lost.": "저장하지 않은 변경 사항은 사라집니다.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "카메라가 움직여 계량기 일부가 더 이상 사진에 보이지 않습니다. 카메라를 다시 맞추고 고정하세요.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "카메라가 움직였습니다. 계량기 일부가 사진에서 벗어나기 전에 고정하세요.",
+  "Check the camera photo": "카메라 사진 확인"
 }

@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Gerçek bir kamera kullanmak için yeni bir sayaç ekleyin.",
   "Reconnecting to Home Assistant…": "Home Assistant'a yeniden bağlanılıyor…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Home Assistant bağlantısının süresi doldu. Devam etmek için sayfayı yeniden yükleyin.",
-  "Unsaved changes will be lost.": "Kaydedilmemiş değişiklikler kaybolacak."
+  "Unsaved changes will be lost.": "Kaydedilmemiş değişiklikler kaybolacak.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "Kamera kaydı ve sayacın bir kısmı artık fotoğrafta değil. Kamerayı yeniden hizalayın ve sabitleyin.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "Kamera kaydı. Sayacın bir kısmı fotoğrafın dışında kalmadan önce sabitleyin.",
+  "Check the camera photo": "Kamera fotoğrafını kontrol et"
 }

@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "כדי להשתמש במצלמה אמיתית, יש להוסיף מונה חדש.",
   "Reconnecting to Home Assistant…": "מתבצע חיבור מחדש ל-Home Assistant…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "תוקף החיבור ל-Home Assistant פג. יש לטעון את הדף מחדש כדי להמשיך.",
-  "Unsaved changes will be lost.": "שינויים שלא נשמרו יאבדו."
+  "Unsaved changes will be lost.": "שינויים שלא נשמרו יאבדו.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "המצלמה זזה וחלק מהמונה כבר לא נראה בתמונה. יש לכוון את המצלמה מחדש ולקבע אותה.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "המצלמה זזה. יש לקבע אותה לפני שחלק מהמונה ייצא מהתמונה.",
+  "Check the camera photo": "בדיקת תמונת המצלמה"
 }

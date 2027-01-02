@@ -282,6 +282,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const savingSettingsRef = useRef(false);
   const [savedHasRegions, setSavedHasRegions] = useState(false);
   const [dismissedLastFailure, dismissLastFailure] = useState(false);
+  const [dismissedCameraWarning, dismissCameraWarning] = useState("");
   const [dismissedReadingWarning, dismissReadingWarning] = useState("");
   const [error, setError] = useState("");
   const [captures, setCaptures] = useState<Capture[]>([]);
@@ -2908,6 +2909,14 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         }}
       />
     );
+  const cameraWarning =
+    meter?.latest_analysis === "unreadable" &&
+    meter.latest_analysis_reason === AREA_OUTSIDE
+      ? "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it."
+      : meter?.camera_slipping
+        ? "The camera has moved. Fasten it before part of the meter leaves the photo."
+        : "";
+  const cameraWarningId = `${meter?.id}/${cameraWarning}`;
   const readingWarning =
     meter?.latest_analysis === "invalid"
       ? meter.latest_analysis_reason === unusualReading
@@ -3670,6 +3679,19 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
               kind="warning"
               message="Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection."
             />
+          ) : detail &&
+            !editing &&
+            cameraWarning &&
+            dismissedCameraWarning !== cameraWarningId ? (
+            <AlertBanner
+              kind="warning"
+              message={cameraWarning}
+              dismiss={() => dismissCameraWarning(cameraWarningId)}
+            >
+              <a href={workspaceHash("device", "", false, false)}>
+                {t("Check the camera photo")}
+              </a>
+            </AlertBanner>
           ) : detail &&
             !editing &&
             readingWarning &&
@@ -5032,6 +5054,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
 }
 const unusualReading =
   "The reading is unusual. The app checks it with the next photos.";
+const AREA_OUTSIDE = "A reading area moved outside the photo.";
 /** A photo of this age in milliseconds still shows what the camera sees. */
 const RECENT_PHOTO = 30_000;
 const CAMERA_OFFLINE =

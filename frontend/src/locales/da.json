@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Tilføj en ny måler for at bruge et rigtigt kamera.",
   "Reconnecting to Home Assistant…": "Opretter forbindelse til Home Assistant igen…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Forbindelsen til Home Assistant er udløbet. Genindlæs siden for at fortsætte.",
-  "Unsaved changes will be lost.": "Ændringer, der ikke er gemt, går tabt."
+  "Unsaved changes will be lost.": "Ændringer, der ikke er gemt, går tabt.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "Kameraet har flyttet sig, og en del af måleren er ikke længere med på billedet. Ret kameraet ind igen, og gør det fast.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "Kameraet har flyttet sig. Gør det fast, før en del af måleren kommer uden for billedet.",
+  "Check the camera photo": "Kontrollér kameraets billede"
 }

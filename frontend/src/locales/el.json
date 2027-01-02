@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Για να χρησιμοποιήσετε πραγματική κάμερα, προσθέστε νέο μετρητή.",
   "Reconnecting to Home Assistant…": "Επανασύνδεση με το Home Assistant…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Η σύνδεση με το Home Assistant έληξε. Επαναφορτώστε τη σελίδα για να συνεχίσετε.",
-  "Unsaved changes will be lost.": "Οι μη αποθηκευμένες αλλαγές θα χαθούν."
+  "Unsaved changes will be lost.": "Οι μη αποθηκευμένες αλλαγές θα χαθούν.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "Η κάμερα μετακινήθηκε και μέρος του μετρητή δεν φαίνεται πλέον στη φωτογραφία. Ευθυγραμμίστε ξανά την κάμερα και στερεώστε την.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "Η κάμερα μετακινήθηκε. Στερεώστε την πριν μέρος του μετρητή βγει εκτός φωτογραφίας.",
+  "Check the camera photo": "Έλεγχος φωτογραφίας κάμερας"
 }

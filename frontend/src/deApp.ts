@@ -466,6 +466,11 @@ export const deApp: Record<string, string> = {
     "Die Fixpunkte haben sich unterschiedlich verschoben. Prüfe, ob sich die Kamera gedreht hat.",
   "A reading area moved outside the photo.":
     "Ein Ablesebereich liegt jetzt außerhalb des Fotos.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.":
+    "Die Kamera ist verrutscht, und ein Teil des Zählers ist nicht mehr im Foto. Richte die Kamera neu aus und befestige sie.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.":
+    "Die Kamera ist verrutscht. Befestige sie, bevor ein Teil des Zählers aus dem Foto verschwindet.",
+  "Check the camera photo": "Foto der Kamera prüfen",
   "Setup incomplete": "Einrichtung unvollständig",
   "Cancel setup": "Einrichtung abbrechen",
   "Keep setup for later": "Für später behalten",

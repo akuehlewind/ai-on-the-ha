@@ -461,6 +461,8 @@ class MeterOut(BaseModel):
     last_job_error: str | None = None
     capture_count: int = 0
     photo_overdue: bool = False
+    # The meter came much closer to the edge of the photo within a day.
+    camera_slipping: bool = False
     camera_calibration_required: bool = False
     latest_analysis: str | None = None
     latest_analysis_reason: str | None = None
@@ -2477,6 +2479,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 row["latest_analysis"] = latest_photo["analysis"]
                 row["latest_analysis_reason"] = latest_photo["analysis_reason"]
         row["photo_overdue"] = row["enabled"] and ident in overdue_photos
+        row["camera_slipping"] = analysis.movement.slipping(ident, row["profile_revision"])
         if last:
             row["last_job_state"] = last["state"]
             row["last_job_error"] = last["error_code"]

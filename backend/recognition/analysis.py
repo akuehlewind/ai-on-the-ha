@@ -10,7 +10,15 @@ from typing import Protocol
 import numpy as np
 from PIL import Image, ImageStat
 
-from .alignment import AlignmentError, Area, align, registered_photo
+from .alignment import (
+    AlignmentError,
+    Area,
+    align,
+    center_shift,
+    edge_room,
+    registration_transform,
+    warped,
+)
 from .carry import resting_digits, settle_wheels
 from .dial import dial_digit, pointer_angle
 from .exposure import brightened
@@ -77,6 +85,10 @@ class Estimate:
     dx: int = 0
     dy: int = 0
     warnings: tuple[str, ...] = ()
+    # How far the meter moved in the photo since the areas were saved, in pixels.
+    shift: tuple[int, int] = (0, 0)
+    # The space between the areas and the edge, as a share of the longer side of the photo.
+    room: float | None = None
 
 
 class AnalysisPort(Protocol):
@@ -323,13 +335,19 @@ def analyze(frame: Frame) -> Estimate:
     frame = replace(frame, image=image, reference=image if same else brightened(frame.reference))
     try:
         dx, dy = align(frame.reference, frame.image, frame.areas)
-        image = registered_photo(
+        matrix = registration_transform(
             frame.reference, frame.image, frame.areas, force=frame.auto_register
         )
     except AlignmentError as exc:
         return Estimate(
             frame.capture_id, frame.revision, "unreadable", str(exc), warnings=("alignment_failed",)
         )
+    if matrix is None:
+        matrix = np.array([[1, 0, dx], [0, 1, dy]], dtype=float)
+    else:
+        image = warped(frame.image, matrix, frame.reference.size)
+    shift = center_shift(matrix, frame.areas)
+    room = edge_room(matrix, frame.areas, frame.image.size)
     samples = [(digit, feature) for _, _, digit, feature in frame.examples]
     labels = {
         region: digit for capture, region, digit, _ in frame.examples if capture == frame.capture_id
@@ -482,6 +500,8 @@ def analyze(frame: Frame) -> Estimate:
         dx,
         dy,
         warnings,
+        shift,
+        room,
     )
 
 

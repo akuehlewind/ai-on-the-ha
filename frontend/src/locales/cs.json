@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Chcete-li použít skutečnou kameru, přidejte nové měřidlo.",
   "Reconnecting to Home Assistant…": "Obnovuje se připojení k Home Assistant…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Platnost připojení k Home Assistant vypršela. Chcete-li pokračovat, načtěte stránku znovu.",
-  "Unsaved changes will be lost.": "Neuložené změny budou ztraceny."
+  "Unsaved changes will be lost.": "Neuložené změny budou ztraceny.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "Kamera se posunula a část měřidla už není na fotografii. Kameru znovu nasměrujte a upevněte.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "Kamera se posunula. Upevněte ji, než část měřidla zmizí z fotografie.",
+  "Check the camera photo": "Zkontrolovat fotografii z kamery"
 }

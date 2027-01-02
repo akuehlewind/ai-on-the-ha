@@ -147,6 +147,22 @@ def registration_transform(
     return matrix
 
 
+def center_shift(matrix: Transform, areas: tuple[Area, ...]) -> tuple[int, int]:
+    """How far the middle of all areas moved."""
+    x = (min(a.x for a in areas) + max(a.x + a.width for a in areas)) / 2
+    y = (min(a.y for a in areas) + max(a.y + a.height for a in areas)) / 2
+    moved = matrix @ (x, y, 1)
+    return round(float(moved[0]) - x), round(float(moved[1]) - y)
+
+
+def edge_room(matrix: Transform, areas: tuple[Area, ...], size: tuple[int, int]) -> float:
+    """The smallest distance to the edge, as a share of the longer side of the photo."""
+    boxes = [area.box() for area in areas]
+    corners = np.array([(x, y, 1) for a, b, c, d in boxes for x in (a, c) for y in (b, d)])
+    found = corners @ matrix.T
+    return round(float(min(found.min(), (np.array(size) - found).min())) / max(size), 4)
+
+
 def upright_turn(matrix: Transform, previous: int = 0) -> int:
     """Clockwise degrees that put the photo as upright as the reference.
 
@@ -175,13 +191,15 @@ def registered_photo(
 ) -> Image.Image:
     """Map the current photo into reference coordinates using fixed face markings."""
     matrix = registration_transform(reference, photo, areas, force=force)
-    if matrix is None:
-        return photo
+    return photo if matrix is None else warped(photo, matrix, reference.size)
+
+
+def warped(photo: Image.Image, matrix: Transform, size: tuple[int, int]) -> Image.Image:
     return Image.fromarray(
         cv2.warpAffine(
             np.asarray(photo.convert("RGB")),
             matrix,
-            reference.size,
+            size,
             flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP,
         )
     )

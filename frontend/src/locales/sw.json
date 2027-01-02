@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Ili kutumia kamera halisi, ongeza mita mpya.",
   "Reconnecting to Home Assistant…": "Inaunganisha tena na Home Assistant…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Muda wa muunganisho na Home Assistant umeisha. Pakia ukurasa upya ili kuendelea.",
-  "Unsaved changes will be lost.": "Mabadiliko ambayo hayajahifadhiwa yatapotea."
+  "Unsaved changes will be lost.": "Mabadiliko ambayo hayajahifadhiwa yatapotea.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "Kamera imesogea na sehemu ya mita haionekani tena kwenye picha. Elekeza kamera upya na uifunge imara.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "Kamera imesogea. Ifunge imara kabla sehemu ya mita haijatoka kwenye picha.",
+  "Check the camera photo": "Kagua picha ya kamera"
 }

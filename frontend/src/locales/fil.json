@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Para gumamit ng totoong kamera, magdagdag ng bagong metro.",
   "Reconnecting to Home Assistant…": "Muling kumokonekta sa Home Assistant…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Nag-expire na ang koneksyon sa Home Assistant. I-load muli ang page para magpatuloy.",
-  "Unsaved changes will be lost.": "Mawawala ang mga pagbabagong hindi pa na-save."
+  "Unsaved changes will be lost.": "Mawawala ang mga pagbabagong hindi pa na-save.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "Gumalaw ang camera at wala na sa larawan ang bahagi ng metro. Ihanay muli ang camera at ikabit nang mahigpit.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "Gumalaw ang camera. Ikabit ito nang mahigpit bago mawala sa larawan ang bahagi ng metro.",
+  "Check the camera photo": "Tingnan ang larawan ng camera"
 }

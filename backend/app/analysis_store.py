@@ -22,6 +22,7 @@ from backend.recognition.alignment import (
 from backend.recognition.analysis import Estimate, Frame, analyze
 
 from . import doubts, readings
+from .camera_movement import CameraMovement
 from .imaging import ImageError, decode_jpeg, orient
 from .store import Store, now
 
@@ -61,6 +62,7 @@ class AnalysisStore:
     def __init__(self, store: Store, artifacts: Path):
         self.store = store
         self.artifacts = artifacts
+        self.movement = CameraMovement()
         self._placement_lock = Lock()
         self._placements = lru_cache(maxsize=64)(self._find_placement)
 
@@ -300,6 +302,13 @@ class AnalysisStore:
                 (frame.capture_id, frame.capture_id),
             ):
                 return
+            if accept_snapshot and row["source"] == "snapshot" and estimate.room is not None:
+                self.movement.add(
+                    frame.meter_id,
+                    frame.revision,
+                    frame.captured_at,
+                    estimate.room,
+                )
             if accept_snapshot and row["source"] == "snapshot" and estimate.candidate_value:
                 estimate = self.accept_reading(row, frame, estimate)
             elif not accept_snapshot and self.store.one(

@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Чтобы использовать настоящую камеру, добавьте новый счётчик.",
   "Reconnecting to Home Assistant…": "Повторное подключение к Home Assistant…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Срок действия подключения к Home Assistant истёк. Перезагрузите страницу, чтобы продолжить.",
-  "Unsaved changes will be lost.": "Несохранённые изменения будут потеряны."
+  "Unsaved changes will be lost.": "Несохранённые изменения будут потеряны.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "Камера сместилась, и часть счётчика больше не видна на фото. Снова выровняйте камеру и закрепите её.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "Камера сместилась. Закрепите её, пока часть счётчика не вышла за пределы фото.",
+  "Check the camera photo": "Проверить фото камеры"
 }

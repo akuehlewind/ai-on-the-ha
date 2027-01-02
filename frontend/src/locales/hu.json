@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Valódi kamera használatához adjon hozzá egy új mérőt.",
   "Reconnecting to Home Assistant…": "Újracsatlakozás a Home Assistanthoz…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "A Home Assistant-kapcsolat lejárt. A folytatáshoz töltse újra az oldalt.",
-  "Unsaved changes will be lost.": "A nem mentett módosítások elvesznek."
+  "Unsaved changes will be lost.": "A nem mentett módosítások elvesznek.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "A kamera elmozdult, és a mérő egy része már nem látszik a fotón. Igazítsa be újra a kamerát, és rögzítse.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "A kamera elmozdult. Rögzítse, mielőtt a mérő egy része lekerül a fotóról.",
+  "Check the camera photo": "Kamera fotójának ellenőrzése"
 }

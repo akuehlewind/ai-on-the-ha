@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Aby użyć prawdziwej kamery, dodaj nowy licznik.",
   "Reconnecting to Home Assistant…": "Ponowne łączenie z Home Assistant…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Połączenie z Home Assistant wygasło. Załaduj stronę ponownie, aby kontynuować.",
-  "Unsaved changes will be lost.": "Niezapisane zmiany zostaną utracone."
+  "Unsaved changes will be lost.": "Niezapisane zmiany zostaną utracone.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "Kamera się przesunęła i część licznika nie jest już widoczna na zdjęciu. Ustaw kamerę ponownie i zamocuj ją.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "Kamera się przesunęła. Zamocuj ją, zanim część licznika znajdzie się poza zdjęciem.",
+  "Check the camera photo": "Sprawdź zdjęcie z kamery"
 }

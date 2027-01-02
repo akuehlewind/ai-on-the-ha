@@ -113,6 +113,8 @@ The camera can sit at any angle. **Reading areas → Detect reading areas again*
 
 Once detected reading areas are saved, every new photo is aligned with the saved one. You don't have to set up the meter again if the camera is turned or removed and put back, as long as the whole register is visible. If a photo cannot be aligned, no reading is recorded from it.
 
+A camera that moved or turned a little does no harm. But if the meter comes much closer to the edge of the photo within a day, the meter page shows **The camera has moved**. Readings still work at that point, but the holder is probably loose. Fasten the camera before part of the meter leaves the photo. Once that has happened, align the camera again so that all digits and dials are visible with some space around them. The saved reading areas follow by themselves.
+
 The app shows the photo of a turned camera upright and moves the frames along. With detected reading areas there is nothing to do or to save. If you placed the areas yourself, the settings show them at their new position above the photo that was turned upright. Check them and choose **Save settings**. The app remembers this view and changes it only when the camera has really moved.
 
 When you open the settings and the latest photo is older than 30 seconds, the app takes a new one. It creates no reading. If the camera does not answer, the previous photo stays. The settings of a gauge keep the photo that belongs to the saved scale.

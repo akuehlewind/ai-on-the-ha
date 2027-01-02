@@ -1957,6 +1957,11 @@ export interface components {
              */
             photo_overdue: boolean;
             /**
+             * Camera Slipping
+             * @default false
+             */
+            camera_slipping: boolean;
+            /**
              * Camera Calibration Required
              * @default false
              */

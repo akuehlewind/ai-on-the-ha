@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "உண்மையான கேமராவைப் பயன்படுத்த, புதிய மானியைச் சேர்க்கவும்.",
   "Reconnecting to Home Assistant…": "Home Assistant உடன் மீண்டும் இணைக்கிறது…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Home Assistant உடனான இணைப்பு காலாவதியானது. தொடர, பக்கத்தை மீண்டும் ஏற்றவும்.",
-  "Unsaved changes will be lost.": "சேமிக்காத மாற்றங்கள் இழக்கப்படும்."
+  "Unsaved changes will be lost.": "சேமிக்காத மாற்றங்கள் இழக்கப்படும்.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "கேமரா நகர்ந்துவிட்டது, மீட்டரின் ஒரு பகுதி இப்போது படத்தில் இல்லை. கேமராவை மீண்டும் சரியாக அமைத்து உறுதியாகப் பொருத்தவும்.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "கேமரா நகர்ந்துவிட்டது. மீட்டரின் ஒரு பகுதி படத்திலிருந்து வெளியேறும் முன் அதை உறுதியாகப் பொருத்தவும்.",
+  "Check the camera photo": "கேமரா படத்தைச் சரிபார்க்கவும்"
 }

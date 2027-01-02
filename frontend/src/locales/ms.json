@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Untuk menggunakan kamera sebenar, tambah meter baharu.",
   "Reconnecting to Home Assistant…": "Menyambung semula ke Home Assistant…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Sambungan ke Home Assistant telah tamat tempoh. Muatkan semula halaman untuk meneruskan.",
-  "Unsaved changes will be lost.": "Perubahan yang belum disimpan akan hilang."
+  "Unsaved changes will be lost.": "Perubahan yang belum disimpan akan hilang.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "Kamera telah beralih dan sebahagian meter tidak lagi kelihatan dalam foto. Jajarkan semula kamera dan ketatkannya.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "Kamera telah beralih. Ketatkannya sebelum sebahagian meter terkeluar daripada foto.",
+  "Check the camera photo": "Semak foto kamera"
 }

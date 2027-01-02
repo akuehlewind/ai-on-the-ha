@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "اصلی کیمرا استعمال کرنے کے لیے نیا میٹر شامل کریں۔",
   "Reconnecting to Home Assistant…": "Home Assistant سے دوبارہ رابطہ ہو رہا ہے…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Home Assistant سے رابطے کی میعاد ختم ہو گئی ہے۔ جاری رکھنے کے لیے صفحہ دوبارہ لوڈ کریں۔",
-  "Unsaved changes will be lost.": "غیر محفوظ شدہ تبدیلیاں ضائع ہو جائیں گی۔"
+  "Unsaved changes will be lost.": "غیر محفوظ شدہ تبدیلیاں ضائع ہو جائیں گی۔",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "کیمرا اپنی جگہ سے ہل گیا ہے اور میٹر کا ایک حصہ اب تصویر میں نہیں ہے۔ کیمرے کو دوبارہ سیدھ میں لائیں اور مضبوطی سے لگائیں۔",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "کیمرا اپنی جگہ سے ہل گیا ہے۔ میٹر کا کوئی حصہ تصویر سے باہر جانے سے پہلے اسے مضبوطی سے لگائیں۔",
+  "Check the camera photo": "کیمرے کی تصویر دیکھیں"
 }

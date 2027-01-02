@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Pentru a folosi o cameră reală, adaugă un contor nou.",
   "Reconnecting to Home Assistant…": "Se reconectează la Home Assistant…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Conexiunea la Home Assistant a expirat. Reîncărcați pagina pentru a continua.",
-  "Unsaved changes will be lost.": "Modificările nesalvate se vor pierde."
+  "Unsaved changes will be lost.": "Modificările nesalvate se vor pierde.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "Camera s-a deplasat și o parte a contorului nu mai apare în fotografie. Aliniați din nou camera și fixați-o.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "Camera s-a deplasat. Fixați-o înainte ca o parte a contorului să iasă din fotografie.",
+  "Check the camera photo": "Verificați fotografia camerei"
 }

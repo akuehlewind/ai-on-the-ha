@@ -138,7 +138,9 @@ class PhotoCollection:
                 "areas_revision": row["revision"],
             }
             if estimate:
-                result["moved"] = [estimate.dx, estimate.dy]
+                if estimate.room is not None:
+                    result["moved"] = list(estimate.shift)
+                    result["room"] = estimate.room
                 result["warnings"] = list(estimate.warnings)
                 result["areas"] = [
                     {

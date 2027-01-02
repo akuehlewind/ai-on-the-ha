@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "Jos haluat käyttää oikeaa kameraa, lisää uusi mittari.",
   "Reconnecting to Home Assistant…": "Yhdistetään uudelleen Home Assistantiin…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "Yhteys Home Assistantiin on vanhentunut. Jatka lataamalla sivu uudelleen.",
-  "Unsaved changes will be lost.": "Tallentamattomat muutokset menetetään."
+  "Unsaved changes will be lost.": "Tallentamattomat muutokset menetetään.",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "Kamera on siirtynyt, eikä osa mittarista enää näy kuvassa. Kohdista kamera uudelleen ja kiinnitä se.",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "Kamera on siirtynyt. Kiinnitä se, ennen kuin osa mittarista jää kuvan ulkopuolelle.",
+  "Check the camera photo": "Tarkista kameran kuva"
 }

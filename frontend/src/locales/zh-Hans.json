@@ -768,5 +768,8 @@
   "To use a real camera, add a new meter.": "要使用真实摄像头，请添加新的计量表。",
   "Reconnecting to Home Assistant…": "正在重新连接 Home Assistant…",
   "The connection to Home Assistant has expired. Reload the page to continue.": "与 Home Assistant 的连接已过期。请重新加载页面以继续。",
-  "Unsaved changes will be lost.": "未保存的更改将会丢失。"
+  "Unsaved changes will be lost.": "未保存的更改将会丢失。",
+  "The camera has moved, and part of the meter is no longer in the photo. Align the camera again and fasten it.": "摄像头已移位，部分仪表不在照片中。请重新对准并固定摄像头。",
+  "The camera has moved. Fasten it before part of the meter leaves the photo.": "摄像头已移位。请在部分仪表移出照片之前将其固定。",
+  "Check the camera photo": "查看摄像头照片"
 }
