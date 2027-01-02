@@ -70,6 +70,21 @@ def test_a_covered_digit_is_read_or_left_open(cover):
     assert sum(value is not None for value in found) >= 6
 
 
+@pytest.mark.parametrize("right", (False, True))
+def test_a_wide_reflection_at_the_side_gives_no_wrong_digit(right):
+    """The glass mirrors a light from top to bottom, and the wheel a thin line across."""
+    found = []
+    for digit in range(10):
+        image = np.asarray(wheel(digit, frame=True)).astype(float)
+        fade = np.clip((32 - np.arange(70)) / 12, 0, 1)[None, :, None]
+        haze = 205 * (fade[:, ::-1] if right else fade)
+        image = np.maximum(image, haze + image * (1 - haze / 255))
+        image[30:33, 7:64] = 250
+        found.append(read_dark_wheel(finished(Image.fromarray(np.uint8(np.clip(image, 0, 255))))))
+    assert all(value in (None, digit) for digit, value in enumerate(found))
+    assert sum(value is not None for value in found) >= 3
+
+
 def test_the_lines_of_a_scale_are_no_part_of_the_digit():
     found = []
     for digit in range(10):
