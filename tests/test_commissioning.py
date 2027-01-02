@@ -1871,6 +1871,58 @@ def test_unanswered_network_question_delays_neither_status_nor_photos(tmp_path, 
         wait_until(lambda: photos() == known + 1)
 
 
+@pytest.mark.parametrize(
+    ("failure", "network", "expected", "warning"),
+    [
+        (TimeoutError(), None, "unknown", None),
+        (RuntimeError("Broken"), None, "unknown", "Camera reachability check failed"),
+        (None, "Broken", "online", "Camera network check failed"),
+    ],
+)
+def test_failed_camera_checks_are_repeated(
+    tmp_path, monkeypatch, caplog, failure, network, expected, warning
+):
+    from backend.app import api
+
+    checks = []
+
+    async def probe(*args):
+        checks.append(True)
+        if failure:
+            raise failure
+        return "abc"
+
+    async def answer(*args):
+        return network
+
+    def snapshot(*args, **kwargs):
+        return native_camera.CameraFrame(image.getvalue(), "0.1.0-alpha.2", "abc")
+
+    image = io.BytesIO()
+    Image.new("RGB", (80, 64), "gray").save(image, "JPEG")
+    monkeypatch.setattr(api, "CAMERA_REACHABILITY_INTERVAL", 0.05)
+    monkeypatch.setattr(native_camera, "probe", probe)
+    monkeypatch.setattr(native_camera, "network", answer)
+    monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    settings = Settings(data_dir=tmp_path, api_token="secret", camera_networks=["192.168.10.0/24"])
+    app = create_app(settings)
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        device, _ = setup(client)
+        device_id = device.split("/")[-1]
+        app.state.builds.identity(device_id, create=True)
+        app.state.store.execute(
+            "INSERT INTO native_cameras VALUES(?,?,?,?,?)",
+            (device_id, "192.168.10.4", "abc", "0.1.0-alpha.2", "now"),
+        )
+        # The failure neither ends the checks nor keeps the camera occupied.
+        deadline = time.monotonic() + 3
+        while len(checks) < 4:
+            assert time.monotonic() < deadline, "Timed out"
+            time.sleep(0.01)
+        assert client.get("/api/v1/devices/reachability").json()[device_id] == expected
+    assert warning is None or warning in caplog.text
+
+
 def test_scheduled_photo_is_collected_after_a_long_status_check(tmp_path, monkeypatch):
     import asyncio
     from datetime import UTC, datetime, timedelta
