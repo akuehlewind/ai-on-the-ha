@@ -1783,6 +1783,94 @@ def test_status_check_does_not_displace_a_scheduled_photo(tmp_path, monkeypatch)
         wait_until(lambda: len(photos()) == 1)  # Not only after the next regular poll.
 
 
+def test_unanswered_network_question_delays_neither_status_nor_photos(tmp_path, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from backend.app import api
+    from firmware.generator import AUTONOMOUS_CAPTURE_VERSION
+
+    image = io.BytesIO()
+    Image.new("RGB", (80, 64), "gray").save(image, "JPEG")
+    jpeg = image.getvalue()
+    asked = []
+    given_up = []
+    checks = []
+    polls = []
+    pending = []
+
+    async def probe(*args):
+        checks.append(True)
+        return "abc"
+
+    async def network(*args):
+        asked.append(True)
+        try:
+            await asyncio.Event().wait()
+        finally:
+            given_up.append(True)
+
+    async def latest(host, key, name, mac, parameters, known_id):
+        polls.append(parameters)
+        return pending.pop() if pending and parameters["period"] else None
+
+    def snapshot(*args, **kwargs):
+        return native_camera.CameraFrame(jpeg, AUTONOMOUS_CAPTURE_VERSION, "abc")
+
+    def wait_until(condition):
+        deadline = time.monotonic() + 3
+        while not condition():
+            assert time.monotonic() < deadline, "Timed out"
+            time.sleep(0.01)
+
+    def quiet():
+        """The camera was checked several times without another question."""
+        count, rounds = len(asked), len(checks)
+        wait_until(lambda: len(checks) > rounds + 3)
+        return len(asked) == len(given_up) == count
+
+    monkeypatch.setattr(api, "CAMERA_REACHABILITY_INTERVAL", 0.05)
+    monkeypatch.setattr(api, "CAMERA_COLLECTION_INTERVAL", 0.1)
+    monkeypatch.setattr(api, "NETWORK_CHECK_TIMEOUT", 60)
+    monkeypatch.setattr(native_camera, "probe", probe)
+    monkeypatch.setattr(native_camera, "network", network)
+    monkeypatch.setattr(native_camera, "latest_capture", latest)
+    monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    settings = Settings(data_dir=tmp_path, api_token="secret", camera_networks=["192.168.10.0/24"])
+    app = create_app(settings)
+    with TestClient(app, headers={"Authorization": "Bearer secret"}) as client:
+        device, meter = setup(client)
+        device_id = device.split("/")[-1]
+        app.state.builds.identity(device_id, create=True)
+        client.put(device + "/connection", json={"host": "192.168.10.4"}).raise_for_status()
+        wait_until(lambda: len(asked) > len(given_up))
+        assert client.get("/api/v1/devices/reachability").json()[device_id] == "online"
+
+        photo = device + f"/meters/{meter.split('/')[-1]}/test-photo"
+
+        # A requested photo ends the question, which is then asked again.
+        before = len(given_up)
+        started = time.monotonic()
+        client.post(photo, json={"host": "192.168.10.4"}).raise_for_status()
+        assert time.monotonic() - started < 3
+        assert len(given_up) > before
+
+        # Without an answer, the question ends by itself and is not repeated right away.
+        monkeypatch.setattr(api, "NETWORK_CHECK_TIMEOUT", 0.1)
+        client.post(photo, json={"host": "192.168.10.4"}).raise_for_status()
+        wait_until(quiet)
+
+        # Scheduled photos still arrive.
+        def photos():
+            return len(client.get(meter + "/captures").json()["items"])
+
+        known = photos()
+        client.patch(meter, json={"enabled": True, "interval_seconds": 300}).raise_for_status()
+        wait_until(lambda: any(poll["period"] == 300 for poll in polls))
+        captured_at = datetime.now(UTC) + timedelta(seconds=2)
+        pending.append(native_camera.CachedFrame("deadbeef-00000001", captured_at, jpeg))
+        wait_until(lambda: photos() == known + 1)
+
+
 def test_scheduled_photo_is_collected_after_a_long_status_check(tmp_path, monkeypatch):
     import asyncio
     from datetime import UTC, datetime, timedelta

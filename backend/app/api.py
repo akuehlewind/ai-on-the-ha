@@ -94,6 +94,7 @@ logger = logging.getLogger(__name__)
 CAMERA_REACHABILITY_INTERVAL = 15.0
 CAMERA_REACHABILITY_TIMEOUT = 15.0
 NETWORK_CHECK_INTERVAL = 3600.0
+NETWORK_CHECK_TIMEOUT = 10.0
 # Building starts right after the Wi-Fi details were saved.
 SAME_BUILD = timedelta(minutes=30)
 CAMERA_COLLECTION_INTERVAL = 15.0
@@ -2261,31 +2262,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ):
             return
         key = builds.identity(device_id)["api_encryption_key"]
+        answer = None
+        # A requested photo cancels this task. The question is then asked again soon.
         try:
-            seen = await native_camera.network(row["host"], key, hostname(device_id))
-        except native_camera.CameraError:
-            return
-        confirm_network(device_id, seen)
+            async with asyncio.timeout(NETWORK_CHECK_TIMEOUT):
+                answer = await native_camera.network(row["host"], key, hostname(device_id))
+        except Exception:
+            logger.info("The camera did not report its network", exc_info=True)
+        # A camera that does not answer is not asked again right away either.
         network_checks[device_id] = monotonic() + NETWORK_CHECK_INTERVAL
+        if answer:
+            confirm_network(device_id, answer)
 
     async def refresh_camera_reachability(row: dict) -> None:
+        # Skip checks during a camera operation and retain the previous observation.
+        # In particular, avoid competing ESPHome sessions during photo retrieval.
         async with probe_slots:
-            # Skip checks during a camera operation and retain the previous observation.
-            # In particular, avoid competing ESPHome sessions during photo retrieval.
             if not reserve_for_background(row["id"]):
                 return
             try:
-                status = await camera_reachability(row)
-                if status == "online":
-                    await look_for_network(row)
-            except TimeoutError:
-                status = "unknown"
-            except Exception:
-                logger.warning("Camera reachability check failed", exc_info=True)
-                status = "unknown"
+                try:
+                    status = await camera_reachability(row)
+                except TimeoutError:
+                    status = "unknown"
+                except Exception:
+                    logger.warning("Camera reachability check failed", exc_info=True)
+                    status = "unknown"
+                reachability_cache[row["id"]] = (row, status)
             finally:
                 camera_capture_locks[row["id"]].release()
-            reachability_cache[row["id"]] = (row, status)
+        # Neither this status nor the checks of other cameras wait for this question.
+        if status == "online" and reserve_for_background(row["id"]):
+            try:
+                await look_for_network(row)
+            except Exception:
+                logger.warning("Camera network check failed", exc_info=True)
+            finally:
+                camera_capture_locks[row["id"]].release()
 
     async def monitor_camera_reachability() -> None:
         pending = reachability_tasks

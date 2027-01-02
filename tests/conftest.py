@@ -7,7 +7,7 @@ import pytest
 # As in the separate processes. This has to be set before numpy is loaded.
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
-from backend.app import analyses  # noqa: E402
+from backend.app import analyses, native_camera  # noqa: E402
 
 
 class DirectHelper:
@@ -29,6 +29,18 @@ class DirectHelper:
 def direct_calculations(request, monkeypatch):
     if "real_processes" not in request.fixturenames:
         monkeypatch.setattr(analyses, "Helper", DirectHelper)
+
+
+@pytest.fixture(autouse=True)
+def silent_network(request, monkeypatch):
+    """No test connects to an address in the network to ask for the Wi-Fi of a camera."""
+    if request.path.stem in ("test_native_camera", "test_camera_compatibility"):
+        return
+
+    async def network(*args):
+        raise native_camera.CameraUnavailable("No answer")
+
+    monkeypatch.setattr(native_camera, "network", network)
 
 
 @pytest.fixture
