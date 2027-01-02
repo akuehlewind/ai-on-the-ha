@@ -196,6 +196,37 @@ def test_the_register_is_found_beside_a_barcode(turn):
     assert reading(orient(photo, *found, False)) == (PLACES, str(value))
 
 
+def test_a_register_that_leaves_the_photo_gives_no_wrong_register():
+    """The camera slipped sideways: the first wheels are missing, the barcode is still there."""
+    photo = photograph(METER, Decimal("12078.516"), NORMAL)
+    areas, _ = suggest_regions(photo)
+    assert [area.decimal_place for area in areas] == PLACES
+    first, second = areas[0], areas[1]
+    whole = photo.crop((first.x - second.width, 0, photo.width, photo.height))
+    assert [area.decimal_place for area in suggest_regions(whole)[0]] == PLACES
+    for left in (first.x + first.width // 2, second.x - 2, second.x + second.width // 2):
+        assert suggest_regions(photo.crop((left, 0, photo.width, photo.height))) == ([], [])
+
+
+def barcode() -> Image.Image:
+    """Bars of one height, where single ones in an even rhythm look like the digit 1."""
+    image = Image.new("RGB", (900, 600), (222, 222, 214))
+    pen = ImageDraw.Draw(image)
+    left = 300
+    # n is narrow and w is wide. Bars and gaps take turns.
+    for index, size in enumerate("nwwnnwnwwnwnnnwnnwnwwnnwnnw"):
+        width = {"n": 6, "w": 16}[size] + 2 * (index % 2)
+        if index % 2 == 0:
+            pen.rectangle((left, 250, left + width - 1, 339), fill=(70, 70, 68))
+        left += width
+    return finished(image)
+
+
+def test_a_barcode_is_no_register():
+    assert detect_orientation(barcode()) is None
+    assert suggest_regions(barcode()) == ([], [])
+
+
 @pytest.mark.parametrize("turn", (0, 90))
 def test_a_dim_photo_is_enough_to_find_and_read_the_register(turn):
     value = Decimal("12078.516")

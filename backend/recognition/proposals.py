@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .alignment import Area
 from .dial import dial_proposals
 from .hidden import clear_pair, hidden_pair_scores, on_dark_wheel
-from .layout import find_layout, rank_orientations
+from .layout import find_layout, rank_orientations, register_is_cut_off
 from .segments import read_segments
 from .templates import read_printed_digit
 
@@ -484,6 +484,10 @@ def suggest_regions(image: Image.Image) -> tuple[list[Area], list[str]]:
         candidates = [row for row in candidates if on_meter(row)]
     row = max(candidates, key=lambda group: (len(group), sum(c.w * c.h for c in group)), default=[])
     row = row[:10]
+    print_height = 0.6 * float(np.median([c.h for c in row])) / scale if row else 0.0
+    if (row or len(faces) < 2) and register_is_cut_off(image, print_height):
+        # Without its first digits the register, or any print beside it, gives a wrong value.
+        return [], []
     if not row and len(faces) >= 2:
         ranked = rank_orientations(image)
         if ranked is not None and abs(ranked[0][0]) > 45:

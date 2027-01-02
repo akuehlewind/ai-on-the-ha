@@ -237,6 +237,9 @@ def _best_row(flat: Gray, dials: Sequence[Dial]) -> tuple[float, tuple[Glyph, ..
             # A narrow 1 in between is not counted, so a short row tolerates none.
             if between > (1 if len(row) > 4 else 0) or 1 < ones < len(row) - 1:
                 continue
+            # Wheels that all show a 1 have nothing like it in between, but a barcode has.
+            if max(g[2] for g in row) < 0.35 * h and (inside & ~wide & (offset > 0.1)).any():
+                continue
             heights = np.array([g[3] for g in row])
             score = len(row) - 6 * float(np.mean(errors)) - 5 * float(heights.std() / h)
             score += min(0.6, h / 120)
@@ -266,11 +269,12 @@ def _best_row(flat: Gray, dials: Sequence[Dial]) -> tuple[float, tuple[Glyph, ..
     return max(rows, key=lambda item: item[0], default=(0.0, ()))
 
 
-def _light_row(flat: Gray) -> tuple[float, tuple[Glyph, ...]]:
+def _light_row(flat: Gray, cut_off: bool = False) -> tuple[float, tuple[Glyph, ...]]:
     """Find light digits on dark wheels, where reflections can hide parts of some digits.
 
     Every pair of equally high digits is tried as the two ends of a register. Wheels that
     are about to turn sit a little higher or lower, so neighbors alone do not show its tilt.
+    With `cut_off`, only rows count whose first wheel may lie beyond the left edge.
     """
     glyphs = _glyphs(flat, ())
     if len(glyphs) < 4:
@@ -290,6 +294,10 @@ def _light_row(flat: Gray) -> tuple[float, tuple[Glyph, ...]]:
                 if pitch < 1.1 * h:
                     break
                 place = (center_x - x) / pitch
+                # Half a digit at the edge is a wheel as well.
+                part = near & (heights > 0.45 * h) & (place > -1.25) & (place < -0.75)
+                if cut_off and x > (1.5 if part.any() else 1) * pitch:
+                    continue
                 off = np.abs(place - np.rint(place))
                 complete, row = [], []
                 for step in range(steps + 1):
@@ -304,7 +312,7 @@ def _light_row(flat: Gray) -> tuple[float, tuple[Glyph, ...]]:
                         row.append(Glyph(x + step * pitch, y + step * pitch * slope, 0.6 * h, h))
                     else:
                         break
-                if len(row) <= steps or len(complete) < max(4, 0.6 * len(row)):
+                if len(row) <= steps or len(complete) < max(3 if cut_off else 4, 0.6 * len(row)):
                     continue
                 between = (place > 0) & (place < steps) & (off > 0.3) & near & whole
                 if (between & (widths > 0.3 * h)).any():
@@ -320,7 +328,7 @@ def _light_row(flat: Gray) -> tuple[float, tuple[Glyph, ...]]:
             for mirror in (False, True)
             for half in (False, True)
         )
-        if likeness >= 0.86:
+        if likeness >= (0.8 if cut_off else 0.86):
             return score, cells
     return 0.0, ()
 
@@ -573,3 +581,13 @@ def find_layout(image: Image.Image) -> tuple[list[Box], list[Box]]:
         return max(0, left), max(0, top), min(image.width, right), min(image.height, bottom)
 
     return [in_photo(box) for box in cells], [in_photo(box) for box in faces]
+
+
+def register_is_cut_off(image: Image.Image, height: float) -> bool:
+    """Whether dark wheels reach the left edge, so that the first ones may be missing.
+
+    Rows lower than `height` are print beside a larger register.
+    """
+    _, light, scale = _prepare(image)
+    _, row = _light_row(light, cut_off=True)
+    return bool(row) and float(np.median([g.height for g in row])) >= height * scale
