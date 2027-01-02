@@ -320,6 +320,7 @@
   "Save a shared Wi-Fi network for camera setup and firmware updates.": "カメラのセットアップとファームウェア更新に使う共通の Wi-Fi ネットワークを保存します。",
   "Loading photo…": "写真の読み込み中…",
   "Save Wi-Fi in Settings before enabling automatic updates.": "自動更新を有効にする前に、設定でWi-Fiを保存してください。",
+  "Enter the Wi-Fi password again in Settings to use this Wi-Fi for all cameras.": "この Wi-Fi をすべてのカメラで使うには、設定で Wi-Fi パスワードをもう一度入力してください。",
   "Save Wi-Fi": "Wi-Fiを保存",
   "Forget Wi-Fi": "Wi-Fiを忘れる",
   "Forget Wi-Fi?": "Wi-Fiを忘れる？",

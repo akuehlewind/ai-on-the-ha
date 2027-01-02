@@ -1,6 +1,7 @@
 import asyncio
 import io
 import json
+import sqlite3
 import time
 from unittest.mock import AsyncMock
 
@@ -663,7 +664,10 @@ def test_scheduled_upgrade_and_capture_settings(tmp_path, monkeypatch):
         device_info = client.get("/api/v1/devices").json()["items"][0]
         assert not device_info["update_available"] and device_info["dimmable"]
         assert client.put(photos, json={"flash": 40}).status_code == 200
-        assert not client.put(prefs, json={"forget": True}).json()["saved"]
+        # The network is shared after the restart, so only Settings removes it completely.
+        assert client.put(prefs, json={"forget": True}).json()["saved"]
+        client.put("/api/v1/update-settings", json={"forget": True}).raise_for_status()
+        assert not client.get(prefs).json()["saved"]
         assert not list((tmp_path / "device-keys").glob("*.wifi"))
 
 
@@ -720,7 +724,9 @@ def test_shared_update_settings_control_scheduler(tmp_path, monkeypatch):
             prefs,
             json={"network": {"ssid": "previous", "password": "old-secret"}},
         ).raise_for_status()
-        assert client.put(prefs, json={"enabled": True}).status_code == 409
+        # The camera's own saved network is enough.
+        assert client.put(prefs, json={"enabled": True}).json()["enabled"]
+        assert not client.put(prefs, json={"enabled": False}).json()["enabled"]
         response = client.put(
             global_url,
             json={
@@ -827,8 +833,6 @@ def test_running_update_can_be_followed_and_keeps_photos_away(tmp_path, monkeypa
 
 @pytest.mark.parametrize("conflicting", [False, True])
 def test_update_settings_migrate_existing_preferences(tmp_path, conflicting):
-    import sqlite3
-
     from backend.app.builds import Network
     from backend.app.updates import Credentials
 
@@ -848,6 +852,13 @@ def test_update_settings_migrate_existing_preferences(tmp_path, conflicting):
     with db:
         db.execute("DROP TABLE update_settings")
         db.execute("DELETE FROM schema_migrations WHERE version=15")
+        db.executemany(
+            "INSERT INTO native_cameras VALUES(?,?,?,?,?)",
+            [
+                (first_id, "192.168.10.4", "first", "0.1.0", "2026-12-13T12:00:00Z"),
+                (second_id, "192.168.10.5", "second", "0.1.0", "2026-12-13T12:00:00Z"),
+            ],
+        )
         db.executemany(
             "INSERT INTO update_plans(device_id,time,zone) VALUES(?,?,?)",
             [(first_id, "01:00", "Europe/Berlin"), (second_id, "01:00", "Europe/Berlin")],
@@ -943,6 +954,117 @@ def test_setup_assigns_names_and_reuses_opt_in_wifi(tmp_path, monkeypatch):
             {"device_id": first_id, "ssid": network["ssid"], "camera_name": first["name"]},
         ]
         assert network["password"] not in options.text and "other-test-key" not in options.text
+
+
+@pytest.fixture
+def wifi_cameras(tmp_path, monkeypatch):
+    """Cameras that can be set up, connected and updated, with the Wi-Fi of each build."""
+    from backend.app.imaging import encode_jpeg
+
+    image = encode_jpeg(Image.new("RGB", (80, 64), "gray"))
+    built = []
+
+    async def execute(self, root, *args, timeout):
+        if args[0] == "compile":
+            built.append(json.loads((root / "secrets.yaml").read_text())["wifi_ssid"])
+            (root / "firmware.factory.bin").write_bytes(bytes(4096) + b"\xe9" + bytes(65536))
+            (root / "firmware.ota.bin").write_bytes(b"\xe9" + bytes(65536))
+            return
+        raise RuntimeError("Transfer failed")
+
+    def snapshot(host, *args, **kwargs):
+        return native_camera.CameraFrame(image, "0.1.0-alpha.1", host)
+
+    monkeypatch.setattr(native_camera, "probe", AsyncMock(return_value="abc"))
+    monkeypatch.setattr(native_camera, "snapshot", snapshot)
+    monkeypatch.setattr(Builds, "execute", execute)
+
+    def start():
+        app = create_app(
+            Settings(data_dir=tmp_path, api_token="secret", local_camera=True, worker_enabled=False)
+        )
+        app.state.builds.cli = "mock"
+        return TestClient(app, headers={"Authorization": "Bearer secret"})
+
+    def add(client, ssid, address, remember=True):
+        device, _ = setup(client)
+        query = "?remember=true" if remember else ""
+        network = {"ssid": ssid, "password": "test-password"}
+        client.post(device + "/firmware" + query, json=network).raise_for_status()
+        assert wait_for(client, device + "/firmware", {"ready", "failed"})["state"] == "ready"
+        if address:
+            client.put(device + "/connection", json={"host": address}).raise_for_status()
+        return device
+
+    def updated_with(client, device):
+        built.clear()
+        client.post(device + "/firmware/update").raise_for_status()
+        wait_for(client, device + "/firmware", {"failed"})
+        return built[0]
+
+    return start, add, updated_with
+
+
+def shared_wifi(client):
+    return client.get("/api/v1/update-settings").json()["ssid"]
+
+
+def test_remembered_wifi_appears_in_settings_once_the_camera_is_connected(wifi_cameras):
+    start, add, updated_with = wifi_cameras
+    with start() as client:
+        # A mistyped name must not become the network of all cameras.
+        add(client, "Typo", None)
+        assert shared_wifi(client) is None
+        camera = add(client, "Home", "192.168.10.4")
+        assert shared_wifi(client) == "Home"
+        assert client.put(camera + "/updates", json={"enabled": True}).json()["enabled"]
+        assert updated_with(client, camera) == "Home"
+
+        # A camera set up with the shared network needs no further choice.
+        second = add(client, "Home", "192.168.10.5", remember=False)
+        assert client.put(second + "/updates", json={"enabled": True}).json()["enabled"]
+
+
+def test_shared_wifi_never_replaces_another_network_of_a_camera(wifi_cameras):
+    start, add, updated_with = wifi_cameras
+    with start() as client:
+        unknown = add(client, "Garden", "192.168.10.4", remember=False)
+        assert shared_wifi(client) is None
+        add(client, "Home", "192.168.10.5")
+        other = add(client, "Garage", "192.168.10.6")
+        assert shared_wifi(client) == "Home"
+        assert updated_with(client, other) == "Garage"
+        assert client.put(other + "/updates", json={"enabled": True}).json()["enabled"]
+
+        assert not client.get(unknown + "/updates").json()["saved"]
+        assert client.post(unknown + "/firmware/update").status_code == 409
+        refused = client.put(unknown + "/updates", json={"enabled": True})
+        assert refused.status_code == 409 and "password again" in refused.text
+
+        # Saving in Settings is a decision for all cameras.
+        network = {"ssid": "Home", "password": "test-password"}
+        client.put("/api/v1/update-settings", json={"network": network}).raise_for_status()
+        assert client.put(unknown + "/updates", json={"enabled": True}).json()["enabled"]
+        assert updated_with(client, other) == "Home"
+
+
+def test_wifi_remembered_by_an_earlier_version_is_taken_over(wifi_cameras, tmp_path):
+    start, add, updated_with = wifi_cameras
+    with start() as client:
+        camera = add(client, "Home", "192.168.10.4")
+        unknown = add(client, "Garden", "192.168.10.5", remember=False)
+        add(client, "Typo", None)
+    # Earlier versions kept the network with the camera and left Settings empty.
+    (tmp_path / "device-keys" / "shared-updates.wifi").unlink()
+    with sqlite3.connect(tmp_path / "meter.sqlite3") as db:
+        db.execute("DROP TABLE separate_networks")
+    with start() as client:
+        assert shared_wifi(client) == "Home"
+        assert updated_with(client, camera) == "Home"
+        assert not client.get(unknown + "/updates").json()["saved"]
+        client.put("/api/v1/update-settings", json={"forget": True}).raise_for_status()
+    with start() as client:
+        assert shared_wifi(client) is None
 
 
 def test_supervisor_mqtt_is_optional_and_respects_explicit_broker(monkeypatch):
@@ -1538,7 +1660,6 @@ def test_scheduled_photo_is_collected_after_a_long_status_check(tmp_path, monkey
 
 
 def test_manual_photo_does_not_displace_a_scheduled_reading(tmp_path, monkeypatch):
-    import sqlite3
     from datetime import UTC, datetime, timedelta
 
     from firmware.generator import AUTONOMOUS_CAPTURE_VERSION

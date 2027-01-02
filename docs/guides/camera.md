@@ -127,7 +127,7 @@ The connection dialog uses one encrypted snapshot per attempt and checks the lin
 
 Wi-Fi credentials are submitted to the server and embedded in each binary. The compiler runs in a private temporary directory. The server discards compiler output and removes the workspace after normal completion or cancellation. A hard crash can leave temporary files. Factory downloads expire after 30 minutes or on restart. A downloaded copy remains sensitive until removed. Never publish firmware binaries or credentials.
 
-Choosing to remember Wi-Fi details stores a private password file for updates. You can forget the saved Wi-Fi details in Settings. The app keeps per-device API and fallback access keys in the private `device-keys` directory under its data root. Protect backups like network passwords. Restoring those keys preserves pairing. Losing the keys requires USB installation again. Refreshing a browser never initiates a flash.
+Choosing to remember Wi-Fi details stores a private password file for updates. Once the camera is connected, these details also become the shared Wi-Fi in **Settings**, unless one is already saved there. A camera that uses another network, or whose network was not remembered, never receives the shared Wi-Fi on its own. Saving Wi-Fi details in **Settings** applies them to all cameras. You can forget the saved Wi-Fi details in Settings. The app keeps per-device API and fallback access keys in the private `device-keys` directory under its data root. Protect backups like network passwords. Restoring those keys preserves pairing. Losing the keys requires USB installation again. Refreshing a browser never initiates a flash.
 
 ## Home Assistant MQTT Discovery
 

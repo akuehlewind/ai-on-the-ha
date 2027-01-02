@@ -56,6 +56,8 @@ export const deApp: Record<string, string> = {
   "Loading photo…": "Foto wird geladen …",
   "Save Wi-Fi in Settings before enabling automatic updates.":
     "Speichere zuerst das WLAN unter Einstellungen, um automatische Updates zu aktivieren.",
+  "Enter the Wi-Fi password again in Settings to use this Wi-Fi for all cameras.":
+    "Gib das WLAN-Passwort unter Einstellungen noch einmal ein, um dieses WLAN für alle Kameras zu verwenden.",
   "Save Wi-Fi": "WLAN speichern",
   "Forget Wi-Fi": "WLAN-Daten löschen",
   "Forget Wi-Fi?": "WLAN-Daten löschen?",

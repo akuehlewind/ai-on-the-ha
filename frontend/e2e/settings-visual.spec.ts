@@ -101,6 +101,17 @@ for (const viewport of [
           "placeholder",
           "****",
         );
+        // The menu stays in the top right corner of its card.
+        const network = settings.locator(".firmware-network");
+        const menu = await network
+          .getByRole("button", { name: "WLAN-Aktionen" })
+          .boundingBox();
+        const title = await network.getByRole("heading").boundingBox();
+        const field = await network.getByLabel("WLAN-Passwort").boundingBox();
+        expect(Math.abs(menu!.y - title!.y)).toBeLessThan(8);
+        expect(
+          Math.abs(menu!.x + menu!.width - field!.x - field!.width),
+        ).toBeLessThan(20);
         await expect(settings.locator(".photo-storage")).toContainText("24");
         // Diagnostics stay available before the first camera exists.
         await expect(
