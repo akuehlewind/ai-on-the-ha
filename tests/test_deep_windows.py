@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from backend.app.imaging import orient
 from backend.recognition.analysis import Frame, analyze, whole_digit
-from backend.recognition.dial import pointer_angle
+from backend.recognition.dial import _red_direction, pointer_angle
 from backend.recognition.glyphs import _SHORT_STEM_4, _WHEEL_STROKES, _bridged, match_digit
 from backend.recognition.hidden import on_dark_wheel
 from backend.recognition.layout import detect_orientation, flatten
@@ -193,6 +193,21 @@ def test_a_wide_needle_points_to_its_tip_whatever_the_size_of_the_frame(angle, s
     dial = Image.new("RGB", (240, 240), PAPER)
     needle(ImageDraw.Draw(dial), 120, 120, angle)
     found = pointer_angle(dial.crop((120 - size, 120 - size, 120 + size, 120 + size)))
+    assert found is not None
+    assert abs((found - angle + 180) % 360 - 180) <= 5
+
+
+@pytest.mark.parametrize("angle", range(0, 360, 30))
+def test_a_wide_needle_is_measured_although_a_number_covers_its_tip(angle):
+    dial = Image.new("RGB", (240, 240), PAPER)
+    needle(ImageDraw.Draw(dial), 120, 120, angle)
+    # The number is printed on the glass. Little of the red shows through it.
+    along = sin(radians(angle)), -cos(radians(angle))
+    y, x = np.mgrid[:240, :240] - 120
+    pixels = np.array(dial)
+    red = pixels[..., 0] > 1.5 * pixels[..., 1]
+    pixels[red & (x * along[0] + y * along[1] > 28)] = (104, 32, 32)
+    found = _red_direction(Image.fromarray(pixels))
     assert found is not None
     assert abs((found - angle + 180) % 360 - 180) <= 5
 

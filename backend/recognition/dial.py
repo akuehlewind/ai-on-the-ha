@@ -56,7 +56,7 @@ def _hub_direction(image: Image.Image, *, verify_center: bool = False) -> int | 
     return _needle_direction(ink, verify_center)
 
 
-def _red_ink(image: Image.Image) -> np.ndarray | None:
+def _red_ink(image: Image.Image, share: float = 0.5) -> np.ndarray | None:
     """Mark what is redder than the dial, whatever the light and its tint.
 
     Printed numbers have the tint of the dial, so they do not count where the needle covers them.
@@ -69,17 +69,28 @@ def _red_ink(image: Image.Image) -> np.ndarray | None:
     hub = float(np.median(redness[center < 10**2]))
     if hub < 1.15 * dial:
         return None
-    ink = (redness > (hub + dial) / 2) & (center < 43**2)
+    ink = (redness > dial + share * (hub - dial)) & (center < 43**2)
     return np.asarray(ink.astype(np.uint8))
 
 
 def _red_direction(image: Image.Image) -> int | None:
     """Measure a red needle with a round hub and a narrow shaft, or a wide one by its tip."""
-    ink = _red_ink(image)
-    if ink is None:
-        return None
-    angle = _needle_direction(ink, verify_center=True)
-    return angle if angle is not None else _tip_direction(ink)
+    unsure = None
+    # Where a printed number covers the tip, the needle is less red. Without its tip, a wide needle
+    # has no clear direction, so what is only a little red counts in a second attempt.
+    for share in (0.5, 0.3):
+        ink = _red_ink(image, share)
+        if ink is None:
+            return None
+        angle, tip = _needle_direction(ink, verify_center=True), _tip_direction(ink)
+        if angle is None:
+            angle = tip
+        elif tip is not None and abs(_difference(angle, tip)) > 8:
+            unsure = angle if unsure is None else unsure
+            continue
+        if angle is not None:
+            return angle
+    return unsure
 
 
 def _tip_direction(ink: np.ndarray) -> int | None:
