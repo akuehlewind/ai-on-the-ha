@@ -2,11 +2,15 @@
 
 ## {{ version }}
 
-- A last digit wheel that stands between two digits is now read reliably, for example while it turns from 8 to 9. Such photos often gave no reading until the wheel had finished its turn, which could take hours.
-- Gas meters with light digits on black wheels: a bright reflection across the wheels no longer turns a 0 into an 8. If it covers too much of a digit, the reading stays open instead of showing a wrong value.
-- On these meters, a digit that rests a little lower or higher in its window is now read as well. The last wheel is found and read more often, and the register is also found in dim photos.
-- A bold 0 that fills its frame is no longer read as a 1.
-- Automatic setup no longer takes the small silver wheel that shows a flow for a dial. It also finds dials whose needle lies partly in the shadow.
-- **Take new photo** now always takes a new photo, also after you change the flash or other picture settings.
-- **Detect reading areas** now takes a new photo first. A new meter is no longer set up with an old photo.
-- After you discard or adjust the suggested reading areas, a new photo or a different flash no longer replaces them.
+- **Cameras now update their firmware automatically by default.** This applies to every camera whose Wi-Fi details are saved and confirmed. You can turn it off for each camera under **Cameras**. Where it was turned off, it stays off.
+- Each camera keeps its own Wi-Fi network during an update, so your cameras can use different networks. Before an update with saved details, the app checks which network the camera uses. If it does not match, nothing is installed.
+- Wi-Fi details entered while setting up a camera are now saved unless you turn this off. They also appear under **Settings → Wi-Fi network**.
+- Cameras no longer hold each other up. Photos are fetched and evaluated separately for each camera, and an evaluation that hangs is stopped after two minutes. Taking a photo no longer hangs while you adjust reading areas, and if something takes too long, the app says so.
+- Reading digits is faster, especially on meters with light digits on black wheels.
+- On meters with light digits on black wheels, more digits are read when a bright reflection lies across them.
+- The meter page now tells you when the camera has moved and part of the meter is no longer in the photo. It also warns in advance when the meter gets much closer to the edge.
+- A dial is now also read when the tip of its needle lies under a printed number.
+- Automatic setup no longer takes a barcode for the register. If the first digits of a meter with light digits on black wheels are outside the photo, no reading areas are suggested.
+- While a photo is being evaluated, the meter settings are locked, so nothing gets mixed up.
+- The question about unsaved reading areas appears only after you changed something yourself, no longer after the app adjusted the areas on its own.
+- On phones, the menu of the Wi-Fi settings is back in the top right corner of its card.
