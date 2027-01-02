@@ -1,12 +1,14 @@
 """SQLite and local image adapter for meter analysis."""
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
+from typing import Any
 
 import numpy as np
 from PIL import Image
@@ -22,10 +24,12 @@ from backend.recognition.alignment import (
 from backend.recognition.analysis import Estimate, Frame, analyze
 
 from . import doubts, readings
+from .analyses import Analyses, Closed, Priority, Unfinished
 from .camera_movement import CameraMovement
 from .imaging import ImageError, decode_jpeg, orient
 from .store import Store, now
-from .turns import Priority, Turns
+
+UNFINISHED = "analysis_unfinished"
 
 
 def reading_limit(meter: dict) -> str:
@@ -60,13 +64,48 @@ class Placement:
 
 
 class AnalysisStore:
-    def __init__(self, store: Store, artifacts: Path):
+    def __init__(self, store: Store, artifacts: Path, analyses: Analyses | None = None):
         self.store = store
         self.artifacts = artifacts
         self.movement = CameraMovement()
-        self.turns = Turns()
+        self.analyses = analyses or Analyses()
         self._placement_lock = Lock()
         self._placements = lru_cache(maxsize=64)(self._find_placement)
+
+    def calculate[T](
+        self,
+        function: Callable[..., T],
+        *arguments: Any,
+        priority: Priority,
+        meter_id: str,
+        replaces: str | None = None,
+    ) -> T:
+        """Run a calculation in a process of its own. The database must not be locked meanwhile."""
+        try:
+            return self.analyses.run(
+                function, *arguments, priority=priority, meter_id=meter_id, replaces=replaces
+            )
+        except Unfinished as exc:
+            raise AnalysisError(503, UNFINISHED, "This did not work. Try again.") from exc
+        except Closed as exc:
+            raise AnalysisError(503, "app_stopped", "This did not work. Try again.") from exc
+
+    def read_photo(
+        self,
+        frame: Any,
+        function: Callable[..., Estimate],
+        *arguments: Any,
+        priority: Priority,
+    ) -> Estimate:
+        """Read a saved photo. One that cannot be finished counts as unreadable."""
+        try:
+            return self.calculate(function, *arguments, priority=priority, meter_id=frame.meter_id)
+        except AnalysisError as exc:
+            if exc.code != UNFINISHED or priority > Priority.SCHEDULED:
+                raise
+            return Estimate(
+                frame.capture_id, frame.revision, "unreadable", "The last photo could not be read."
+            )
 
     def placement(
         self, meter_id: str, capture_id: str, revision: int, *, search: bool = False
@@ -265,8 +304,7 @@ class AnalysisStore:
             (capture_id, revision),
         )
         if not known:
-            with self.turns.take(Priority.PREVIEW):
-                estimate = analyze(frame)
+            estimate = self.calculate(analyze, frame, priority=Priority.PREVIEW, meter_id=meter_id)
             return {region.id: region.digit for region in estimate.regions}
         # Later readings could change the decision about a turning wheel, so keep the first one.
         value = Decimal(known["candidate"])
@@ -278,15 +316,13 @@ class AnalysisStore:
 
     def evaluate(self, meter_id: str, capture_id: str, priority: Priority) -> Estimate:
         frame = self.load(meter_id, capture_id)
-        with self.turns.take(priority):
-            estimate = analyze(frame)
+        estimate = self.read_photo(frame, analyze, frame, priority=priority)
         self.save(frame, estimate)
         return estimate
 
     def evaluate_snapshot(self, meter_id: str, capture_id: str) -> Estimate:
         frame = self.load(meter_id, capture_id)
-        with self.turns.take(Priority.PHOTO):
-            estimate = analyze(frame)
+        estimate = self.read_photo(frame, analyze, frame, priority=Priority.SCHEDULED)
         self.save(frame, estimate, accept_snapshot=True)
         return estimate
 

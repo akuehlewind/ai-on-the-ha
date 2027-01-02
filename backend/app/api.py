@@ -45,6 +45,7 @@ from backend.simulator.instruments import INSTRUMENTS, Instrument
 from firmware.generator import BOARD_PROFILES
 
 from . import camera_networks, diagnostics, native_camera, readings, retention, virtual_cameras
+from .analyses import Analyses, Priority, Replaced
 from .analysis_store import AnalysisError, AnalysisStore, reading_limit
 from .builds import (
     FIRMWARE_VERSION,
@@ -70,7 +71,6 @@ from .photo_collection import PhotoCollection
 from .photo_settings import PhotoSettings
 from .publication import Publications
 from .store import Store, now
-from .turns import Priority, Replaced
 from .units import MeterUnit
 from .updates import (
     SHARED_NETWORK,
@@ -784,8 +784,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     publications = Publications(store, broker=broker)
     artifacts = config.data_dir / "artifacts"
     artifacts.mkdir(parents=True, exist_ok=True)
-    analysis = AnalysisStore(store, artifacts)
-    gauges = GaugeStore(store, artifacts)
+    analyses = Analyses()
+    analysis = AnalysisStore(store, artifacts, analyses)
+    gauges = GaugeStore(store, artifacts, analyses)
     virtual = VirtualCameras(store)
     collection = PhotoCollection(store, config.data_dir / "photo-collection", artifacts)
     download_tickets: dict[str, float] = {}
@@ -793,8 +794,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     stop = asyncio.Event()
     capture_config_changed = asyncio.Event()
     collection_wanted: dict[str, asyncio.Event] = {}
-    # Photos wait for their analysis one by one. Only a few of them may take up memory meanwhile.
-    imports = asyncio.Semaphore(2)
+    # Only a few of the photos that wait for their analysis may take up memory meanwhile.
+    imports = asyncio.Semaphore(analyses.size + 1)
     capture_loop: asyncio.AbstractEventLoop | None = None
     tasks: list[asyncio.Task[None]] = []
     # Updates requested in Home Assistant. They run one after the other.
@@ -871,6 +872,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await task
             except asyncio.CancelledError:
                 pass
+        await asyncio.to_thread(analyses.close)
         # A running photo cannot be cancelled, but it must not outlive the database.
         await asyncio.gather(*light_tasks.values(), return_exceptions=True)
         await builds.close()
@@ -1517,23 +1519,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         notify_capture_config()
         return data, image, frame.version
 
-    def fully_read(image, regions):
+    def fully_read(meter_id, image, regions):
         frame = Frame("", "", 0, tuple(regions), image, image, (), datetime_now(), None, None)
-        with analysis.turns.take(Priority.PREVIEW):
-            result = analyze(frame)
+        result = analysis.calculate(analyze, frame, priority=Priority.PREVIEW, meter_id=meter_id)
         return all(region.digit is not None for region in result.regions)
 
-    def has_reading_areas(image):
-        upright = find_orientation(image)
-        return bool(find_regions(orient(image, *upright, False) if upright else image)[0])
+    def has_reading_areas(meter_id, image):
+        upright = find_orientation(meter_id, image)
+        turned = orient(image, *upright, False) if upright else image
+        return bool(find_regions(meter_id, turned)[0])
 
-    def find_orientation(image):
-        with analysis.turns.take(Priority.PREVIEW):
-            return detect_orientation(image)
+    def find_orientation(meter_id, image):
+        return analysis.calculate(
+            detect_orientation, image, priority=Priority.PREVIEW, meter_id=meter_id
+        )
 
-    def find_regions(image):
-        with analysis.turns.take(Priority.PREVIEW):
-            return suggest_regions(image)
+    def find_regions(meter_id, image):
+        return analysis.calculate(
+            suggest_regions, image, priority=Priority.PREVIEW, meter_id=meter_id
+        )
 
     def shares_camera(meter_id, device_id):
         return bool(
@@ -1559,7 +1563,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             better = settings.corrected_for(photo[1])
             guess = better is None
             if guess:
-                if meter["quantity"] == "gauge" or has_reading_areas(photo[1]):
+                if meter["quantity"] == "gauge" or has_reading_areas(meter["id"], photo[1]):
                     break
                 better = settings.other_light()
             if better is None:
@@ -1571,7 +1575,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 break
             settings = better
             # Different light is only an attempt, so it has to show the meter.
-            if not guess or has_reading_areas(photo[1]):
+            if not guess or has_reading_areas(meter["id"], photo[1]):
                 kept = photo, settings
         photo, settings = kept
         if settings != PhotoSettings(flash=100):
@@ -2704,10 +2708,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if revision and profile_has_regions(meter_id, revision):
             try:
                 if meter_row(meter_id)["quantity"] == "gauge":
-                    return gauges.evaluate(meter_id, cap["id"], accept=accept_snapshot)
+                    return gauges.evaluate(
+                        meter_id,
+                        cap["id"],
+                        Priority.SCHEDULED if accept_snapshot else Priority.REQUESTED,
+                        accept=accept_snapshot,
+                    )
                 if accept_snapshot:
                     return analysis.evaluate_snapshot(meter_id, cap["id"])
-                return analysis.evaluate(meter_id, cap["id"], Priority.PHOTO)
+                return analysis.evaluate(meter_id, cap["id"], Priority.REQUESTED)
             except AnalysisError as exc:
                 if exc.code == "dimensions_mismatch":
                     store.execute(
@@ -3131,7 +3140,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     def preview(meter_id: str, body: PreviewRequest):
         if item("meters", meter_id, "Meter")["quantity"] == "gauge":
-            return gauges.evaluate(meter_id, body.capture_id)
+            return gauges.evaluate(meter_id, body.capture_id, Priority.PREVIEW)
         return analysis.evaluate(meter_id, body.capture_id, Priority.PREVIEW)
 
     def draft_photo(meter_id: str, body: SuggestionRequest):
@@ -3158,20 +3167,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         _, image = draft_photo(meter_id, body)
         current = body.rotation, body.flip_horizontal, body.flip_vertical
         chosen = current
-        if auto_orient and (upright := find_orientation(image)) is not None:
+        if auto_orient and (upright := find_orientation(meter_id, image)) is not None:
             # Keep an orientation that is already right, including a manual fine adjustment.
             tilt = abs((upright[0] - body.rotation + 180) % 360 - 180)
             if tilt > 3 or upright[1] != body.flip_horizontal or body.flip_vertical:
                 chosen = *upright, False
-        regions, uncertain = find_regions(orient(image, *chosen))
-        readable = bool(regions) and fully_read(orient(image, *chosen), regions)
+        regions, uncertain = find_regions(meter_id, orient(image, *chosen))
+        readable = bool(regions) and fully_read(meter_id, orient(image, *chosen), regions)
         if auto_orient and regions and not readable:
             # A digit at the edge of legibility is often clear after a slightly different turn.
             for step in (1, -1, 2):
                 turned = (chosen[0] + step + 180) % 360 - 180, *chosen[1:]
                 candidate = orient(image, *turned)
-                other, open_places = find_regions(candidate)
-                if len(other) == len(regions) and fully_read(candidate, other):
+                other, open_places = find_regions(meter_id, candidate)
+                if len(other) == len(regions) and fully_read(meter_id, candidate, other):
                     chosen, regions, uncertain = turned, other, open_places
                     readable = True
                     break
@@ -3290,8 +3299,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             None,
             None,
         )
-        with analysis.turns.take(Priority.PREVIEW, replaces=editor):
-            return analyze(frame)
+        return analysis.calculate(
+            analyze, frame, priority=Priority.PREVIEW, meter_id=meter_id, replaces=editor
+        )
 
     def require_readable(meter_id: str, cap, image, regions: list[Region], accepted: list[str]):
         """Settings that hide the meter must not be saved, also not with an outdated result."""
@@ -3876,8 +3886,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return unreadable
 
     def read_in_background(frame):
-        with analysis.turns.take(Priority.BACKGROUND):
-            return analyze(frame)
+        return analysis.calculate(
+            analyze, frame, priority=Priority.BACKGROUND, meter_id=frame.meter_id
+        )
 
     def try_other_light(device_id, host, settings, unreadable, meter_count):
         """Repeat an unreadable scheduled photo with other light and keep what works repeatedly."""

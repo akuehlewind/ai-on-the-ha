@@ -16,6 +16,7 @@ checks = [
         "mypy",
         "--strict",
         "--follow-imports=silent",
+        "backend/app/analyses.py",
         "backend/app/build_progress.py",
         "backend/app/recovery.py",
         "backend/app/virtual_cameras.py",

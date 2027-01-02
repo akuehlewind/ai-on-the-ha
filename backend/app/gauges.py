@@ -16,6 +16,7 @@ from backend.recognition.gauge import reader
 from backend.recognition.gauge.scale import Mark, Scale
 
 from . import readings
+from .analyses import Priority
 from .analysis_store import AnalysisError, AnalysisStore
 from .flow import expires_after
 from .imaging import ImageError, decode_jpeg, orient
@@ -47,6 +48,18 @@ def dump_scale(scale: Scale, needle: float) -> str:
 def load_scale(text: str) -> tuple[Scale, float]:
     row = json.loads(text)
     return Scale(row["x"], row["y"], tuple(Mark(**m) for m in row["marks"])), row["needle"]
+
+
+def read_gauge(frame: GaugeFrame) -> Estimate:
+    result = reader.read(frame.image, frame.reference, frame.scale, frame.needle)
+    value = None if result.value is None else frame.scale.settled(result.value, frame.previous)
+    return Estimate(
+        frame.capture_id,
+        frame.revision,
+        "unreadable" if value is None else "needs_review",
+        result.reason or "Check the value against the photo.",
+        value,
+    )
 
 
 def area(scale: Scale, size: tuple[int, int]) -> dict[str, Any]:
@@ -129,17 +142,11 @@ class GaugeStore(AnalysisStore):
             float(value) if value is not None else None,
         )
 
-    def evaluate(self, meter_id: str, capture_id: str, *, accept: bool = False) -> Estimate:
+    def evaluate(
+        self, meter_id: str, capture_id: str, priority: Priority, *, accept: bool = False
+    ) -> Estimate:
         frame = self.load_gauge(meter_id, capture_id)
-        result = reader.read(frame.image, frame.reference, frame.scale, frame.needle)
-        value = None if result.value is None else frame.scale.settled(result.value, frame.previous)
-        estimate = Estimate(
-            capture_id,
-            frame.revision,
-            "unreadable" if value is None else "needs_review",
-            result.reason or "Check the value against the photo.",
-            value,
-        )
+        estimate = self.read_photo(frame, read_gauge, frame, priority=priority)
         self.save(frame, estimate, accept_snapshot=accept)
         return estimate
 

@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from backend.app import gauge_api, gauges, light_search, measurements, mqtt, native_camera, readings
+from backend.app.analyses import Priority
 from backend.app.analysis_store import AnalysisError
 from backend.app.api import create_app
 from backend.app.builds import FIRMWARE_VERSION
@@ -596,7 +597,7 @@ def test_a_damaged_setup_gives_no_value(client):
     reader = GaugeStore(store, artifacts)
     later = add_photo(client, meter, photograph(PRESSURE, 6, moved(NORMAL, 1)), 5)
     with pytest.raises(AnalysisError, match="not found"):
-        reader.evaluate(ident, "unknown")
+        reader.evaluate(ident, "unknown", Priority.PREVIEW)
     with pytest.raises(AnalysisError, match="not found"):
         reader.save_setup(ident, "unknown", 1, 0, SCALE, 0)
     with pytest.raises(AnalysisError, match="changed"):
@@ -604,13 +605,13 @@ def test_a_damaged_setup_gives_no_value(client):
     # Without its reference, a photo must not be compared with itself.
     store.execute("UPDATE captures SET artifact='' WHERE id=?", (capture,))
     with pytest.raises(AnalysisError, match="missing"):
-        reader.evaluate(ident, later)
+        reader.evaluate(ident, later, Priority.PREVIEW)
     store.execute("DELETE FROM gauge_scales")
     with pytest.raises(AnalysisError, match="Set up the scale"):
-        reader.evaluate(ident, later)
+        reader.evaluate(ident, later, Priority.PREVIEW)
     store.execute("INSERT INTO meter_camera_changes VALUES(?,1000,1000)", (ident,))
     with pytest.raises(AnalysisError, match="replacement"):
-        reader.evaluate(ident, later)
+        reader.evaluate(ident, later, Priority.PREVIEW)
 
 
 @pytest.mark.parametrize("version", [18, 19])

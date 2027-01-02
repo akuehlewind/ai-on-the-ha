@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from backend.app import api, native_camera
+from backend.app.analyses import places
 from backend.app.main import Settings, create_app
 from firmware.generator import AUTONOMOUS_CAPTURE_VERSION
 
@@ -95,6 +96,7 @@ def test_a_hanging_camera_does_not_hold_up_the_others(cameras):
 def test_photos_waiting_for_their_analysis_do_not_block_a_requested_one(cameras, monkeypatch):
     client, meters, *_ = cameras
     release, waiting = threading.Event(), []
+    most = places() + 1
     decode = api.decode_jpeg
 
     def slow_decode(data):
@@ -105,9 +107,9 @@ def test_photos_waiting_for_their_analysis_do_not_block_a_requested_one(cameras,
 
     monkeypatch.setattr(api, "decode_jpeg", slow_decode)
     try:
-        wait_until(lambda: len(waiting) >= 2)
+        wait_until(lambda: len(waiting) >= most)
         time.sleep(1)  # By now every camera has a photo that waits.
-        assert len(waiting) == 2  # Only a few photos take up memory at the same time.
+        assert len(waiting) == most  # Only a few photos take up memory at the same time.
         job = client.post(next(iter(meters.values())) + "/capture").json()
 
         def finished():
