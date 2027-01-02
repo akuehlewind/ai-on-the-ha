@@ -54,6 +54,11 @@ def signature(image: Image.Image) -> bytes | None:
     return bytes(bits)
 
 
+def _distance(left: bytes, right: bytes) -> int:
+    """Return the number of pixels in which two features differ."""
+    return (int.from_bytes(left) ^ int.from_bytes(right)).bit_count()
+
+
 def read_digit(image: Image.Image, samples: list[tuple[int, bytes]]) -> int | None:
     """Return a digit only when its nearest labeled template is sufficiently clear."""
     query = signature(image)
@@ -67,7 +72,7 @@ def read_digit(image: Image.Image, samples: list[tuple[int, bytes]]) -> int | No
 
     distances: dict[int, int] = {}
     for label, feature in samples:
-        distance = sum((left ^ right).bit_count() for left, right in zip(query, feature))
+        distance = _distance(query, feature)
         distances[label] = min(distance, distances.get(label, _PIXELS + 1))
     ranked = sorted(distances.items(), key=lambda item: item[1])
     best_label, best_distance = ranked[0]
@@ -104,7 +109,8 @@ def printed_digits() -> tuple[tuple[int, bytes], ...]:
     return tuple(samples)
 
 
-def _wheel_features(gray: Image.Image, *, complete: bool = False) -> Iterator[list[bytes]]:
+def _wheel_features(gray: Image.Image) -> Iterator[list[tuple[bytes, bool]]]:
+    """Return the features of the glyph, and for each whether the whole glyph is in the window."""
     w, h = gray.size
     # Ignore the surrounding wheel bezel and remove the local lighting gradient.
     cell = gray.crop((round(0.13 * w), round(0.12 * h), round(0.87 * w), round(0.84 * h)))
@@ -118,29 +124,26 @@ def _wheel_features(gray: Image.Image, *, complete: bool = False) -> Iterator[li
         peak = cast(tuple[int, int], contrast.getextrema())[1]
         if peak < 16:
             continue
-        cx, cy = cell.width, cell.height
-        seed = max(
-            ((x, y) for x in range(cx // 4, 3 * cx // 4) for y in range(cy // 5, 4 * cy // 5)),
-            key=lambda point: cast(int, contrast.getpixel(point)),
-        )
-        features: list[bytes] = []
+        levels = np.asarray(contrast)
+        cy, cx = levels.shape
+        # The first of equally light pixels counts, column by column.
+        middle_part = levels[cy // 5 : 4 * cy // 5, cx // 4 : 3 * cx // 4]
+        column, row = divmod(int(middle_part.T.argmax()), middle_part.shape[0])
+        seed = row + cy // 5, column + cx // 4
+        features: list[tuple[bytes, bool]] = []
         for fraction in (0.22, 0.30, 0.38):
-            mask = contrast.point(lambda v: 255 if v > max(3, peak * fraction) else 0)
-            if not mask.getpixel(seed):
+            mask = (levels > max(3, peak * fraction)).astype(np.uint8)
+            if not mask[seed]:
                 continue
-            ImageDraw.floodfill(mask, seed, 128)
-            glyph = mask.point(lambda v: 255 if v == 128 else 0)
-            bounds = glyph.getbbox()
-            if not bounds or bounds[3] - bounds[1] < cy * 0.36:
+            _, labels, parts, _ = cv2.connectedComponentsWithStats(mask, connectivity=4)
+            part = labels[seed]
+            left, top, width, height, _ = parts[part].tolist()
+            if height < cy * 0.36:
                 continue
-            if complete and (
-                bounds[0] == 0 or bounds[1] == 0 or bounds[2] == cx or bounds[3] == cy
-            ):
-                continue
-            query = signature(glyph)
-            if query is None:
-                continue
-            features.append(query)
+            query = signature(Image.fromarray(np.where(labels == part, 255, 0).astype(np.uint8)))
+            if query is not None:
+                complete = left > 0 and top > 0 and left + width < cx and top + height < cy
+                features.append((query, complete))
         yield features
 
 
@@ -152,16 +155,14 @@ def wheel_samples(image: Image.Image, digit: int) -> list[tuple[int, bytes]]:
     return [
         (digit, feature)
         for group in _wheel_features(gray)
-        for feature in group
+        for feature, _ in group
         if _matches_digit(feature, digit)
     ]
 
 
 def _matches_digit(feature: bytes, digit: int) -> bool:
     # Only use a reference variant whose closest generic label agrees.
-    distance, label = min(
-        (sum((a ^ b).bit_count() for a, b in zip(feature, s)), n) for n, s in printed_digits()
-    )
+    distance, label = min((_distance(feature, s), n) for n, s in printed_digits())
     return label == digit and distance <= 76
 
 
@@ -177,10 +178,11 @@ def read_printed_digit(
     if direct is not None:
         return direct
     groups = list(_wheel_features(gray))
-    result = _read_wheel_features(groups, samples)
+    result = _read_wheel_features([[query for query, _ in group] for group in groups], samples)
     if result is not None:
         return result
-    complete_groups = [group for group in _wheel_features(gray, complete=True) if len(group) >= 2]
+    complete_groups = [[query for query, complete in group if complete] for group in groups]
+    complete_groups = [group for group in complete_groups if len(group) >= 2]
     if not complete_groups:
         return None
     return _read_wheel_features(complete_groups, samples + list(_blurred_printed_digits()))
@@ -223,7 +225,7 @@ def _blurred_printed_digits() -> tuple[tuple[int, bytes], ...]:
         for digit, tile in variants
         for radius in (1.5, 2.5, 3.5)
         for group in _wheel_features(tile.filter(ImageFilter.GaussianBlur(radius)))
-        for feature in group
+        for feature, _ in group
     )
 
 
@@ -234,11 +236,7 @@ def _read_wheel_features(groups: list[list[bytes]], samples: list[tuple[int, byt
         for query in group:
             distances = sorted(
                 (
-                    min(
-                        sum((a ^ b).bit_count() for a, b in zip(query, sample))
-                        for label, sample in samples
-                        if label == digit
-                    ),
+                    min(_distance(query, sample) for label, sample in samples if label == digit),
                     digit,
                 )
                 for digit in range(10)

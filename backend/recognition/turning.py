@@ -109,30 +109,41 @@ def pair_scores(image: Image.Image) -> tuple[np.ndarray, np.ndarray] | None:
     for height, styles in zip(HEIGHTS, _inks(), strict=True):
         # The middle of the window as a position of the upper edge of a digit.
         center = SEEN / 2 - (height + 4) / 2
+        # All positions of the upper digit for every distance to the next one. A digit below the
+        # window is as good as one that just touches it.
+        ranges = [
+            (
+                pitch,
+                np.arange(
+                    max(-ROOM, round(center - 0.88 * pitch)), round(center - 0.12 * pitch) + 1
+                ),
+            )
+            for pitch in PITCHES
+            if pitch >= height + 3
+        ]
+        tops = np.concatenate([places for _, places in ranges])
+        pitches = np.concatenate([np.full(len(places), pitch) for pitch, places in ranges])
         for digits in styles:
             fits = np.array(
                 [cv2.matchTemplate(page, d.image, cv2.TM_CCORR)[: ROOM + SEEN + 1] for d in digits]
             )
             totals = np.array([d.total for d in digits])
             powers = np.array([d.power for d in digits])
-            for pitch in PITCHES:
-                if pitch < height + 3:
-                    continue
-                tops = np.arange(
-                    max(-ROOM, round(center - 0.88 * pitch)), round(center - 0.12 * pitch) + 1
-                )
-                # A digit below the window is as good as one that just touches it.
-                upper, lower = tops + ROOM, np.minimum(tops + pitch, SEEN) + ROOM
-                total = totals[:, upper] + np.roll(totals, -1, axis=0)[:, lower]
-                power = powers[:, upper] + np.roll(powers, -1, axis=0)[:, lower]
-                fit = fits[:, upper] + np.roll(fits, -1, axis=0)[:, lower]
-                norm = np.sqrt(np.maximum(1e-3, power - total**2 / pixels))
-                scores = ((fit - total[..., None] * means) / norms).max(axis=2) / norm
-                rows = scores.argmax(axis=1)
-                found = scores[np.arange(10), rows]
-                better = found > best
-                best[better] = found[better]
-                parts[better] = ((center - tops[rows]) / pitch)[better]
+            # The digit below is the next one on the wheel.
+            next_fits, next_totals, next_powers = (
+                np.roll(values, -1, axis=0) for values in (fits, totals, powers)
+            )
+            upper, lower = tops + ROOM, np.minimum(tops + pitches, SEEN) + ROOM
+            total = totals[:, upper] + next_totals[:, lower]
+            power = powers[:, upper] + next_powers[:, lower]
+            fit = fits[:, upper] + next_fits[:, lower]
+            norm = np.sqrt(np.maximum(1e-3, power - total**2 / pixels))
+            scores = ((fit - total[..., None] * means) / norms).max(axis=2) / norm
+            rows = scores.argmax(axis=1)
+            found = scores[np.arange(10), rows]
+            better = found > best
+            best[better] = found[better]
+            parts[better] = ((center - tops[rows]) / pitches[rows])[better]
     return best, parts
 
 

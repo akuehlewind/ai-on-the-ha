@@ -9,6 +9,7 @@ from functools import lru_cache
 
 import cv2
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 from PIL import Image
 
 from .glyphs import digit_templates, drawn_digits, glyph_tile, read_light_digit
@@ -120,6 +121,20 @@ def _shapes(height: int) -> tuple[tuple[int, int, np.ndarray], ...]:
                 )
                 shapes.append((digit, family, cv2.GaussianBlur(page, (0, 0), 0.9)))
     return tuple(shapes)
+
+
+@lru_cache(maxsize=32)
+def _shapes_by_width(height: int) -> dict[int, tuple[list[int], np.ndarray, np.ndarray]]:
+    """Return for each width the numbers of its shapes, their ink in columns, and its square."""
+    groups: dict[int, list[int]] = {}
+    shapes = _shapes(height)
+    for i, (_, _, shape) in enumerate(shapes):
+        groups.setdefault(shape.shape[1], []).append(i)
+    result = {}
+    for width, numbers in groups.items():
+        flat = np.array([shapes[i][2].ravel() for i in numbers]).T
+        result[width] = numbers, flat, flat * flat
+    return result
 
 
 def _visible(image: Image.Image) -> tuple[np.ndarray, np.ndarray] | None:
@@ -337,17 +352,33 @@ def _similarity(
         # The margin of a shape is 3 pixels. Its upper end can be one pixel off.
         first = ROOM + top - 4
         rows = slice(first, first + tall + 8)
-        for digit, family, shape in _shapes(tall):
-            if shape.shape[1] > values.shape[1] or not near[digit, family]:
+        shapes = _shapes(tall)
+        found: dict[int, tuple[float, int, int]] = {}
+        for width, (numbers, flat, squares) in _shapes_by_width(tall).items():
+            if width > values.shape[1]:
                 continue
-            fit = cv2.matchTemplate(values[rows], shape, cv2.TM_CCORR)
-            total = cv2.matchTemplate(mask[rows], shape, cv2.TM_CCORR)
-            power = cv2.matchTemplate(mask[rows], shape * shape, cv2.TM_CCORR)
+            chosen = np.array([near[shapes[i][:2]] for i in numbers])
+            if not chosen.any():
+                continue
+            flat, squares = flat[:, chosen], squares[:, chosen]
+            # Every row is a place for the shape, so one product compares all shapes everywhere.
+            places = [
+                sliding_window_view(page[rows], (tall + 6, width)).reshape(-1, len(flat))
+                for page in (values, mask)
+            ]
+            fit, total, power = places[0] @ flat, places[1] @ flat, places[1] @ squares
             norm = np.sqrt(np.maximum(1e-2, power - total**2 / pixels) * max(1e-2, spread))
-            scores = np.where(power > 0.5 * (shape**2).sum(), (fit - mean * total) / norm, -1)
-            if scores.max() > best[digit, family]:
-                best[digit, family] = float(scores.max())
-                y, x = np.unravel_index(int(scores.argmax()), scores.shape)
+            shown = power > 0.5 * squares.sum(axis=0)
+            scores = np.where(shown, (fit - mean * total) / norm, -1)
+            across = values.shape[1] - width + 1
+            for i, at, score in zip(
+                np.array(numbers)[chosen], scores.argmax(axis=0), scores.max(axis=0), strict=True
+            ):
+                found[int(i)] = (float(score), *divmod(int(at), across))
+        for i, (score, y, x) in sorted(found.items()):
+            digit, family, shape = shapes[i]
+            if score > best[digit, family]:
+                best[digit, family] = score
                 page = np.zeros_like(values)
                 page[first + y : first + y + shape.shape[0], x : x + shape.shape[1]] = shape
                 drawn[digit, family] = page
