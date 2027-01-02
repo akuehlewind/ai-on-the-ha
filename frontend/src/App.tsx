@@ -46,6 +46,7 @@ import { isConnected, isManagedBoard, isVirtual } from "./virtualCameraKind";
 import { CameraCards } from "./CameraCards";
 import { CameraView } from "./CameraView";
 import { captureFailure } from "./captureFailure";
+import { changedByPerson, type AreaDraft } from "./areaDraft";
 import { withDeadline } from "./withDeadline";
 import { OverflowMenu } from "./OverflowMenu";
 import { PhotoTimestamp } from "./PhotoTimestamp";
@@ -321,6 +322,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const [proposal, setProposal] = useState<{
     /** The areas as they were found, to notice manual changes. */
     regions: Region[];
+    /** A person asked for it, so it counts as a change. */
+    requested: boolean;
     manuallyOriented: boolean;
     previous: Region[];
     dirty: boolean;
@@ -547,6 +550,29 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     !!document.activeElement?.matches("input, textarea");
   const dirtyRef = useRef(false);
   dirtyRef.current = profileDirty;
+  const areaDraft: AreaDraft = {
+    profile,
+    rotation,
+    flipHorizontal,
+    flipVertical,
+  };
+  /** What the app loaded or realigned by itself, to notice changes by a person. */
+  const ownDraft = useRef(areaDraft);
+  const gaugeChanged = useRef(false);
+  if (!profileDirty) {
+    ownDraft.current = areaDraft;
+    gaugeChanged.current = false;
+  }
+  const personChanged = useRef(false);
+  personChanged.current = changedByPerson(
+    areaDraft,
+    ownDraft.current,
+    proposal && !proposal.requested ? proposal.regions : undefined,
+    regionDraft,
+  );
+  const mayDiscardAreas = () =>
+    !(personChanged.current || gaugeChanged.current) ||
+    window.confirm(t("Discard unsaved reading areas?"));
   const pendingPhoto = useRef<Capture | null>(null);
   const activeMeterRef = useRef(selected);
   const loadSequence = useRef(0);
@@ -985,7 +1011,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const automaticAreas =
     !profile.some((area) => area.kind !== "anchor") ||
     (!!proposal && profile === proposal.regions);
-  const requestAreas = (afterOrientation = false, light = false) => {
+  const requestAreas = (
+    afterOrientation = false,
+    light = false,
+    requested = false,
+  ) => {
     window.clearTimeout(orientationTimer.current);
     if (
       !editingMeterId ||
@@ -1045,6 +1075,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           : result.regions;
         setProposal({
           regions,
+          requested: proposal?.requested ?? requested,
           manuallyOriented: light
             ? !!proposal?.manuallyOriented
             : afterOrientation,
@@ -1075,6 +1106,13 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
           setRotation(target);
           setFlipHorizontal(result.orientation.flip_horizontal ?? false);
           setFlipVertical(result.orientation.flip_vertical ?? false);
+          if (!requested && !personChanged.current)
+            ownDraft.current = {
+              ...ownDraft.current,
+              rotation: target,
+              flipHorizontal: result.orientation.flip_horizontal ?? false,
+              flipVertical: result.orientation.flip_vertical ?? false,
+            };
         }
         dirtyRef.current = true;
         setProfileDirty(true);
@@ -1143,7 +1181,8 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       firstPhotoDue()
     )
       return;
-    if (searchAfter !== null) {
+    const requested = searchAfter !== null;
+    if (requested) {
       // Saved areas are moved into the new photo first.
       if (alignmentCandidate && !incompatiblePhoto) return;
       setSearchAfter(null);
@@ -1155,7 +1194,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       attemptedProposal.current === proposalContext
     )
       return;
-    requestAreas();
+    requestAreas(false, false, requested);
   }, [
     proposalContext,
     connectedCamera,
@@ -1335,6 +1374,13 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
       restoredQuery,
       ...(trialId ? [trialId] : []),
     ].join("/");
+    if (!personChanged.current)
+      ownDraft.current = {
+        profile: proposal.previous,
+        rotation: proposal.rotation,
+        flipHorizontal: proposal.flipHorizontal,
+        flipVertical: proposal.flipVertical,
+      };
     setProfile(proposal.previous);
     dirtyRef.current = proposal.dirty;
     setProfileDirty(proposal.dirty);
@@ -2101,7 +2147,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     setRedetectedCapture(activeCapture);
     setViewChosen(false);
     // Without the camera there is only the photo on screen.
-    if (cameraUnavailable) return requestAreas();
+    if (cameraUnavailable) return requestAreas(false, false, true);
     setSearchAfter(proposalContext);
     await takePhoto();
   };
@@ -2130,6 +2176,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     setRealigned("");
     setProposal(null);
     setByHand(false);
+    ownDraft.current = areaDraft;
     setProfileDirty(profileRef.current !== profile);
     setRemovedDigits(null);
     setReference(p.reference);
@@ -2356,6 +2403,11 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         projectedPhotoRef.current = null;
         setProjectedPhoto(null);
         setRealigned(captureId);
+        ownDraft.current = {
+          ...ownDraft.current,
+          profile: transferred,
+          rotation: place.rotation,
+        };
         dirtyRef.current = true;
         setProfileDirty(true);
       } else {
@@ -2882,12 +2934,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
     requestAreas(true, true);
   }, [trialReady, proposal, draftPreview, proposalContext]);
   const selectMeter = (m: Meter) => {
-    if (
-      m.id !== selected &&
-      (profileDirty || regionDraft) &&
-      !window.confirm(t("Discard unsaved reading areas?"))
-    )
-      return;
+    if (m.id !== selected && !mayDiscardAreas()) return;
     configure(false);
     setCalibration(false);
     setSelected(m.id);
@@ -4172,7 +4219,10 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
                         api={api}
                         capture={() => void capture()}
                         onShown={() => setExpectedPhoto("")}
-                        onChange={() => setProfileDirty(true)}
+                        onChange={(byPerson) => {
+                          if (byPerson) gaugeChanged.current = true;
+                          setProfileDirty(true);
+                        }}
                         save={saveGauge}
                       />
                     )
@@ -5038,11 +5088,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
             link.device.setup_draft ? () => keepCamera(link.device) : undefined
           }
           open={async (capture) => {
-            if (
-              profileDirty &&
-              !window.confirm(t("Discard unsaved reading areas?"))
-            )
-              return;
+            if (!mayDiscardAreas()) return;
             if (link.device.setup_draft && !(await keepCamera(link.device)))
               return;
             setLink(null);

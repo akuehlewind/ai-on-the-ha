@@ -140,7 +140,8 @@ export function GaugeSetup({
   api: Api;
   capture: () => void;
   onShown: () => void;
-  onChange: () => void;
+  /** Also called for what the app found by itself. */
+  onChange: (byPerson: boolean) => void;
   save: (setup: GaugeSave) => Promise<Schema["GaugeSetup"] | undefined>;
 }) {
   const path = `/meters/${meter.id}`;
@@ -189,7 +190,7 @@ export function GaugeSetup({
     editedRef.current = true;
     ownScale.current = true;
     setDraft(scale);
-    onChange();
+    onChange(true);
   };
 
   // Continue with the saved scale and the photo it belongs to.
@@ -237,7 +238,7 @@ export function GaugeSetup({
       body: JSON.stringify({ capture_id: photo, trial_id: trialId }),
     })
       .then((suggestion) => {
-        onChange();
+        onChange(false);
         const own = ownScale.current && !!draft;
         const same = suggestion.scales.findIndex(
           (option) =>
@@ -273,7 +274,7 @@ export function GaugeSetup({
       .catch(() => {
         if (controller.signal.aborted) return;
         setSearch("failed");
-        onChange();
+        onChange(false);
       });
     return () => {
       controller.abort();
@@ -529,7 +530,7 @@ export function GaugeSetup({
                       setSize({ width: size.height, height: size.width });
                       setZoom(wholePhoto);
                       turn(angle);
-                      onChange();
+                      onChange(true);
                       return true;
                     }}
                   />
@@ -663,7 +664,7 @@ export function GaugeSetup({
                     change={(next) => {
                       ownUnit.current = true;
                       setUnit(next === "unitless" ? "" : next);
-                      onChange();
+                      onChange(true);
                     }}
                   />
                 )}
@@ -692,7 +693,7 @@ export function GaugeSetup({
                     onChange={(event) => {
                       setValue(event.target.value);
                       editedRef.current = true;
-                      onChange();
+                      onChange(true);
                     }}
                   />
                 </section>
