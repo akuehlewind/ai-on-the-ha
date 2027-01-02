@@ -686,6 +686,7 @@
   "Refreshing data…": "ডেটা রিফ্রেশ করা হচ্ছে…",
   "Preparing download…": "ডাউনলোড প্রস্তুত করা হচ্ছে…",
   "The server did not answer in time. Check the connection and try again.": "সার্ভার সময়মতো সাড়া দেয়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
+  "The photo is taking unusually long. Wait a moment and try again.": "ছবিটি অস্বাভাবিক বেশি সময় নিচ্ছে। একটু অপেক্ষা করে আবার চেষ্টা করুন।",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "নির্ধারিত ছবি পাওয়া যাচ্ছে না। অ্যাপটি চেষ্টা চালিয়ে যাচ্ছে। এটি চলতে থাকলে ক্যামেরার বিদ্যুৎ সরবরাহ এবং Wi-Fi সংযোগ পরীক্ষা করুন।",
   "Allow this camera?": "এই ক্যামেরাকে অনুমতি দেবেন?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "ক্যামেরার ঠিকানা {address}। এটির সঙ্গে সংযোগ করতে অ্যাপের আপনার অনুমতি দরকার। শুধু নিজের ক্যামেরাকে অনুমতি দিন।",

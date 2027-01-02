@@ -686,6 +686,7 @@
   "Refreshing data…": "Oppdaterer data…",
   "Preparing download…": "Forbereder nedlasting…",
   "The server did not answer in time. Check the connection and try again.": "Serveren svarte ikke i tide. Kontroller tilkoblingen og prøv igjen.",
+  "The photo is taking unusually long. Wait a moment and try again.": "Bildet tar uvanlig lang tid. Vent litt og prøv igjen.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Planlagte bilder mangler. Appen fortsetter å prøve. Hvis dette vedvarer, må du kontrollere kameraets strømforsyning og Wi-Fi-tilkobling.",
   "Allow this camera?": "Tillate dette kameraet?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "Kameraet har adressen {address}. Appen trenger din tillatelse for å koble til det. Tillat bare et kamera som tilhører deg.",

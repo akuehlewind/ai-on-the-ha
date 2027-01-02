@@ -686,6 +686,7 @@
   "Refreshing data…": "Đang làm mới dữ liệu…",
   "Preparing download…": "Đang chuẩn bị tải xuống…",
   "The server did not answer in time. Check the connection and try again.": "Máy chủ không phản hồi kịp thời. Hãy kiểm tra kết nối rồi thử lại.",
+  "The photo is taking unusually long. Wait a moment and try again.": "Ảnh mất nhiều thời gian hơn bình thường. Hãy chờ một lát rồi thử lại.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Thiếu ảnh theo lịch. Ứng dụng vẫn tiếp tục thử. Nếu tình trạng này tiếp diễn, hãy kiểm tra nguồn điện và kết nối Wi-Fi của camera.",
   "Allow this camera?": "Cho phép camera này?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "Camera có địa chỉ {address}. Ứng dụng cần bạn cho phép để kết nối với camera. Chỉ cho phép camera thuộc về bạn.",

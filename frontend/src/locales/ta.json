@@ -686,6 +686,7 @@
   "Refreshing data…": "தரவு புதுப்பிக்கப்படுகிறது…",
   "Preparing download…": "பதிவிறக்கம் தயாராகிறது…",
   "The server did not answer in time. Check the connection and try again.": "சேவையகம் உரிய நேரத்தில் பதிலளிக்கவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.",
+  "The photo is taking unusually long. Wait a moment and try again.": "படம் வழக்கத்தை விட அதிக நேரம் எடுக்கிறது. சிறிது காத்திருந்து மீண்டும் முயற்சிக்கவும்.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "திட்டமிடப்பட்ட புகைப்படங்கள் கிடைக்கவில்லை. செயலி தொடர்ந்து முயற்சிக்கிறது. இது தொடர்ந்தால், கேமராவின் மின்சாரம் மற்றும் Wi-Fi இணைப்பைச் சரிபார்க்கவும்.",
   "Allow this camera?": "இந்த கேமராவை அனுமதிக்கவா?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "கேமராவின் முகவரி {address}. அதனுடன் இணைக்க செயலிக்கு உங்கள் அனுமதி தேவை. உங்களுக்குச் சொந்தமான கேமராவை மட்டும் அனுமதிக்கவும்.",

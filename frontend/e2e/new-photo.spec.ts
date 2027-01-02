@@ -169,3 +169,26 @@ test("a new meter is not set up with an old photo", async ({ page }) => {
   expect(seen).toHaveLength(1);
   expect(seen).not.toContain(old);
 });
+
+test("a photo that never finishes ends with a message", async ({ page }) => {
+  const { meter } = await newMeter(page);
+  await page.clock.install();
+  await openSettings(page, meter.id);
+  await settled(page);
+  await page.route("**/api/v1/jobs/*", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      json: { ...(await response.json()), state: "running" },
+    });
+  });
+  const waiting = page.waitForResponse("**/api/v1/jobs/*");
+  await button(page, "Take new photo").click();
+  await waiting;
+  await expect(button(page, "Take new photo")).toBeDisabled();
+  await page.clock.fastForward(170_000);
+  await expect(page.locator(".photo-progress")).toBeVisible();
+  await page.clock.fastForward(11_000);
+  await expect(page.getByText("taking unusually long")).toBeVisible();
+  await expect(button(page, "Take new photo")).toBeEnabled();
+  await expect(page.locator(".photo-progress")).toHaveCount(0);
+});

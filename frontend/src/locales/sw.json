@@ -686,6 +686,7 @@
   "Refreshing data…": "Inasasisha data…",
   "Preparing download…": "Inaandaa upakuaji…",
   "The server did not answer in time. Check the connection and try again.": "Seva haikujibu kwa wakati. Kagua muunganisho kisha ujaribu tena.",
+  "The photo is taking unusually long. Wait a moment and try again.": "Picha inachukua muda mrefu kuliko kawaida. Subiri kidogo kisha ujaribu tena.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Picha zilizoratibiwa hazijapatikana. Programu inaendelea kujaribu. Hali hii ikiendelea, angalia umeme wa kamera na muunganisho wa Wi-Fi.",
   "Allow this camera?": "Ruhusu kamera hii?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "Kamera ina anwani {address}. Programu inahitaji ruhusa yako ili kuunganishwa nayo. Ruhusu tu kamera ambayo ni yako.",

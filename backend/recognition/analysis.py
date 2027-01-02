@@ -5,7 +5,6 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from itertools import product
 from math import atan, degrees, prod
-from typing import Protocol
 
 import numpy as np
 from PIL import Image, ImageStat
@@ -89,11 +88,6 @@ class Estimate:
     shift: tuple[int, int] = (0, 0)
     # The space between the areas and the edge, as a share of the longer side of the photo.
     room: float | None = None
-
-
-class AnalysisPort(Protocol):
-    def load(self, meter_id: str, capture_id: str) -> Frame: ...
-    def save(self, frame: Frame, estimate: Estimate) -> None: ...
 
 
 def register_tilt(areas: tuple[Area, ...]) -> float:
@@ -503,10 +497,3 @@ def analyze(frame: Frame) -> Estimate:
         shift,
         room,
     )
-
-
-def evaluate(port: AnalysisPort, meter_id: str, capture_id: str) -> Estimate:
-    frame = port.load(meter_id, capture_id)
-    result = analyze(frame)
-    port.save(frame, result)
-    return result

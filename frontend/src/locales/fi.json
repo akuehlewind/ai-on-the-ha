@@ -686,6 +686,7 @@
   "Refreshing data…": "Päivitetään tietoja…",
   "Preparing download…": "Valmistellaan latausta…",
   "The server did not answer in time. Check the connection and try again.": "Palvelin ei vastannut ajoissa. Tarkista yhteys ja yritä uudelleen.",
+  "The photo is taking unusually long. Wait a moment and try again.": "Kuvan ottaminen kestää epätavallisen kauan. Odota hetki ja yritä uudelleen.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Ajastettuja kuvia puuttuu. Sovellus yrittää edelleen. Jos tämä jatkuu, tarkista kameran virtalähde ja Wi-Fi-yhteys.",
   "Allow this camera?": "Sallitaanko tämä kamera?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "Kameran osoite on {address}. Sovellus tarvitsee luvan yhdistää siihen. Salli vain kamera, joka kuuluu sinulle.",

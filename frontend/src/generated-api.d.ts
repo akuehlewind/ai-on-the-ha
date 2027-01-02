@@ -858,7 +858,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Preview Draft */
+        /**
+         * Preview Draft
+         * @description Read a photo with areas that are not saved yet.
+         *
+         *     Only the latest areas matter to an open editor. Its previous requests are dropped if their
+         *     turn has not come yet.
+         */
         post: operations["preview_draft_api_v1_meters__meter_id__preview_draft_post"];
         delete?: never;
         options?: never;
@@ -4744,6 +4750,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                "draft-editor"?: string | null;
                 authorization?: string | null;
             };
             path: {

@@ -686,6 +686,7 @@
   "Refreshing data…": "Adatok frissítése…",
   "Preparing download…": "Letöltés előkészítése…",
   "The server did not answer in time. Check the connection and try again.": "A kiszolgáló nem válaszolt időben. Ellenőrizze a kapcsolatot, és próbálja újra.",
+  "The photo is taking unusually long. Wait a moment and try again.": "A fénykép a szokásosnál tovább tart. Várjon egy kicsit, majd próbálja újra.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Hiányoznak ütemezett fotók. Az alkalmazás tovább próbálkozik. Ha ez továbbra is fennáll, ellenőrizze a kamera tápellátását és Wi-Fi-kapcsolatát.",
   "Allow this camera?": "Engedélyezi ezt a kamerát?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "A kamera címe {address}. Az alkalmazásnak az Ön engedélyére van szüksége a csatlakozáshoz. Csak olyan kamerát engedélyezzen, amely az Öné.",

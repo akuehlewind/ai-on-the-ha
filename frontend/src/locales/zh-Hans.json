@@ -686,6 +686,7 @@
   "Refreshing data…": "正在刷新数据…",
   "Preparing download…": "正在准备下载…",
   "The server did not answer in time. Check the connection and try again.": "服务器未及时响应。请检查连接后重试。",
+  "The photo is taking unusually long. Wait a moment and try again.": "照片处理时间比平时长。请稍候再试。",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "缺少定时照片。应用会继续尝试。如果这种情况持续，请检查摄像头的电源和 Wi-Fi 连接。",
   "Allow this camera?": "允许此摄像头？",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "摄像头的地址是 {address}。应用需要您的许可才能连接。请只允许属于您的摄像头。",

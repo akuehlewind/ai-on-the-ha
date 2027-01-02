@@ -686,6 +686,7 @@
   "Refreshing data…": "Обновление данных…",
   "Preparing download…": "Подготовка загрузки…",
   "The server did not answer in time. Check the connection and try again.": "Сервер не ответил вовремя. Проверьте соединение и попробуйте снова.",
+  "The photo is taking unusually long. Wait a moment and try again.": "Получение фото занимает необычно много времени. Подождите немного и повторите попытку.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Отсутствуют запланированные фотографии. Приложение продолжает попытки. Если это не прекратится, проверьте питание камеры и подключение к Wi-Fi.",
   "Allow this camera?": "Разрешить эту камеру?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "Адрес камеры: {address}. Приложению нужно ваше разрешение, чтобы подключиться к ней. Разрешайте только камеру, которая принадлежит вам.",

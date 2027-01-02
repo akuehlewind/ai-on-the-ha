@@ -686,6 +686,7 @@
   "Refreshing data…": "データを更新しています…",
   "Preparing download…": "ダウンロードを準備しています…",
   "The server did not answer in time. Check the connection and try again.": "サーバーから時間内に応答がありませんでした。接続を確認して、もう一度お試しください。",
+  "The photo is taking unusually long. Wait a moment and try again.": "写真の処理に通常より時間がかかっています。しばらく待ってからもう一度お試しください。",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "予定された写真が届いていません。アプリは引き続き試行します。この状態が続く場合は、カメラの電源とWi-Fi接続を確認してください。",
   "Allow this camera?": "このカメラを許可しますか？",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "カメラのアドレスは {address} です。アプリが接続するには許可が必要です。自分のカメラだけを許可してください。",

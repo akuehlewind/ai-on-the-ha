@@ -35,7 +35,7 @@ from backend.recognition.alignment import (
     align,
     registered_photo,
 )
-from backend.recognition.analysis import Frame, analyze, evaluate, light_may_help
+from backend.recognition.analysis import Frame, analyze, light_may_help
 from backend.recognition.layout import detect_orientation
 from backend.recognition.outline import find_outline
 from backend.recognition.proposals import suggest_regions
@@ -69,6 +69,7 @@ from .photo_collection import PhotoCollection
 from .photo_settings import PhotoSettings
 from .publication import Publications
 from .store import Store, now
+from .turns import Priority, Replaced
 from .units import MeterUnit
 from .updates import (
     SHARED_NETWORK,
@@ -1511,11 +1512,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def fully_read(image, regions):
         frame = Frame("", "", 0, tuple(regions), image, image, (), datetime_now(), None, None)
-        return all(region.digit is not None for region in analyze(frame).regions)
+        with analysis.turns.take(Priority.PREVIEW):
+            result = analyze(frame)
+        return all(region.digit is not None for region in result.regions)
 
     def has_reading_areas(image):
-        upright = detect_orientation(image)
-        return bool(suggest_regions(orient(image, *upright, False) if upright else image)[0])
+        upright = find_orientation(image)
+        return bool(find_regions(orient(image, *upright, False) if upright else image)[0])
+
+    def find_orientation(image):
+        with analysis.turns.take(Priority.PREVIEW):
+            return detect_orientation(image)
+
+    def find_regions(image):
+        with analysis.turns.take(Priority.PREVIEW):
+            return suggest_regions(image)
 
     def shares_camera(meter_id, device_id):
         return bool(
@@ -2689,7 +2700,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     return gauges.evaluate(meter_id, cap["id"], accept=accept_snapshot)
                 if accept_snapshot:
                     return analysis.evaluate_snapshot(meter_id, cap["id"])
-                return evaluate(analysis, meter_id, cap["id"])
+                return analysis.evaluate(meter_id, cap["id"], Priority.PHOTO)
             except AnalysisError as exc:
                 if exc.code == "dimensions_mismatch":
                     store.execute(
@@ -3114,7 +3125,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def preview(meter_id: str, body: PreviewRequest):
         if item("meters", meter_id, "Meter")["quantity"] == "gauge":
             return gauges.evaluate(meter_id, body.capture_id)
-        return evaluate(analysis, meter_id, body.capture_id)
+        return analysis.evaluate(meter_id, body.capture_id, Priority.PREVIEW)
 
     def draft_photo(meter_id: str, body: SuggestionRequest):
         item("meters", meter_id, "Meter")
@@ -3140,19 +3151,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         _, image = draft_photo(meter_id, body)
         current = body.rotation, body.flip_horizontal, body.flip_vertical
         chosen = current
-        if auto_orient and (upright := detect_orientation(image)) is not None:
+        if auto_orient and (upright := find_orientation(image)) is not None:
             # Keep an orientation that is already right, including a manual fine adjustment.
             tilt = abs((upright[0] - body.rotation + 180) % 360 - 180)
             if tilt > 3 or upright[1] != body.flip_horizontal or body.flip_vertical:
                 chosen = *upright, False
-        regions, uncertain = suggest_regions(orient(image, *chosen))
+        regions, uncertain = find_regions(orient(image, *chosen))
         readable = bool(regions) and fully_read(orient(image, *chosen), regions)
         if auto_orient and regions and not readable:
             # A digit at the edge of legibility is often clear after a slightly different turn.
             for step in (1, -1, 2):
                 turned = (chosen[0] + step + 180) % 360 - 180, *chosen[1:]
                 candidate = orient(image, *turned)
-                other, open_places = suggest_regions(candidate)
+                other, open_places = find_regions(candidate)
                 if len(other) == len(regions) and fully_read(candidate, other):
                     chosen, regions, uncertain = turned, other, open_places
                     readable = True
@@ -3172,11 +3183,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response_model=PreviewOut,
         dependencies=[Depends(auth)],
     )
-    def preview_draft(meter_id: str, body: DraftPreview):
+    def preview_draft(
+        meter_id: str,
+        body: DraftPreview,
+        draft_editor: Annotated[str | None, Header(max_length=64)] = None,
+    ):
+        """Read a photo with areas that are not saved yet.
+
+        Only the latest areas matter to an open editor. Its previous requests are dropped if their
+        turn has not come yet.
+        """
         require_counter(meter_id)
         cap, image = draft_photo(meter_id, body)
         image = orient(image, body.rotation, body.flip_horizontal, body.flip_vertical)
-        return read_draft(meter_id, cap, image, body.regions)
+        try:
+            return read_draft(meter_id, cap, image, body.regions, draft_editor)
+        except Replaced as exc:
+            raise AnalysisError(
+                409, "preview_replaced", "The reading areas changed in the meantime."
+            ) from exc
 
     def keep_gauge_trial(meter_id: str, trial_id: str) -> str:
         """Save a trial photo with its light, unless another meter depends on this light."""
@@ -3240,26 +3265,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         x, y, width, height = found
         return MeterOutline(outline=PhotoSection(x=x, y=y, width=width, height=height))
 
-    def read_draft(meter_id: str, cap, image, regions: list[Region]):
+    def read_draft(meter_id: str, cap, image, regions: list[Region], editor: str | None = None):
         areas = tuple(Area(**region.model_dump()) for region in regions if region.kind != "anchor")
         for area in areas:
             if area.x + area.width > image.width or area.y + area.height > image.height:
                 raise AnalysisError(422, "region_invalid", "Region is outside the reference image.")
         revision = item("meters", meter_id, "Meter")["profile_revision"]
-        return analyze(
-            Frame(
-                meter_id,
-                cap["id"],
-                revision,
-                areas,
-                image,
-                image,
-                analysis.examples(meter_id, revision),
-                parse_time(cap["created_at"]),
-                None,
-                None,
-            )
+        frame = Frame(
+            meter_id,
+            cap["id"],
+            revision,
+            areas,
+            image,
+            image,
+            analysis.examples(meter_id, revision),
+            parse_time(cap["created_at"]),
+            None,
+            None,
         )
+        with analysis.turns.take(Priority.PREVIEW, replaces=editor):
+            return analyze(frame)
 
     def require_readable(meter_id: str, cap, image, regions: list[Region], accepted: list[str]):
         """Settings that hide the meter must not be saved, also not with an outdated result."""
@@ -3551,88 +3576,108 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return flow_course(store, meter_id, quantity, boundaries[0], boundaries[-1])
 
     async def worker() -> None:
-        while not stop.is_set():
-            try:
-                jid = await asyncio.wait_for(queue.get(), timeout=0.5)
-            except TimeoutError:
-                continue
-            job = store.one("SELECT * FROM jobs WHERE id=?", (jid,))
-            if not job or job["state"] != "queued":
+        """Take the requested photos. A slow camera must only delay its own photos."""
+        turns: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        running: set[asyncio.Task[None]] = set()
+
+        async def take_turn(job) -> None:
+            meter = store.one("SELECT device_id FROM meters WHERE id=?", (job["meter_id"],))
+            async with turns[meter["device_id"] if meter else ""]:
+                await take_requested_photo(job)
+
+        try:
+            while not stop.is_set():
+                if len(running) >= queue.maxsize:
+                    await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
+                try:
+                    jid = await asyncio.wait_for(queue.get(), timeout=0.5)
+                except TimeoutError:
+                    continue
                 queue.task_done()
-                continue
-            store.execute("UPDATE jobs SET state='running',updated_at=? WHERE id=?", (now(), jid))
-            try:
-                worker_started = monotonic()
-                queue_seconds = (datetime_now() - parse_time(job["created_at"])).total_seconds()
-                meter = item("meters", job["meter_id"], "Meter")
-                device = item("devices", meter["device_id"], "Device")
-                url = device["snapshot_url"]
-                native = native_host(device["id"])
-                drawn = virtual.row(device["id"])
-                host = native or urlsplit(url or "").hostname
-                if not (drawn or native and local_pairing) and not allowed(host):
-                    raise RuntimeError("camera_network_denied")
-                scheduled = store.one("SELECT 1 FROM scheduled_capture_jobs WHERE job_id=?", (jid,))
-                if native or drawn:
-                    attempts = 3 if scheduled else 2
-                    for attempt in range(attempts):
-                        started = monotonic()
-                        try:
-                            photo = await asyncio.to_thread(camera_image, device["id"], native)
-                            if not scheduled:
-                                photo = await asyncio.to_thread(
-                                    improve_first_photos, meter, native, photo
-                                )
-                            image_data, image, _ = photo
-                            break
-                        except native_camera.PhotoDisconnected:
-                            if scheduled or attempt == attempts - 1 or monotonic() - started > 2:
-                                raise
-                        except native_camera.CameraUnavailable:
-                            if attempt == attempts - 1:
-                                raise
-                            await asyncio.sleep(2)
-                        except (native_camera.PhotoTimeout, native_camera.InvalidCameraImage):
-                            # A manual photo is only retried before successful connection.
-                            if not scheduled or attempt == attempts - 1:
-                                raise
-                            await asyncio.sleep(2)
-                else:
-                    image_data = await network_photo(url)
-                    image = await asyncio.to_thread(decode_jpeg, image_data)
-                frame_ready = monotonic()
-                cap = await asyncio.to_thread(
-                    save_photo,
-                    meter["id"],
-                    image_data,
-                    image,
-                    "snapshot",
-                    accept_snapshot=scheduled is not None,
-                    expected_device_id=device["id"],
+                job = store.one("SELECT * FROM jobs WHERE id=?", (jid,))
+                if not job or job["state"] != "queued":
+                    continue
+                task = asyncio.create_task(take_turn(job))
+                running.add(task)
+                task.add_done_callback(running.discard)
+        finally:
+            for task in running:
+                task.cancel()
+            await asyncio.gather(*running, return_exceptions=True)
+
+    async def take_requested_photo(job) -> None:
+        jid = job["id"]
+        store.execute("UPDATE jobs SET state='running',updated_at=? WHERE id=?", (now(), jid))
+        try:
+            worker_started = monotonic()
+            queue_seconds = (datetime_now() - parse_time(job["created_at"])).total_seconds()
+            meter = item("meters", job["meter_id"], "Meter")
+            device = item("devices", meter["device_id"], "Device")
+            url = device["snapshot_url"]
+            native = native_host(device["id"])
+            drawn = virtual.row(device["id"])
+            host = native or urlsplit(url or "").hostname
+            if not (drawn or native and local_pairing) and not allowed(host):
+                raise RuntimeError("camera_network_denied")
+            scheduled = store.one("SELECT 1 FROM scheduled_capture_jobs WHERE job_id=?", (jid,))
+            if native or drawn:
+                attempts = 3 if scheduled else 2
+                for attempt in range(attempts):
+                    started = monotonic()
+                    try:
+                        photo = await asyncio.to_thread(camera_image, device["id"], native)
+                        if not scheduled:
+                            photo = await asyncio.to_thread(
+                                improve_first_photos, meter, native, photo
+                            )
+                        image_data, image, _ = photo
+                        break
+                    except native_camera.PhotoDisconnected:
+                        if scheduled or attempt == attempts - 1 or monotonic() - started > 2:
+                            raise
+                    except native_camera.CameraUnavailable:
+                        if attempt == attempts - 1:
+                            raise
+                        await asyncio.sleep(2)
+                    except (native_camera.PhotoTimeout, native_camera.InvalidCameraImage):
+                        # A manual photo is only retried before successful connection.
+                        if not scheduled or attempt == attempts - 1:
+                            raise
+                        await asyncio.sleep(2)
+            else:
+                image_data = await network_photo(url)
+                image = await asyncio.to_thread(decode_jpeg, image_data)
+            frame_ready = monotonic()
+            cap = await asyncio.to_thread(
+                save_photo,
+                meter["id"],
+                image_data,
+                image,
+                "snapshot",
+                accept_snapshot=scheduled is not None,
+                expected_device_id=device["id"],
+            )
+            store.execute(
+                "UPDATE jobs SET state='succeeded',capture_id=?,updated_at=? WHERE id=?",
+                (cap["id"], now(), jid),
+            )
+            processed = monotonic()
+            if not scheduled and queue_seconds + processed - worker_started >= 5:
+                logging.getLogger("uvicorn.error").info(
+                    "Manual photo job: queue_s=%.2f fetch_s=%.2f process_s=%.2f",
+                    queue_seconds,
+                    frame_ready - worker_started,
+                    processed - frame_ready,
                 )
-                store.execute(
-                    "UPDATE jobs SET state='succeeded',capture_id=?,updated_at=? WHERE id=?",
-                    (cap["id"], now(), jid),
-                )
-                processed = monotonic()
-                if not scheduled and queue_seconds + processed - worker_started >= 5:
-                    logging.getLogger("uvicorn.error").info(
-                        "Manual photo job: queue_s=%.2f fetch_s=%.2f process_s=%.2f",
-                        queue_seconds,
-                        frame_ready - worker_started,
-                        processed - frame_ready,
-                    )
-            except Exception as exc:
-                code = capture_error_code(exc)
-                logger.warning(
-                    "Snapshot capture failed (%s)", code, extra={"job_id": jid, "error_code": code}
-                )
-                store.execute(
-                    "UPDATE jobs SET state='failed',error_code=?,updated_at=? WHERE id=?",
-                    (code, now(), jid),
-                )
-            finally:
-                queue.task_done()
+        except Exception as exc:
+            code = capture_error_code(exc)
+            logger.warning(
+                "Snapshot capture failed (%s)", code, extra={"job_id": jid, "error_code": code}
+            )
+            store.execute(
+                "UPDATE jobs SET state='failed',error_code=?,updated_at=? WHERE id=?",
+                (code, now(), jid),
+            )
 
     async def scheduler() -> None:
         while not stop.is_set():
@@ -3822,13 +3867,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 light_searches[device_id].readable()
         return unreadable
 
+    def read_in_background(frame):
+        with analysis.turns.take(Priority.BACKGROUND):
+            return analyze(frame)
+
     def try_other_light(device_id, host, settings, unreadable, meter_count):
         """Repeat an unreadable scheduled photo with other light and keep what works repeatedly."""
         try:
             waiting = [
                 (meter_id, capture_id)
                 for meter_id, capture_id in unreadable
-                if light_may_help(analyze(analysis.load(meter_id, capture_id)))
+                if light_may_help(read_in_background(analysis.load(meter_id, capture_id)))
             ]
             if not waiting:
                 return
@@ -3870,7 +3919,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def read_with_other_light(device_id, meter_id, capture_id, data, image):
         """Store the photo only if it is readable. The usual limits still decide on its value."""
-        if analyze(analysis.load(meter_id, capture_id, image)).candidate_value is None:
+        result = read_in_background(analysis.load(meter_id, capture_id, image))
+        if result.candidate_value is None:
             return False
         if not meter_row(meter_id)["enabled"]:
             return False

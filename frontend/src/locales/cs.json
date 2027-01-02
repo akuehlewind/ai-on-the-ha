@@ -686,6 +686,7 @@
   "Refreshing data…": "Aktualizace dat…",
   "Preparing download…": "Příprava stahování…",
   "The server did not answer in time. Check the connection and try again.": "Server včas neodpověděl. Zkontrolujte připojení a zkuste to znovu.",
+  "The photo is taking unusually long. Wait a moment and try again.": "Pořízení fotografie trvá neobvykle dlouho. Chvíli počkejte a zkuste to znovu.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Chybí plánované fotografie. Aplikace to zkouší dál. Pokud to potrvá, zkontrolujte napájení kamery a připojení k Wi-Fi.",
   "Allow this camera?": "Povolit tuto kameru?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "Kamera má adresu {address}. Aplikace potřebuje vaše povolení, aby se k ní mohla připojit. Povolte jen kameru, která patří vám.",

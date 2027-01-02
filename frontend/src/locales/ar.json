@@ -686,6 +686,7 @@
   "Refreshing data…": "جارٍ تحديث البيانات…",
   "Preparing download…": "جارٍ تحضير التنزيل…",
   "The server did not answer in time. Check the connection and try again.": "لم يستجب الخادم في الوقت المناسب. تحقق من الاتصال وحاول مرة أخرى.",
+  "The photo is taking unusually long. Wait a moment and try again.": "يستغرق التقاط الصورة وقتًا أطول من المعتاد. انتظر لحظة ثم حاول مرة أخرى.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "الصور المجدولة مفقودة. يواصل التطبيق المحاولة. إذا استمر ذلك، فتحقق من مصدر طاقة الكاميرا واتصال Wi-Fi.",
   "Allow this camera?": "هل تسمح بهذه الكاميرا؟",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "عنوان الكاميرا هو {address}. يحتاج التطبيق إلى إذنك للاتصال بها. اسمح فقط بكاميرا تملكها.",

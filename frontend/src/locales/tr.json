@@ -686,6 +686,7 @@
   "Refreshing data…": "Veriler yenileniyor…",
   "Preparing download…": "İndirme hazırlanıyor…",
   "The server did not answer in time. Check the connection and try again.": "Sunucu zamanında yanıt vermedi. Bağlantıyı kontrol edip tekrar deneyin.",
+  "The photo is taking unusually long. Wait a moment and try again.": "Fotoğraf her zamankinden uzun sürüyor. Biraz bekleyip yeniden deneyin.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Zamanlanmış fotoğraflar eksik. Uygulama denemeye devam ediyor. Bu durum sürerse kameranın güç kaynağını ve Wi-Fi bağlantısını kontrol edin.",
   "Allow this camera?": "Bu kameraya izin verilsin mi?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "Kameranın adresi {address}. Uygulamanın kameraya bağlanmak için izninize ihtiyacı var. Yalnızca size ait bir kameraya izin verin.",

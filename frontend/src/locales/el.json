@@ -686,6 +686,7 @@
   "Refreshing data…": "Ανανέωση δεδομένων…",
   "Preparing download…": "Προετοιμασία λήψης…",
   "The server did not answer in time. Check the connection and try again.": "Ο διακομιστής δεν απάντησε εγκαίρως. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά.",
+  "The photo is taking unusually long. Wait a moment and try again.": "Η φωτογραφία αργεί ασυνήθιστα πολύ. Περιμένετε λίγο και δοκιμάστε ξανά.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Λείπουν προγραμματισμένες φωτογραφίες. Η εφαρμογή συνεχίζει να προσπαθεί. Αν αυτό συνεχιστεί, ελέγξτε την τροφοδοσία και τη σύνδεση Wi-Fi της κάμερας.",
   "Allow this camera?": "Να επιτραπεί αυτή η κάμερα;",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "Η κάμερα έχει τη διεύθυνση {address}. Η εφαρμογή χρειάζεται την άδειά σας για να συνδεθεί. Επιτρέψτε μόνο μια κάμερα που σας ανήκει.",

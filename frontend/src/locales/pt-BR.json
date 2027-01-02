@@ -686,6 +686,7 @@
   "Refreshing data…": "Atualizando dados…",
   "Preparing download…": "Preparando o download…",
   "The server did not answer in time. Check the connection and try again.": "O servidor não respondeu a tempo. Verifique a conexão e tente novamente.",
+  "The photo is taking unusually long. Wait a moment and try again.": "A foto está demorando mais do que o normal. Aguarde um momento e tente novamente.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Faltam fotos programadas. O aplicativo continua tentando. Se isso persistir, verifique a alimentação e a conexão Wi-Fi da câmera.",
   "Allow this camera?": "Permitir esta câmera?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "A câmera tem o endereço {address}. O aplicativo precisa da sua permissão para se conectar a ela. Permita apenas uma câmera que pertença a você.",

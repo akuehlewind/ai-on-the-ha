@@ -193,6 +193,9 @@ function isNewTurn(meterId: string, revision: number, turn: number) {
 }
 const Setup = lazy(() => import("./Setup"));
 const apiBase = "api/v1";
+/** Even a slow camera and a busy server are done by then. */
+const PHOTO_DEADLINE = 180_000;
+
 function randomId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
     b.toString(16).padStart(2, "0"),
@@ -349,6 +352,9 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   const [job, setJob] = useState<Job | null>(null);
   // The meter whose photo failed because its camera address is not allowed yet.
   const [blockedMeter, setBlockedMeter] = useState("");
+  const jobStarted = useRef({ id: "", at: 0 });
+  // Tells the server which previews belong together, so that it can skip outdated ones.
+  const draftEditor = useRef(randomId());
   const referenceJob = useRef<{
     id: string;
     width: number;
@@ -1541,6 +1547,7 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
         {
           method: "POST",
           signal: controller.signal,
+          headers: { "Draft-Editor": draftEditor.current },
           body: JSON.stringify(
             alignedDraft
               ? { capture_id: activeCapture }
@@ -1593,9 +1600,20 @@ function App({ changeLanguage }: { changeLanguage: (value: string) => void }) {
   useEffect(() => {
     if (!job || ["failed", "succeeded"].includes(job.state)) return;
     const meterId = job.meter_id;
+    if (jobStarted.current.id !== job.id)
+      jobStarted.current = { id: job.id, at: Date.now() };
     let active = true;
     let polling = false;
     const timer = window.setInterval(async () => {
+      if (Date.now() - jobStarted.current.at > PHOTO_DEADLINE) {
+        referenceJob.current = null;
+        setJob(null);
+        setNotice("");
+        setError(
+          "The photo is taking unusually long. Wait a moment and try again.",
+        );
+        return;
+      }
       if (polling) return;
       polling = true;
       try {

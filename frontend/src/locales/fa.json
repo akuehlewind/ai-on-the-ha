@@ -686,6 +686,7 @@
   "Refreshing data…": "در حال به‌روزرسانی داده‌ها…",
   "Preparing download…": "در حال آماده‌سازی دانلود…",
   "The server did not answer in time. Check the connection and try again.": "سرور به‌موقع پاسخ نداد. اتصال را بررسی کنید و دوباره امتحان کنید.",
+  "The photo is taking unusually long. Wait a moment and try again.": "گرفتن عکس بیش از حد معمول طول کشیده است. کمی صبر کنید و دوباره تلاش کنید.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "عکس‌های زمان‌بندی‌شده دریافت نشده‌اند. برنامه همچنان تلاش می‌کند. اگر ادامه یافت، منبع تغذیه و اتصال Wi-Fi دوربین را بررسی کنید.",
   "Allow this camera?": "این دوربین مجاز شود؟",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "نشانی دوربین {address} است. برنامه برای اتصال به آن به اجازهٔ شما نیاز دارد. فقط دوربینی را مجاز کنید که مال شماست.",

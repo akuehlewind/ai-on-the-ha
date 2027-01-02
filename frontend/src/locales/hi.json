@@ -686,6 +686,7 @@
   "Refreshing data…": "डेटा रीफ्रेश हो रहा है…",
   "Preparing download…": "डाउनलोड तैयार हो रहा है…",
   "The server did not answer in time. Check the connection and try again.": "सर्वर ने समय पर जवाब नहीं दिया। कनेक्शन जांचें और फिर से कोशिश करें।",
+  "The photo is taking unusually long. Wait a moment and try again.": "फ़ोटो में सामान्य से अधिक समय लग रहा है। थोड़ा रुकें और फिर से कोशिश करें।",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "निर्धारित फ़ोटो नहीं मिल रही हैं। ऐप कोशिश जारी रखता है। यदि ऐसा जारी रहे, तो कैमरे की बिजली आपूर्ति और Wi-Fi कनेक्शन जाँचें।",
   "Allow this camera?": "इस कैमरे को अनुमति दें?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "कैमरे का पता {address} है। इससे जुड़ने के लिए ऐप को आपकी अनुमति चाहिए। केवल अपने कैमरे को अनुमति दें।",

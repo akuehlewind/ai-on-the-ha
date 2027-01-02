@@ -540,6 +540,8 @@ export const deApp: Record<string, string> = {
   "Preparing download…": "Download wird vorbereitet …",
   "The server did not answer in time. Check the connection and try again.":
     "Der Server hat nicht rechtzeitig geantwortet. Prüfe die Verbindung und versuche es noch einmal.",
+  "The photo is taking unusually long. Wait a moment and try again.":
+    "Das Foto dauert ungewöhnlich lange. Warte einen Moment und versuche es noch einmal.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.":
     "Es fehlen automatische Fotos. Die App versucht es weiter. Wenn das so bleibt, prüfe Stromversorgung und WLAN der Kamera.",
   "Gauge with a needle": "Messgerät mit Zeiger",

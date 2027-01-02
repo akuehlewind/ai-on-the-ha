@@ -25,6 +25,7 @@ from . import doubts, readings
 from .camera_movement import CameraMovement
 from .imaging import ImageError, decode_jpeg, orient
 from .store import Store, now
+from .turns import Priority, Turns
 
 
 def reading_limit(meter: dict) -> str:
@@ -63,6 +64,7 @@ class AnalysisStore:
         self.store = store
         self.artifacts = artifacts
         self.movement = CameraMovement()
+        self.turns = Turns()
         self._placement_lock = Lock()
         self._placements = lru_cache(maxsize=64)(self._find_placement)
 
@@ -263,7 +265,9 @@ class AnalysisStore:
             (capture_id, revision),
         )
         if not known:
-            return {region.id: region.digit for region in analyze(frame).regions}
+            with self.turns.take(Priority.PREVIEW):
+                estimate = analyze(frame)
+            return {region.id: region.digit for region in estimate.regions}
         # Later readings could change the decision about a turning wheel, so keep the first one.
         value = Decimal(known["candidate"])
         return {
@@ -272,9 +276,17 @@ class AnalysisStore:
             if area.kind != "anchor"
         }
 
+    def evaluate(self, meter_id: str, capture_id: str, priority: Priority) -> Estimate:
+        frame = self.load(meter_id, capture_id)
+        with self.turns.take(priority):
+            estimate = analyze(frame)
+        self.save(frame, estimate)
+        return estimate
+
     def evaluate_snapshot(self, meter_id: str, capture_id: str) -> Estimate:
         frame = self.load(meter_id, capture_id)
-        estimate = analyze(frame)
+        with self.turns.take(Priority.PHOTO):
+            estimate = analyze(frame)
         self.save(frame, estimate, accept_snapshot=True)
         return estimate
 

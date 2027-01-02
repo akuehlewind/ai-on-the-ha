@@ -686,6 +686,7 @@
   "Refreshing data…": "Se actualizează datele…",
   "Preparing download…": "Se pregătește descărcarea…",
   "The server did not answer in time. Check the connection and try again.": "Serverul nu a răspuns la timp. Verifică conexiunea și încearcă din nou.",
+  "The photo is taking unusually long. Wait a moment and try again.": "Fotografia durează neobișnuit de mult. Așteptați un moment și încercați din nou.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Lipsesc fotografii programate. Aplicația încearcă în continuare. Dacă problema persistă, verificați alimentarea camerei și conexiunea Wi-Fi.",
   "Allow this camera?": "Permiți această cameră?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "Camera are adresa {address}. Aplicația are nevoie de permisiunea ta pentru a se conecta la ea. Permite doar o cameră care îți aparține.",

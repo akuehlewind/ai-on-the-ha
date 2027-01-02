@@ -686,6 +686,7 @@
   "Refreshing data…": "Nire-refresh ang data…",
   "Preparing download…": "Inihahanda ang download…",
   "The server did not answer in time. Check the connection and try again.": "Hindi sumagot ang server sa tamang oras. Suriin ang koneksiyon at subukan muli.",
+  "The photo is taking unusually long. Wait a moment and try again.": "Hindi karaniwang matagal ang litrato. Maghintay sandali at subukang muli.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "May mga nakaiskedyul na larawang nawawala. Patuloy na sumusubok ang app. Kung magpatuloy ito, suriin ang power supply at koneksyon sa Wi-Fi ng camera.",
   "Allow this camera?": "Payagan ang camera na ito?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "Ang address ng camera ay {address}. Kailangan ng app ang pahintulot mo para kumonekta rito. Payagan lang ang camera na pag-aari mo.",

@@ -686,6 +686,7 @@
   "Refreshing data…": "Memperbarui data…",
   "Preparing download…": "Menyiapkan unduhan…",
   "The server did not answer in time. Check the connection and try again.": "Server tidak merespons tepat waktu. Periksa koneksi dan coba lagi.",
+  "The photo is taking unusually long. Wait a moment and try again.": "Foto memakan waktu lebih lama dari biasanya. Tunggu sebentar lalu coba lagi.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Foto terjadwal tidak tersedia. Aplikasi terus mencoba. Jika terus terjadi, periksa catu daya dan koneksi Wi-Fi kamera.",
   "Allow this camera?": "Izinkan kamera ini?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "Kamera memiliki alamat {address}. Aplikasi memerlukan izin Anda untuk terhubung ke kamera ini. Izinkan hanya kamera milik Anda.",

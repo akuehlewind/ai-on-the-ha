@@ -686,6 +686,7 @@
   "Refreshing data…": "Gegevens vernieuwen…",
   "Preparing download…": "Download voorbereiden…",
   "The server did not answer in time. Check the connection and try again.": "De server reageerde niet op tijd. Controleer de verbinding en probeer het opnieuw.",
+  "The photo is taking unusually long. Wait a moment and try again.": "De foto duurt ongewoon lang. Wacht even en probeer het opnieuw.",
   "Scheduled photos are missing. The app keeps trying. If this continues, check the camera's power supply and Wi-Fi connection.": "Er ontbreken geplande foto's. De app blijft het proberen. Controleer de voeding en de wifi-verbinding van de camera als dit aanhoudt.",
   "Allow this camera?": "Deze camera toestaan?",
   "The camera has the address {address}. The app needs your permission to connect to it. Only allow a camera that belongs to you.": "De camera heeft het adres {address}. De app heeft je toestemming nodig om er verbinding mee te maken. Sta alleen een camera toe die van jou is.",

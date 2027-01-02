@@ -3551,6 +3551,7 @@
     "/api/v1/meters/{meter_id}/preview-draft": {
       "post": {
         "summary": "Preview Draft",
+        "description": "Read a photo with areas that are not saved yet.\n\nOnly the latest areas matter to an open editor. Its previous requests are dropped if their\nturn has not come yet.",
         "operationId": "preview_draft_api_v1_meters__meter_id__preview_draft_post",
         "parameters": [
           {
@@ -3560,6 +3561,23 @@
             "schema": {
               "type": "string",
               "title": "Meter Id"
+            }
+          },
+          {
+            "name": "draft-editor",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Draft-Editor"
             }
           },
           {
