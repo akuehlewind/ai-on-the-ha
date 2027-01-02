@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.4
+
+- A last digit wheel that stands between two digits is now read reliably, for example while it turns from 8 to 9. Such photos often gave no reading until the wheel had finished its turn, which could take hours.
+- Gas meters with light digits on black wheels: a bright reflection across the wheels no longer turns a 0 into an 8. If it covers too much of a digit, the reading stays open instead of showing a wrong value.
+- On these meters, a digit that rests a little lower or higher in its window is now read as well. The last wheel is found and read more often, and the register is also found in dim photos.
+- A bold 0 that fills its frame is no longer read as a 1.
+- Automatic setup no longer takes the small silver wheel that shows a flow for a dial. It also finds dials whose needle lies partly in the shadow.
+- **Take new photo** now always takes a new photo, also after you change the flash or other picture settings.
+- **Detect reading areas** now takes a new photo first. A new meter is no longer set up with an old photo.
+- After you discard or adjust the suggested reading areas, a new photo or a different flash no longer replaces them.
+
 ## 0.1.3
 
 - Automatic setup and reading now support meters with light digits on black wheels, as found on many gas meters. A barcode next to the register is no longer mistaken for the digits.
